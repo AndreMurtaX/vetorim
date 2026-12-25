@@ -1,0 +1,18 @@
+advance 500
+position glide 212 130
+position runner 260 320
+position badge 288 348
+click 310 370
+advance 1500
+position glide 690 130
+position runner 260 320
+press down
+advance 1500
+position runner 680 320
+advance 500
+position runner 540 320
+position glide 130 130
+restart
+position runner 120 320
+advance 4000
+position badge 148 348

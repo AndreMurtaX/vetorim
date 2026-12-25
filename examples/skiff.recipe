@@ -1,0 +1,63 @@
+# A sunset crossing. Click the sail or press Right to pause and resume.
+background FFBB85
+add ellipse
+rename sun
+size 142 142
+place 628 140
+fill FFE8A6
+add triangle
+size 580 230
+place 16 120
+fill CB7381
+add triangle
+size 600 160
+place 370 190
+fill 814C76
+add rect
+rename water
+size 900 220
+place 0 320
+fill 244668
+add ellipse
+size 240 9
+place 580 351
+fill FFA86C
+add ellipse
+size 140 6
+place 630 373
+fill FFDE90
+add ellipse
+size 310 5
+place 60 470
+fill 41849A
+add ellipse
+size 145 6
+place 488 502
+fill 41849A
+add ellipse
+rename hull
+size 196 42
+place 72 388
+fill 122039
+animate
+period 9600
+destination 730 409
+key right
+add rect
+rename mast
+size 6 180
+place 166 218
+fill 122039
+parent-id hull
+add triangle
+rename sail
+size 152 142
+place 93 234
+fill FFF6DA
+parent-id mast
+add triangle
+rename pennant
+size 44 24
+place 147 198
+fill FF5166
+parent-id mast

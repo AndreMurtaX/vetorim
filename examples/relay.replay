@@ -1,0 +1,13 @@
+advance 500
+position light 140 230
+click 450 450
+advance 1000
+position carrier 680 230
+position light 680 230
+click 720 270
+advance 500
+position light 680 230
+click 450 450
+position light 140 230
+advance 1000
+position light 680 230

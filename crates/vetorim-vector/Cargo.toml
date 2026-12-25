@@ -6,3 +6,4 @@ publish = false
 
 [dependencies]
 vetorim-core = { path = "../../crates/vetorim-core" }
+lyon = "1"

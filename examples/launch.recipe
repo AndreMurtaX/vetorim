@@ -1,0 +1,12 @@
+# Click the beacon to launch or pause it.
+background 10192F
+add ellipse
+fill 50FFDB
+place 140 230
+animate
+destination 450 90
+append 720 270
+append 450 450
+weights 1 2 1 1
+period 2500
+autoplay off

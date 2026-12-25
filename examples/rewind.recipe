@@ -1,0 +1,39 @@
+# Click the gold control or press Left to reverse. Click the shuttle to pause.
+background 101B36
+add rect
+place 150 126
+size 600 8
+fill 30486E
+add rect
+place 746 130
+size 8 240
+fill 30486E
+add ellipse
+rename shuttle
+place 110 90
+fill 48DFDA
+animate
+period 6000
+easing linear
+destination 750 130
+append 750 370
+weights 2 1 3
+add star
+rename window
+size 40 40
+place 130 110
+fill 101B36
+parent-id shuttle
+add diamond
+rename reverseButton
+place 110 390
+fill FFCF43
+bind-id reverse shuttle
+key left
+add ellipse
+rename home
+place 240 390
+fill FF7966
+bind-id reset shuttle
+then-id play shuttle
+key up

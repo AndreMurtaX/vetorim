@@ -1,4 +1,4 @@
-//! Cópias de emergência isoladas por sessão. Nunca grava no caminho de autoria.
+//! Session-specific emergency snapshots never overwrite the source document.
 use super::{Scene, load};
 use std::{
     fs::{self, File},
@@ -59,7 +59,7 @@ impl Session {
         Ok(())
     }
     fn finish(&mut self) -> Result<(), String> {
-        // Só a sessão proprietária elimina seus próprios temporários.
+        // Only the owning session cleans up its temporary files.
         let marker = self.dir.join("closed");
         if !marker.exists() {
             File::create_new(marker).map_err(error)?;
@@ -89,6 +89,11 @@ impl Backup {
             wait: 0,
         }
     }
+    pub fn switch(&mut self, key: String) -> Result<(), String> {
+        self.finish()?;
+        self.key = key;
+        Ok(())
+    }
     pub fn current(&self, scene: &Scene) -> bool {
         self.last.as_ref() == Some(scene)
     }
@@ -115,7 +120,7 @@ impl Backup {
             session.finish()?;
             let dir = session.dir.clone();
             drop(session);
-            // Depois do fechamento, elimina apenas os metadados desta sessão.
+            // After closing, remove only this session’s metadata.
             for name in ["active", "project", "closed"] {
                 fs::remove_file(dir.join(name)).map_err(error)?;
             }
@@ -165,7 +170,7 @@ impl Backup {
                 return Ok(scene);
             }
         }
-        Err("Nenhuma cópia válida de uma sessão interrompida deste projeto".into())
+        Err("No valid snapshot from an interrupted session for this project".into())
     }
 }
 
@@ -173,10 +178,136 @@ impl Backup {
 mod tests {
     use super::*;
     fn root() -> PathBuf {
-        std::env::temp_dir().join(format!("vetorim-{}-{}", std::process::id(), stamp()))
+        use std::sync::atomic::{AtomicU64, Ordering};
+        static NEXT: AtomicU64 = AtomicU64::new(0);
+        let dir = std::env::temp_dir().join(format!(
+            "vetorim-recovery-{}-{}-{}",
+            std::process::id(),
+            stamp(),
+            NEXT.fetch_add(1, Ordering::Relaxed)
+        ));
+        fs::create_dir(&dir).unwrap();
+        dir
     }
     fn demo() -> Scene {
         Scene::parse(super::super::DEMO).unwrap()
+    }
+    #[test]
+    fn blank_project_lifecycle() {
+        use super::super::{BLANK_KEY, Input, Studio};
+        let dir = root();
+        let mut backup = Backup::new(dir.clone(), "demo:lago".into());
+        let mut s = Studio::new(demo()).unwrap();
+        s.draft_dir = dir.clone();
+        let closed = || panic!("New must never show a dialog");
+        s.update(&[Input::Key(49)], 0);
+        assert!(s.switch_document(Input::New, &mut backup, closed).is_err());
+        s.update(&[Input::Undo], 0);
+        s.recovered = true;
+        assert!(s.switch_document(Input::New, &mut backup, closed).is_err());
+        s.recovered = false;
+        s.update(&[Input::Key(32)], 0);
+        assert!(!s.switch_document(Input::New, &mut backup, closed).unwrap());
+        assert!(s.preview && s.source == demo());
+        s.update(&[Input::Key(32)], 0);
+        s.selected = Some(0);
+        let frame = s.update_with(&[Input::New, Input::Key(50)], 0, |s, cmd| {
+            s.switch_document(cmd, &mut backup, closed)
+        });
+        assert!(!frame.dirty && frame.figures.is_empty() && frame.selected.is_none());
+        assert!(s.undo.is_empty() && s.redo.is_empty() && backup.key == BLANK_KEY);
+        let frame = s.update(&[Input::Key(86), Input::Key(65)], 0);
+        assert!(frame.dirty);
+        backup.tick(&s.source, true, 0).unwrap();
+        drop(backup);
+        assert!(
+            Backup::new(dir.clone(), "demo:lago".into())
+                .recover()
+                .is_err()
+        );
+        let mut resumed = Backup::new(dir.clone(), BLANK_KEY.into());
+        let mut restored = Studio::new(resumed.recover().unwrap()).unwrap();
+        assert!(restored.source == s.source);
+        assert!(!s.update(&[Input::Key(83)], 0).dirty);
+        let path = dir.join("draft-1.json");
+        restored
+            .switch_document(Input::Open, &mut resumed, || Ok(Some(path)))
+            .unwrap();
+        assert!(restored.source == s.source);
+        restored.save_in(&dir, true).unwrap();
+        let export = Scene::read(dir.join("draft-1.vplay")).unwrap();
+        assert!(export.objects[0].code.is_some());
+        super::super::Engine::new(export).unwrap();
+        fs::remove_dir_all(dir).unwrap();
+    }
+    #[test]
+    fn open_document_isolation() {
+        use super::super::{Input, Studio, project_key};
+        let dir = root();
+        let source = dir.join("Blue Moon 🌙.JSON");
+        let empty = include_bytes!("../../../examples/empty.json");
+        fs::write(&source, empty).unwrap();
+        let invalid = dir.join("bad.json");
+        let wrong = dir.join("wrong.vplay");
+        fs::write(&wrong, empty).unwrap();
+        let mut s = Studio::new(demo()).unwrap();
+        let mut backup = Backup::new(dir.clone(), "original".into());
+        let closed = || panic!("Unexpected dialog");
+        s.update(&[Input::Key(50)], 0);
+        let draft = s.source.clone();
+        backup.tick(&draft, true, 0).unwrap();
+        assert!(s.switch_document(Input::Open, &mut backup, closed).is_err());
+        assert!(s.source == draft);
+        s.update(&[Input::Undo], 0);
+        assert!(s.source == demo());
+        s.recovered = true;
+        assert!(s.switch_document(Input::Open, &mut backup, closed).is_err());
+        s.recovered = false;
+        s.update(&[Input::Key(32)], 0);
+        assert!(!s.switch_document(Input::Open, &mut backup, closed).unwrap());
+        s.update(&[Input::Key(32)], 0);
+        s.selected = Some(0);
+        assert!(
+            !s.switch_document(Input::Open, &mut backup, || Ok(None))
+                .unwrap()
+        );
+        assert!(
+            s.switch_document(Input::Open, &mut backup, || Err("dialog".into()))
+                .is_err()
+        );
+        assert!(
+            s.switch_document(Input::Open, &mut backup, || Ok(Some(wrong)))
+                .is_err()
+        );
+        for bytes in [
+            &b"{"[..],
+            &include_bytes!("../../../examples/orbit.vplay")[..],
+        ] {
+            fs::write(&invalid, bytes).unwrap();
+            assert!(
+                s.switch_document(Input::Open, &mut backup, || Ok(Some(invalid.clone())))
+                    .is_err()
+            );
+        }
+        assert!(s.source == demo() && s.selected == Some(0) && s.redo.len() == 1);
+        assert!(backup.key == "original" && backup.current(&draft));
+        let key = project_key(&source).unwrap();
+        let frame = s.update_with(&[Input::Open, Input::Key(49)], 0, |s, cmd| {
+            s.switch_document(cmd, &mut backup, || Ok(Some(source.clone())))
+        });
+        assert!(!frame.dirty && frame.figures.is_empty() && frame.selected.is_none());
+        assert!(s.undo.is_empty() && s.redo.is_empty() && backup.key == key);
+        s.update(&[Input::Key(88)], 0);
+        backup.tick(&s.source, true, 0).unwrap();
+        drop(backup);
+        assert!(
+            Backup::new(dir.clone(), "original".into())
+                .recover()
+                .is_err()
+        );
+        assert!(Backup::new(dir.clone(), key).recover().unwrap() == s.source);
+        assert_eq!(fs::read(&source).unwrap(), empty);
+        fs::remove_dir_all(dir).unwrap();
     }
     #[test]
     fn interruption_and_isolation() {

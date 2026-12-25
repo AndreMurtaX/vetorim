@@ -1,0 +1,9 @@
+position satellite 120 246
+position sensor 144 267
+advance 1200
+position satellite 426 71
+position sensor 450 86
+click 456 92
+advance 1200
+position satellite 426 71
+position sensor 450 92

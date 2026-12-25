@@ -1,0 +1,581 @@
+{
+  "version": 1,
+  "background": "#10192F",
+  "objects": [
+    {
+      "id": "star0",
+      "shape": "ellipse",
+      "pos": {
+        "x": 15,
+        "y": 10
+      },
+      "size": {
+        "x": 3,
+        "y": 3
+      },
+      "color": "#889AC6"
+    },
+    {
+      "id": "star1",
+      "shape": "ellipse",
+      "pos": {
+        "x": 188,
+        "y": 33
+      },
+      "size": {
+        "x": 4,
+        "y": 4
+      },
+      "color": "#889AC6"
+    },
+    {
+      "id": "star2",
+      "shape": "ellipse",
+      "pos": {
+        "x": 361,
+        "y": 102
+      },
+      "size": {
+        "x": 5,
+        "y": 5
+      },
+      "color": "#889AC6"
+    },
+    {
+      "id": "star3",
+      "shape": "ellipse",
+      "pos": {
+        "x": 534,
+        "y": 217
+      },
+      "size": {
+        "x": 3,
+        "y": 3
+      },
+      "color": "#889AC6"
+    },
+    {
+      "id": "star4",
+      "shape": "ellipse",
+      "pos": {
+        "x": 707,
+        "y": 378
+      },
+      "size": {
+        "x": 4,
+        "y": 4
+      },
+      "color": "#889AC6"
+    },
+    {
+      "id": "star5",
+      "shape": "ellipse",
+      "pos": {
+        "x": 880,
+        "y": 75
+      },
+      "size": {
+        "x": 5,
+        "y": 5
+      },
+      "color": "#889AC6"
+    },
+    {
+      "id": "star6",
+      "shape": "ellipse",
+      "pos": {
+        "x": 183,
+        "y": 328
+      },
+      "size": {
+        "x": 3,
+        "y": 3
+      },
+      "color": "#889AC6"
+    },
+    {
+      "id": "star7",
+      "shape": "ellipse",
+      "pos": {
+        "x": 356,
+        "y": 117
+      },
+      "size": {
+        "x": 4,
+        "y": 4
+      },
+      "color": "#889AC6"
+    },
+    {
+      "id": "star8",
+      "shape": "ellipse",
+      "pos": {
+        "x": 529,
+        "y": 462
+      },
+      "size": {
+        "x": 5,
+        "y": 5
+      },
+      "color": "#889AC6"
+    },
+    {
+      "id": "star9",
+      "shape": "ellipse",
+      "pos": {
+        "x": 702,
+        "y": 343
+      },
+      "size": {
+        "x": 3,
+        "y": 3
+      },
+      "color": "#889AC6"
+    },
+    {
+      "id": "star10",
+      "shape": "ellipse",
+      "pos": {
+        "x": 875,
+        "y": 270
+      },
+      "size": {
+        "x": 4,
+        "y": 4
+      },
+      "color": "#889AC6"
+    },
+    {
+      "id": "star11",
+      "shape": "ellipse",
+      "pos": {
+        "x": 178,
+        "y": 243
+      },
+      "size": {
+        "x": 5,
+        "y": 5
+      },
+      "color": "#889AC6"
+    },
+    {
+      "id": "star12",
+      "shape": "ellipse",
+      "pos": {
+        "x": 351,
+        "y": 262
+      },
+      "size": {
+        "x": 3,
+        "y": 3
+      },
+      "color": "#889AC6"
+    },
+    {
+      "id": "star13",
+      "shape": "ellipse",
+      "pos": {
+        "x": 524,
+        "y": 327
+      },
+      "size": {
+        "x": 4,
+        "y": 4
+      },
+      "color": "#889AC6"
+    },
+    {
+      "id": "star14",
+      "shape": "ellipse",
+      "pos": {
+        "x": 697,
+        "y": 438
+      },
+      "size": {
+        "x": 5,
+        "y": 5
+      },
+      "color": "#889AC6"
+    },
+    {
+      "id": "star15",
+      "shape": "ellipse",
+      "pos": {
+        "x": 870,
+        "y": 85
+      },
+      "size": {
+        "x": 3,
+        "y": 3
+      },
+      "color": "#889AC6"
+    },
+    {
+      "id": "star16",
+      "shape": "ellipse",
+      "pos": {
+        "x": 173,
+        "y": 288
+      },
+      "size": {
+        "x": 4,
+        "y": 4
+      },
+      "color": "#889AC6"
+    },
+    {
+      "id": "star17",
+      "shape": "ellipse",
+      "pos": {
+        "x": 346,
+        "y": 27
+      },
+      "size": {
+        "x": 5,
+        "y": 5
+      },
+      "color": "#889AC6"
+    },
+    {
+      "id": "star18",
+      "shape": "ellipse",
+      "pos": {
+        "x": 519,
+        "y": 322
+      },
+      "size": {
+        "x": 3,
+        "y": 3
+      },
+      "color": "#889AC6"
+    },
+    {
+      "id": "star19",
+      "shape": "ellipse",
+      "pos": {
+        "x": 692,
+        "y": 153
+      },
+      "size": {
+        "x": 4,
+        "y": 4
+      },
+      "color": "#889AC6"
+    },
+    {
+      "id": "star20",
+      "shape": "ellipse",
+      "pos": {
+        "x": 865,
+        "y": 30
+      },
+      "size": {
+        "x": 5,
+        "y": 5
+      },
+      "color": "#889AC6"
+    },
+    {
+      "id": "star21",
+      "shape": "ellipse",
+      "pos": {
+        "x": 168,
+        "y": 463
+      },
+      "size": {
+        "x": 3,
+        "y": 3
+      },
+      "color": "#889AC6"
+    },
+    {
+      "id": "star22",
+      "shape": "ellipse",
+      "pos": {
+        "x": 341,
+        "y": 432
+      },
+      "size": {
+        "x": 4,
+        "y": 4
+      },
+      "color": "#889AC6"
+    },
+    {
+      "id": "star23",
+      "shape": "ellipse",
+      "pos": {
+        "x": 514,
+        "y": 447
+      },
+      "size": {
+        "x": 5,
+        "y": 5
+      },
+      "color": "#889AC6"
+    },
+    {
+      "id": "star24",
+      "shape": "ellipse",
+      "pos": {
+        "x": 687,
+        "y": 508
+      },
+      "size": {
+        "x": 3,
+        "y": 3
+      },
+      "color": "#889AC6"
+    },
+    {
+      "id": "star25",
+      "shape": "ellipse",
+      "pos": {
+        "x": 860,
+        "y": 105
+      },
+      "size": {
+        "x": 4,
+        "y": 4
+      },
+      "color": "#889AC6"
+    },
+    {
+      "id": "star26",
+      "shape": "ellipse",
+      "pos": {
+        "x": 163,
+        "y": 258
+      },
+      "size": {
+        "x": 5,
+        "y": 5
+      },
+      "color": "#889AC6"
+    },
+    {
+      "id": "star27",
+      "shape": "ellipse",
+      "pos": {
+        "x": 336,
+        "y": 457
+      },
+      "size": {
+        "x": 3,
+        "y": 3
+      },
+      "color": "#889AC6"
+    },
+    {
+      "id": "star28",
+      "shape": "ellipse",
+      "pos": {
+        "x": 509,
+        "y": 192
+      },
+      "size": {
+        "x": 4,
+        "y": 4
+      },
+      "color": "#889AC6"
+    },
+    {
+      "id": "star29",
+      "shape": "ellipse",
+      "pos": {
+        "x": 682,
+        "y": 483
+      },
+      "size": {
+        "x": 5,
+        "y": 5
+      },
+      "color": "#889AC6"
+    },
+    {
+      "id": "star30",
+      "shape": "ellipse",
+      "pos": {
+        "x": 855,
+        "y": 310
+      },
+      "size": {
+        "x": 3,
+        "y": 3
+      },
+      "color": "#889AC6"
+    },
+    {
+      "id": "star31",
+      "shape": "ellipse",
+      "pos": {
+        "x": 158,
+        "y": 183
+      },
+      "size": {
+        "x": 4,
+        "y": 4
+      },
+      "color": "#889AC6"
+    },
+    {
+      "id": "star32",
+      "shape": "ellipse",
+      "pos": {
+        "x": 331,
+        "y": 102
+      },
+      "size": {
+        "x": 5,
+        "y": 5
+      },
+      "color": "#889AC6"
+    },
+    {
+      "id": "star33",
+      "shape": "ellipse",
+      "pos": {
+        "x": 504,
+        "y": 67
+      },
+      "size": {
+        "x": 3,
+        "y": 3
+      },
+      "color": "#889AC6"
+    },
+    {
+      "id": "star34",
+      "shape": "ellipse",
+      "pos": {
+        "x": 677,
+        "y": 78
+      },
+      "size": {
+        "x": 4,
+        "y": 4
+      },
+      "color": "#889AC6"
+    },
+    {
+      "id": "planet",
+      "shape": "ellipse",
+      "pos": {
+        "x": 345,
+        "y": 165
+      },
+      "size": {
+        "x": 210,
+        "y": 210
+      },
+      "color": "#6558CA"
+    },
+    {
+      "id": "light",
+      "shape": "ellipse",
+      "pos": {
+        "x": 354,
+        "y": 168
+      },
+      "size": {
+        "x": 178,
+        "y": 165
+      },
+      "color": "#968BFF"
+    },
+    {
+      "id": "crater",
+      "shape": "ellipse",
+      "pos": {
+        "x": 389,
+        "y": 201
+      },
+      "size": {
+        "x": 44,
+        "y": 44
+      },
+      "color": "#776AD9"
+    },
+    {
+      "id": "moon",
+      "shape": "ellipse",
+      "pos": {
+        "x": 479,
+        "y": 270
+      },
+      "size": {
+        "x": 24,
+        "y": 24
+      },
+      "color": "#BCB8FF"
+    },
+    {
+      "id": "probe",
+      "shape": "ellipse",
+      "pos": {
+        "x": 120,
+        "y": 246
+      },
+      "size": {
+        "x": 48,
+        "y": 48
+      },
+      "color": "#F4C753",
+      "motion": {
+        "delta": {
+          "x": 306,
+          "y": -175
+        },
+        "waypoints": [
+          {
+            "x": 612,
+            "y": 0
+          },
+          {
+            "x": 306,
+            "y": 175
+          }
+        ],
+        "period_ms": 4800,
+        "playing": true
+      },
+      "on_click": "toggle probe"
+    },
+    {
+      "id": "port",
+      "shape": "ellipse",
+      "pos": {
+        "x": 9,
+        "y": 9
+      },
+      "size": {
+        "x": 30,
+        "y": 30
+      },
+      "color": "#132344",
+      "parent": "probe"
+    },
+    {
+      "id": "lens",
+      "shape": "ellipse",
+      "pos": {
+        "x": 15,
+        "y": 12
+      },
+      "size": {
+        "x": 12,
+        "y": 12
+      },
+      "color": "#6EF0EB",
+      "parent": "port",
+      "motion": {
+        "delta": {
+          "x": 0,
+          "y": -6
+        },
+        "period_ms": 2400,
+        "playing": true
+      }
+    }
+  ]
+}

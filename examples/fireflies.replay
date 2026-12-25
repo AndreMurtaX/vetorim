@@ -1,0 +1,34 @@
+# Fireflies: clicks use stage coordinates. No wall-clock delays.
+score 0 6
+won false
+space
+advance 1200
+click 67 118
+score 0 6
+space
+advance 150
+click 526 447
+score 1 6
+advance 150
+click 760 366
+score 2 6
+advance 150
+click 669 288
+score 3 6
+advance 150
+click 445 195
+score 4 6
+advance 150
+click 291 219
+score 5 6
+advance 150
+click 242 142
+score 6 6
+won true
+advance 10000
+won true
+restart
+score 0 6
+won false
+click 67 118
+score 1 6

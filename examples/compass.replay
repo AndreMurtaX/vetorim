@@ -1,0 +1,23 @@
+score 0 4
+space
+press right
+score 0 4
+space
+press left
+press left
+score 1 4
+advance 1000
+position east 600 230
+press up
+press down
+score 3 4
+click 640 270
+won true
+restart
+score 0 4
+press right
+position west 160 230
+press up
+press down
+press left
+won true

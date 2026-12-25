@@ -1,0 +1,18 @@
+position probe 120 246
+advance 1200
+position probe 426 71
+position lens 450 86
+# The lens forwards this click through port to probe.
+click 456 92
+advance 1200
+position probe 426 71
+position lens 450 92
+click 456 98
+advance 1200
+position probe 732 246
+advance 1200
+position probe 426 421
+advance 1200
+position probe 120 246
+restart
+position lens 144 267

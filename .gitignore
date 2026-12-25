@@ -5,3 +5,4 @@ __pycache__/
 /.vetorim-recovery/
 /*.vplay
 /rascunho-*.json
+/draft-*.json

@@ -1,0 +1,18 @@
+# A covered carrier moves its circular child. The triangle restarts both.
+add rect
+rename carrier
+place 140 230
+animate
+destination 720 270
+autoplay off
+add ellipse
+rename light
+place 140 230
+fill 50FFDB
+parent-id carrier
+add triangle
+rename switch
+place 410 410
+fill FFCF43
+bind-id reset carrier
+then-id play carrier

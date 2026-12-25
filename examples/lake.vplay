@@ -497,7 +497,7 @@
       "color": "#ABC6E0"
     },
     {
-      "id": "sol",
+      "id": "sun",
       "shape": "ellipse",
       "pos": {
         "x": 362,
@@ -518,11 +518,11 @@
       },
       "code": {
         "op": "toggle",
-        "target": "sol"
+        "target": "sun"
       }
     },
     {
-      "id": "pico1",
+      "id": "peak1",
       "shape": "triangle",
       "pos": {
         "x": -110,
@@ -535,7 +535,7 @@
       "color": "#455184"
     },
     {
-      "id": "pico2",
+      "id": "peak2",
       "shape": "triangle",
       "pos": {
         "x": 405,
@@ -548,7 +548,7 @@
       "color": "#455184"
     },
     {
-      "id": "pico3",
+      "id": "peak3",
       "shape": "triangle",
       "pos": {
         "x": 175,
@@ -561,7 +561,7 @@
       "color": "#555F92"
     },
     {
-      "id": "pico4",
+      "id": "peak4",
       "shape": "triangle",
       "pos": {
         "x": 510,
@@ -574,7 +574,7 @@
       "color": "#303C6A"
     },
     {
-      "id": "pico5",
+      "id": "peak5",
       "shape": "triangle",
       "pos": {
         "x": -140,
@@ -587,7 +587,7 @@
       "color": "#303C6A"
     },
     {
-      "id": "lago",
+      "id": "lake",
       "shape": "rect",
       "pos": {
         "x": 0,
@@ -600,7 +600,7 @@
       "color": "#23718A"
     },
     {
-      "id": "luz0",
+      "id": "light0",
       "shape": "rect",
       "pos": {
         "x": 373,
@@ -613,7 +613,7 @@
       "color": "#FFDE99"
     },
     {
-      "id": "luz1",
+      "id": "light1",
       "shape": "rect",
       "pos": {
         "x": 389,
@@ -626,7 +626,7 @@
       "color": "#F8B782"
     },
     {
-      "id": "luz2",
+      "id": "light2",
       "shape": "rect",
       "pos": {
         "x": 405,
@@ -639,7 +639,7 @@
       "color": "#FFDE99"
     },
     {
-      "id": "luz3",
+      "id": "light3",
       "shape": "rect",
       "pos": {
         "x": 385,
@@ -652,7 +652,7 @@
       "color": "#F8B782"
     },
     {
-      "id": "luz4",
+      "id": "light4",
       "shape": "rect",
       "pos": {
         "x": 401,
@@ -665,7 +665,7 @@
       "color": "#FFDE99"
     },
     {
-      "id": "luz5",
+      "id": "light5",
       "shape": "rect",
       "pos": {
         "x": 417,
@@ -678,7 +678,7 @@
       "color": "#F8B782"
     },
     {
-      "id": "luz6",
+      "id": "light6",
       "shape": "rect",
       "pos": {
         "x": 397,
@@ -691,7 +691,7 @@
       "color": "#FFDE99"
     },
     {
-      "id": "luz7",
+      "id": "light7",
       "shape": "rect",
       "pos": {
         "x": 413,
@@ -704,7 +704,7 @@
       "color": "#F8B782"
     },
     {
-      "id": "luz8",
+      "id": "light8",
       "shape": "rect",
       "pos": {
         "x": 429,
@@ -717,7 +717,7 @@
       "color": "#FFDE99"
     },
     {
-      "id": "luz9",
+      "id": "light9",
       "shape": "rect",
       "pos": {
         "x": 409,
@@ -730,7 +730,7 @@
       "color": "#F8B782"
     },
     {
-      "id": "luz10",
+      "id": "light10",
       "shape": "rect",
       "pos": {
         "x": 425,
@@ -743,7 +743,7 @@
       "color": "#FFDE99"
     },
     {
-      "id": "luz11",
+      "id": "light11",
       "shape": "rect",
       "pos": {
         "x": 441,
@@ -756,7 +756,7 @@
       "color": "#F8B782"
     },
     {
-      "id": "luz12",
+      "id": "light12",
       "shape": "rect",
       "pos": {
         "x": 421,
@@ -769,7 +769,7 @@
       "color": "#FFDE99"
     },
     {
-      "id": "luz13",
+      "id": "light13",
       "shape": "rect",
       "pos": {
         "x": 437,
@@ -782,7 +782,7 @@
       "color": "#F8B782"
     },
     {
-      "id": "luz14",
+      "id": "light14",
       "shape": "rect",
       "pos": {
         "x": 453,
@@ -795,7 +795,7 @@
       "color": "#FFDE99"
     },
     {
-      "id": "onda0",
+      "id": "wave0",
       "shape": "rect",
       "pos": {
         "x": 0,
@@ -808,7 +808,7 @@
       "color": "#4194A3"
     },
     {
-      "id": "onda1",
+      "id": "wave1",
       "shape": "rect",
       "pos": {
         "x": 137,
@@ -821,7 +821,7 @@
       "color": "#4194A3"
     },
     {
-      "id": "onda2",
+      "id": "wave2",
       "shape": "rect",
       "pos": {
         "x": 274,
@@ -834,7 +834,7 @@
       "color": "#4194A3"
     },
     {
-      "id": "onda3",
+      "id": "wave3",
       "shape": "rect",
       "pos": {
         "x": 411,
@@ -847,7 +847,7 @@
       "color": "#4194A3"
     },
     {
-      "id": "onda4",
+      "id": "wave4",
       "shape": "rect",
       "pos": {
         "x": 548,
@@ -860,7 +860,7 @@
       "color": "#4194A3"
     },
     {
-      "id": "onda5",
+      "id": "wave5",
       "shape": "rect",
       "pos": {
         "x": 685,
@@ -873,7 +873,7 @@
       "color": "#4194A3"
     },
     {
-      "id": "onda6",
+      "id": "wave6",
       "shape": "rect",
       "pos": {
         "x": 822,
@@ -886,7 +886,7 @@
       "color": "#4194A3"
     },
     {
-      "id": "onda7",
+      "id": "wave7",
       "shape": "rect",
       "pos": {
         "x": 89,
@@ -899,7 +899,7 @@
       "color": "#4194A3"
     },
     {
-      "id": "onda8",
+      "id": "wave8",
       "shape": "rect",
       "pos": {
         "x": 226,
@@ -912,7 +912,7 @@
       "color": "#4194A3"
     },
     {
-      "id": "onda9",
+      "id": "wave9",
       "shape": "rect",
       "pos": {
         "x": 363,
@@ -925,7 +925,7 @@
       "color": "#4194A3"
     },
     {
-      "id": "onda10",
+      "id": "wave10",
       "shape": "rect",
       "pos": {
         "x": 500,
@@ -938,7 +938,7 @@
       "color": "#4194A3"
     },
     {
-      "id": "onda11",
+      "id": "wave11",
       "shape": "rect",
       "pos": {
         "x": 637,
@@ -951,7 +951,7 @@
       "color": "#4194A3"
     },
     {
-      "id": "onda12",
+      "id": "wave12",
       "shape": "rect",
       "pos": {
         "x": 774,
@@ -964,7 +964,7 @@
       "color": "#4194A3"
     },
     {
-      "id": "onda13",
+      "id": "wave13",
       "shape": "rect",
       "pos": {
         "x": 41,
@@ -977,7 +977,7 @@
       "color": "#4194A3"
     },
     {
-      "id": "onda14",
+      "id": "wave14",
       "shape": "rect",
       "pos": {
         "x": 178,
@@ -990,7 +990,7 @@
       "color": "#4194A3"
     },
     {
-      "id": "onda15",
+      "id": "wave15",
       "shape": "rect",
       "pos": {
         "x": 315,
@@ -1003,7 +1003,7 @@
       "color": "#4194A3"
     },
     {
-      "id": "onda16",
+      "id": "wave16",
       "shape": "rect",
       "pos": {
         "x": 452,
@@ -1016,7 +1016,7 @@
       "color": "#4194A3"
     },
     {
-      "id": "onda17",
+      "id": "wave17",
       "shape": "rect",
       "pos": {
         "x": 589,
@@ -1029,7 +1029,7 @@
       "color": "#4194A3"
     },
     {
-      "id": "onda18",
+      "id": "wave18",
       "shape": "rect",
       "pos": {
         "x": 726,
@@ -1042,7 +1042,7 @@
       "color": "#4194A3"
     },
     {
-      "id": "onda19",
+      "id": "wave19",
       "shape": "rect",
       "pos": {
         "x": 863,
@@ -1055,7 +1055,7 @@
       "color": "#4194A3"
     },
     {
-      "id": "onda20",
+      "id": "wave20",
       "shape": "rect",
       "pos": {
         "x": 130,
@@ -1068,7 +1068,7 @@
       "color": "#4194A3"
     },
     {
-      "id": "onda21",
+      "id": "wave21",
       "shape": "rect",
       "pos": {
         "x": 267,
@@ -1081,7 +1081,7 @@
       "color": "#4194A3"
     },
     {
-      "id": "onda22",
+      "id": "wave22",
       "shape": "rect",
       "pos": {
         "x": 404,
@@ -1094,7 +1094,7 @@
       "color": "#4194A3"
     },
     {
-      "id": "onda23",
+      "id": "wave23",
       "shape": "rect",
       "pos": {
         "x": 541,
@@ -1107,7 +1107,7 @@
       "color": "#4194A3"
     },
     {
-      "id": "onda24",
+      "id": "wave24",
       "shape": "rect",
       "pos": {
         "x": 678,
@@ -1120,7 +1120,7 @@
       "color": "#4194A3"
     },
     {
-      "id": "pinheiro0",
+      "id": "pine0",
       "shape": "triangle",
       "pos": {
         "x": -60,
@@ -1133,7 +1133,7 @@
       "color": "#102840"
     },
     {
-      "id": "pinheiro1",
+      "id": "pine1",
       "shape": "triangle",
       "pos": {
         "x": -10,
@@ -1146,7 +1146,7 @@
       "color": "#102840"
     },
     {
-      "id": "pinheiro2",
+      "id": "pine2",
       "shape": "triangle",
       "pos": {
         "x": 40,
@@ -1159,7 +1159,7 @@
       "color": "#102840"
     },
     {
-      "id": "pinheiro3",
+      "id": "pine3",
       "shape": "triangle",
       "pos": {
         "x": 90,
@@ -1172,7 +1172,7 @@
       "color": "#102840"
     },
     {
-      "id": "pinheiro4",
+      "id": "pine4",
       "shape": "triangle",
       "pos": {
         "x": 140,
@@ -1185,7 +1185,7 @@
       "color": "#102840"
     },
     {
-      "id": "pinheiro5",
+      "id": "pine5",
       "shape": "triangle",
       "pos": {
         "x": 190,
@@ -1198,7 +1198,7 @@
       "color": "#102840"
     },
     {
-      "id": "pinheiro6",
+      "id": "pine6",
       "shape": "triangle",
       "pos": {
         "x": 610,
@@ -1211,7 +1211,7 @@
       "color": "#102840"
     },
     {
-      "id": "pinheiro7",
+      "id": "pine7",
       "shape": "triangle",
       "pos": {
         "x": 660,
@@ -1224,7 +1224,7 @@
       "color": "#102840"
     },
     {
-      "id": "pinheiro8",
+      "id": "pine8",
       "shape": "triangle",
       "pos": {
         "x": 710,
@@ -1237,7 +1237,7 @@
       "color": "#102840"
     },
     {
-      "id": "pinheiro9",
+      "id": "pine9",
       "shape": "triangle",
       "pos": {
         "x": 760,
@@ -1250,7 +1250,7 @@
       "color": "#102840"
     },
     {
-      "id": "pinheiro10",
+      "id": "pine10",
       "shape": "triangle",
       "pos": {
         "x": 810,
@@ -1263,7 +1263,7 @@
       "color": "#102840"
     },
     {
-      "id": "pinheiro11",
+      "id": "pine11",
       "shape": "triangle",
       "pos": {
         "x": 860,
@@ -1276,7 +1276,7 @@
       "color": "#102840"
     },
     {
-      "id": "ilha",
+      "id": "island",
       "shape": "ellipse",
       "pos": {
         "x": -220,
@@ -1289,7 +1289,7 @@
       "color": "#102840"
     },
     {
-      "id": "margem",
+      "id": "shore",
       "shape": "ellipse",
       "pos": {
         "x": 570,
@@ -1302,7 +1302,7 @@
       "color": "#102840"
     },
     {
-      "id": "barco",
+      "id": "boat",
       "shape": "ellipse",
       "pos": {
         "x": 402,
@@ -1315,7 +1315,7 @@
       "color": "#132C4D"
     },
     {
-      "id": "vela",
+      "id": "sail",
       "shape": "triangle",
       "pos": {
         "x": 420,
@@ -1328,7 +1328,7 @@
       "color": "#FFF0CD",
       "code": {
         "op": "toggle",
-        "target": "sol"
+        "target": "sun"
       }
     }
   ]

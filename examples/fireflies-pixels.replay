@@ -1,0 +1,11 @@
+# Collect the first light and uncover the sky.
+pixel 67 118 FFCF43
+pixel 118 195 E65E4E
+click 67 118
+score 1 6
+pixel 67 118 101F3D
+restart
+pixel 67 118 FFCF43
+advance 1700
+pixel 387 162 FFCF43
+pixel 67 118 101F3D

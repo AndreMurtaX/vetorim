@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "background": "#132344",
+  "objects": [
+    {
+      "id": "ball",
+      "shape": "ellipse",
+      "pos": {
+        "x": 180,
+        "y": 220
+      },
+      "size": {
+        "x": 100,
+        "y": 100
+      },
+      "color": "#45D9C2",
+      "motion": {
+        "delta": {
+          "x": 440,
+          "y": 0
+        },
+        "period_ms": 2400,
+        "playing": true
+      },
+      "on_click": "toggle ball"
+    },
+    {
+      "id": "resetButton",
+      "shape": "rect",
+      "pos": {
+        "x": 400,
+        "y": 410
+      },
+      "size": {
+        "x": 100,
+        "y": 40
+      },
+      "color": "#FF9467",
+      "on_click": "reset ball"
+    }
+  ]
+}

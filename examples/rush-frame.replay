@@ -1,0 +1,5 @@
+pixel 270 420 FFCF43
+advance 500
+pixel 270 376 FFCF43
+click 270 376
+score 1 6

@@ -1,0 +1,134 @@
+"""Cold local build and standalone execution with an explicit source inventory."""
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import tempfile
+import time
+
+ROOT = Path(__file__).resolve().parents[1]
+LIBRARIES = "assets bytecode compiler core display engine events format render timeline vector vm".split()
+APPS = ("cli", "studio", "player")
+EXPORTS = ("balloon", "duet", "fireflies", "lake", "orbit")
+
+
+def inventory():
+    yield "Cargo.toml"
+    yield "Cargo.lock"
+    for kind, packages, entry in (("apps", APPS, "main.rs"), ("crates", LIBRARIES, "lib.rs")):
+        for package in packages:
+            prefix = f"{kind}/vetorim-{package}"
+            yield f"{prefix}/Cargo.toml"
+            yield f"{prefix}/src/{entry}"
+    yield "apps/vetorim-cli/tests/project.rs"
+    yield "apps/vetorim-player/src/replay.rs"
+    yield "apps/vetorim-player/src/bundle.rs"
+    for module in ("recipe.rs", "menus.rs", "recovery.rs"):
+        yield f"apps/vetorim-studio/src/{module}"
+    for module in ("bitmap.rs", "desktop.rs", "guides.rs", "linux.rs", "gpu.rs", "stage.wgsl"):
+        yield f"crates/vetorim-render/src/{module}"
+    for name in EXPORTS:
+        yield f"examples/{name}.json"
+        yield f"examples/{name}.vplay"
+    for item in ("ball.json", "empty.json", "launch.recipe", "catch.recipe", "signal.recipe", "recolor.recipe",
+                 "rewind.recipe", "rewind.replay", "pace.recipe", "pace.replay", "rush.recipe", "rush.replay",
+                 "catch.replay", "signal.replay", "fireflies.replay", "balloon.replay", "orbit.replay",
+                 "fireflies-pixels.replay", "orbit-pixels.replay"):
+        yield f"examples/{item}"
+
+
+def stage(destination):
+    for relative in inventory():
+        source = ROOT / relative
+        if not source.is_file() or source.resolve() != source:
+            raise RuntimeError(f"Missing or redirected input: {relative}")
+        path = destination / relative
+        path.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(source, path)
+
+
+def copy_tool(source, directory):
+    """Relocate a freshly built tool with its executable mode intact."""
+    if not source.is_file() or not os.access(source, os.X_OK):
+        raise RuntimeError(f"Build output is not executable: {source}")
+    target = directory / source.name
+    if target.exists() or target.is_symlink():
+        raise RuntimeError(f"Tool destination already exists: {target}")
+    shutil.copy(source, target)
+    if not os.access(target, os.X_OK):
+        raise RuntimeError(f"Cannot execute copied tool in {directory}. Check temporary storage.")
+    return target
+
+
+def execute(directory, binary, *args, expected=0):
+    result = subprocess.run([binary, *args], cwd=directory, capture_output=True, timeout=15)
+    if result.returncode != expected:
+        raise RuntimeError(f"{binary.name} exited {result.returncode}: {result.stderr.decode(errors='replace')}")
+    return result.stdout.decode().strip()
+
+
+def same_export(left, right):
+    """Ignore checkout line endings and surrounding JSON whitespace only."""
+    def normalized(data):
+        return data.replace(b"\r\n", b"\n").strip(b" \t\r\n")
+    return normalized(left) == normalized(right)
+
+
+def verify(work):
+    source = work / "build source"
+    target = work / "fresh artifacts"
+    stage(source)
+    env = os.environ.copy()
+    env.update(CARGO_BUILD_BUILD_DIR="{workspace-root}/fresh-build", CARGO_INCREMENTAL="0", CARGO_PROFILE_DEV_DEBUG="0")
+    for name in ("RUSTC_WRAPPER", "RUSTC_WORKSPACE_WRAPPER", "CARGO_BUILD_TARGET"):
+        env.pop(name, None)
+    start = time.monotonic()
+    subprocess.run(["cargo", "build", "--locked", "--offline", "--workspace", "--target-dir", target],
+                   cwd=source, env=env, check=True, timeout=180)
+    print(f"Cold build: {time.monotonic() - start:.1f} s", flush=True)
+    author = work / "author tools"
+    author.mkdir()
+    suffix = ".exe" if os.name == "nt" else ""
+    cli, studio, player = [target / "debug" / f"vetorim-{name}{suffix}" for name in APPS]
+    cli, studio = [copy_tool(tool, author) for tool in (cli, studio)]
+    execute(author, studio, "--new", "extra.json", expected=1)
+    execute(author, studio, "--recover", "--new", "extra.json", expected=1)
+    execute(author, studio, "--recover", "--new", expected=1)
+    examples = source / "examples"
+    for name in EXPORTS:
+        output = author / f"{name}.vplay"
+        execute(author, cli, "build", examples / f"{name}.json", output)
+        if not same_export(output.read_bytes(), (examples / output.name).read_bytes()):
+            raise RuntimeError(f"Stale bundled export: {name}")
+    print("Five bundled exports match fresh compilation.", flush=True)
+    for name, assertions in (("catch", 5), ("signal", 4)):
+        original = author / f"{name}.json"
+        edited = author / f"{name} edited.json"
+        execute(author, studio, "--edit", examples / "empty.json", examples / f"{name}.recipe", original)
+        before = original.read_bytes()
+        execute(author, studio, "--edit", original, examples / "recolor.recipe", edited)
+        expected = json.loads(before)
+        expected["objects"][0]["color"] = "#FFE39C"
+        if before != original.read_bytes() or json.dumps(expected, sort_keys=True) != json.dumps(json.loads(edited.read_bytes()), sort_keys=True):
+            raise RuntimeError("Unexpected source change")
+        execute(author, cli, "check", edited)
+        package = work / f"standalone {name}"
+        package.mkdir()
+        binary = copy_tool(player, package)
+        replay = f"{name}.replay"
+        shutil.copyfile(examples / replay, package / replay)
+        scene = f"{name}.vplay"
+        execute(package, binary, "--replay", scene, replay, expected=1)
+        execute(author, cli, "build", edited, package / scene)
+        if {p.name for p in package.iterdir()} != {player.name, replay, scene}:
+            raise RuntimeError("Unexpected standalone files")
+        report = execute(package, binary, "--replay", scene, replay)
+        if report != f"Replay passed: {assertions} assertions":
+            raise RuntimeError(f"Unexpected replay result: {report}")
+        print(name, report, flush=True)
+
+
+if __name__ == "__main__":
+    with tempfile.TemporaryDirectory(prefix="vetorim-clean-") as directory:
+        verify(Path(directory))

@@ -1,0 +1,35 @@
+# Compare a smooth upper lane and a linear lower lane.
+background 111C34
+add rect
+size 560 8
+place 170 166
+fill 384667
+add rect
+size 560 8
+place 170 366
+fill 384667
+add ellipse
+rename glide
+size 80 80
+place 130 130
+fill FF9D66
+animate
+period 4000
+destination 730 170
+easing smooth
+add diamond
+rename runner
+size 100 100
+place 120 320
+fill 39DCC6
+animate
+period 4000
+destination 730 370
+easing linear
+key down
+add star
+rename badge
+size 44 44
+place 148 348
+fill 111C34
+parent-id runner

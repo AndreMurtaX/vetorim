@@ -1,0 +1,12 @@
+# Two moving targets with separate paths.
+add ellipse
+drag 450 270 180 270
+collect
+animate
+destination 180 110
+add triangle
+drag 450 270 720 270
+color
+collect
+animate
+destination 720 430

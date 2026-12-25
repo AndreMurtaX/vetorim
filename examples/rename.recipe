@@ -1,0 +1,7 @@
+# Apply to Orbit. The lens still forwards clicks through the renamed layers.
+select-id probe
+rename satellite
+select-id port
+rename housing
+select-id lens
+rename sensor

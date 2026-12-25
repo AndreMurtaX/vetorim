@@ -1,0 +1,30 @@
+advance 1000
+position shuttle 410 90
+click 150 430
+position shuttle 410 90
+advance 500
+position window 280 110
+advance 1000
+position shuttle 210 130
+click 250 170
+press left
+advance 500
+position shuttle 210 130
+click 250 170
+advance 500
+position shuttle 110 90
+press left
+press left
+advance 2000
+position shuttle 710 90
+press left
+press up
+advance 500
+position shuttle 260 90
+press left
+restart
+advance 2500
+position window 730 230
+press left
+advance 500
+position shuttle 710 90

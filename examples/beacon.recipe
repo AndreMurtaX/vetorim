@@ -1,0 +1,30 @@
+# Touch the star to pause. Click the lower turquoise tip to resume.
+background 111632
+add ellipse
+size 460 460
+place 220 40
+fill 202756
+add diamond
+size 36 68
+place 90 80
+fill 936FFF
+add diamond
+size 36 68
+place 774 392
+fill 936FFF
+add diamond
+rename beacon
+size 240 200
+place 150 170
+fill 42DBCB
+animate
+period 4000
+destination 630 270
+key right
+add star
+rename light
+size 200 160
+place 170 190
+fill FFE074
+parent-id beacon
+bind-id pause beacon

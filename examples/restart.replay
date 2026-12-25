@@ -1,0 +1,6 @@
+advance 1000
+position obj1 680 230
+click 450 460
+position obj1 140 230
+advance 500
+position obj1 410 50

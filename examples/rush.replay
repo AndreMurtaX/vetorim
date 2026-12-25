@@ -1,0 +1,37 @@
+remaining 6000
+click 270 420
+space
+advance 9000
+press right
+remaining 6000
+score 1 6
+space
+advance 5999
+remaining 1
+timeout false
+advance 12345
+timeout true
+won false
+remaining 0
+position coral 110 380
+click 150 420
+press right
+advance 1000
+score 1 6
+position coral 110 380
+restart
+timeout false
+score 0 6
+remaining 6000
+click 150 120
+click 270 420
+click 390 120
+click 510 420
+click 630 120
+advance 5999
+press right
+won true
+timeout false
+advance 10000
+remaining 1
+score 6 6

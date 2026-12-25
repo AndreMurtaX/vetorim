@@ -1,0 +1,5 @@
+advance 1000
+pixel 480 130 48DFDA
+press left
+advance 1500
+position shuttle 210 130

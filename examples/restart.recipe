@@ -1,0 +1,5 @@
+# Turn the pause button in Signal into a restart button.
+select 450 460
+clear
+bind reset 180 270
+then play 180 270

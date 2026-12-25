@@ -1,0 +1,34 @@
+# Collect four lights with the matching arrow keys or by clicking them.
+background 10192F
+add ellipse
+rename west
+place 160 230
+fill 50FFDB
+collect
+key left
+animate
+destination 260 270
+add triangle
+rename north
+place 410 60
+fill FFCF43
+collect
+key up
+animate
+destination 450 160
+add ellipse
+rename east
+place 660 230
+fill FF7966
+collect
+key right
+animate
+destination 640 270
+add rect
+rename south
+place 410 400
+fill 968BFF
+collect
+key down
+animate
+destination 450 380

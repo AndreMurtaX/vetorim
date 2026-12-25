@@ -1,0 +1,15 @@
+# Lens over port over probe, then independent motion after a click.
+pixel 899 539 10192F
+pixel 144 250 F4C753
+pixel 137 270 132344
+pixel 150 273 6EF0EB
+advance 1200
+pixel 456 92 6EF0EB
+pixel 150 273 10192F
+click 456 92
+advance 1200
+pixel 456 88 132344
+pixel 456 101 6EF0EB
+pixel 450 75 F4C753
+restart
+pixel 150 273 6EF0EB

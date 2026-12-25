@@ -1,0 +1,52 @@
+# Collect six moving lights in six seconds.
+background 10192F
+add ellipse
+rename coral
+place 110 80
+fill FF7966
+collect
+animate
+destination 150 420
+period 4000
+add triangle
+rename gold
+place 230 380
+fill FFCF43
+collect
+animate
+destination 270 120
+period 4000
+add rect
+rename violet
+place 350 80
+fill 968BFF
+collect
+animate
+destination 390 420
+period 4000
+add ellipse
+rename mint
+place 470 380
+fill 50FFDB
+collect
+animate
+destination 510 120
+period 4000
+add triangle
+rename blue
+place 590 80
+fill 7896FF
+collect
+animate
+destination 630 420
+period 4000
+add rect
+rename rose
+place 710 380
+fill FF91B6
+collect
+key right
+animate
+destination 750 120
+period 4000
+limit 6000

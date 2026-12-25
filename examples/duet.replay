@@ -1,0 +1,13 @@
+advance 500
+position coral 420 110
+position mint 420 230
+click 560 410
+advance 500
+position coral 420 110
+position mint 420 230
+click 340 410
+position coral 60 110
+position mint 780 230
+advance 1000
+position coral 780 110
+position mint 60 230

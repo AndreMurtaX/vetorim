@@ -1,0 +1,11 @@
+position sail 93 234
+advance 4800
+position hull 632 388
+position sail 653 234
+click 729 300
+advance 1000
+position sail 653 234
+press right
+advance 4800
+position hull 72 388
+position sail 93 234

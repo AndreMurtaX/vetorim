@@ -1,0 +1,45 @@
+# A click clears the gold lane. The other five targets keep moving.
+pixel 150 120 FF7966
+pixel 270 420 FFCF43
+click 270 420
+pixel 270 420 10192F
+advance 1000
+pixel 150 120 10192F
+pixel 150 270 FF7966
+pixel 750 270 FF91B6
+space
+advance 9000
+press right
+pixel 750 270 FF91B6
+pixel 150 270 FF7966
+remaining 5000
+space
+advance 5500
+timeout true
+pixel 150 420 FF7966
+pixel 750 120 FF91B6
+pixel 270 120 10192F
+advance 1000
+click 150 420
+pixel 150 420 FF7966
+restart
+pixel 150 120 FF7966
+pixel 270 420 FFCF43
+click 150 120
+click 270 420
+click 390 120
+click 510 420
+click 630 120
+advance 5999
+pixel 750 120 FF91B6
+press right
+won true
+pixel 750 120 10192F
+advance 3000
+remaining 1
+pixel 150 420 10192F
+pixel 270 120 10192F
+pixel 390 420 10192F
+pixel 510 120 10192F
+pixel 630 420 10192F
+pixel 750 120 10192F

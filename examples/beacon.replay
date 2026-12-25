@@ -1,0 +1,11 @@
+position light 170 190
+advance 2000
+position beacon 510 170
+position light 530 190
+click 630 270
+advance 500
+position light 530 190
+click 630 334
+advance 2000
+position beacon 150 170
+position light 170 190

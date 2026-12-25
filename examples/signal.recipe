@@ -1,0 +1,11 @@
+# Send a pulse to the right and back through a third stop.
+add ellipse
+drag 450 270 180 270
+animate
+destination 450 90
+append 720 270
+append 450 360
+add rect
+drag 450 270 450 460
+color
+bind pause 180 270

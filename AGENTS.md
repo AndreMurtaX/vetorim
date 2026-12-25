@@ -1,29 +1,31 @@
 # The Vetorim Project
 
-Estas instruções se aplicam ao projeto inteiro. Use a raiz que contém este arquivo como referência para os caminhos.
+These instructions apply to the entire repository. Resolve paths from this directory.
 
-## Ao iniciar uma sessão
+## Language policy
 
-1. Leia [vetorim.md](vetorim.md) e o [documento mestre de arquitetura](docs/arquitetura.md). Consulte também as instruções locais dos diretórios que serão alterados.
-2. Confira no disco o estado dos arquivos relevantes. Se houver divergência entre a documentação e a implementação, identifique a diferença antes de decidir como proceder.
-3. Delimite a tarefa pelo pedido atual. Os próximos passos sugeridos na documentação não autorizam sua execução automática.
+Use English for all project content. This is a standing maintainer instruction. It applies to documentation, architecture decisions, logs, review verdicts, code comments, identifiers, function and test names, diagnostics, product and CLI strings, examples, sample object IDs, RAG material, commit messages, branch names, issues, pull requests and release notes.
 
-## Desenvolvimento contínuo
+Only direct interactive conversations with the maintainer in chat, the terminal or a CLI may use Portuguese. Write the repository record of any such discussion in English. Do not translate user-authored project data or break existing serialized identifiers. Preserve historical commits and upstream names.
 
-Consulte [o diário](docs/continuidade.md) e seu protocolo de revisão independente. Mantenha o resumo e a necessidade de ação do usuário atualizados. Para acompanhar use Status.cmd. Execute a verificação integrada com `python -B tests/validar.py` para registrar atividade no painel. O pedido de trabalho contínuo autoriza avançar após as aprovações dentro do escopo registrado.
+## Start each session
 
-## Ao trabalhar
+1. Read [vetorim.md](vetorim.md), [architecture](docs/architecture.md), [development log](docs/development.md) and any instructions in the directories you will change.
+2. Check the workspace and the latest verification report. Avoid concurrent edits. Reconcile discrepancies between code and documentation before making changes.
+3. Follow the current request. The continuous development objective authorizes work on the next eligible increment after the current one passes both independent reviews. A proposed feature alone is not approval to implement it.
 
-- Para autoria de cenas, consulte [o guia v1](docs/rag/guia.md) e os exemplos. Valide o JSON com `vetorim-cli check`. Ao mudar o formato, atualize exemplos e guia, regenere o JSONL e execute `python -B tests/verificar.py`.
-- Priorize testes curtos do fluxo alterado. Para a suíte rápida use `cargo test --locked --workspace --lib --bins --tests`. Evite testes prolongados sem uma hipótese concreta.
+## Development
 
-- Use **Vetorim** para o produto e o prefixo `vetorim-` nos nomes dos pacotes Cargo. Mantenha os caminhos do projeto portáveis.
-- Preserve as alterações existentes do usuário. Evite mudanças sem relação com a tarefa.
-- Consulte as decisões confirmadas antes de alterar os limites entre editor, player e runtime ou entre compilador, bytecode e VM.
-- Diferencie propostas de decisões aceitas. Se uma escolha em aberto afetar uma interface compartilhada, explicite as alternativas e o impacto antes de tratá-la como estável.
+- Focus on desktop. Prioritize Windows for implementation and verification, followed by macOS, Debian and Ubuntu. Defer mobile work. Keep V06 as a future web target. Do not claim support on the basis of a cross-check alone.
 
-## Ao concluir
+- Use Vetorim for the product and the `vetorim-` prefix for Cargo packages. Keep paths portable.
+- Preserve existing work, local drafts and recovery data. Keep changes scoped. Do not publish changes or incur costs without applicable authorization.
+- Respect decisions V01–V07, especially the boundaries between Studio, Player and runtime and between compiler, bytecode and VM. Document trade-offs before treating an open interface as stable.
+- For scene authoring, use the [authoring guide](docs/rag/guide.md) and examples. Validate source JSON with `vetorim-cli check`. When the format changes, update examples, guide and corpus. Run `python -B docs/rag/search.py --jsonl docs/rag/vetorim-v1.jsonl`.
+- Prefer focused, fast tests. Use `cargo test --locked --workspace --lib --bins --tests` for the quick suite. Run `python -B tests/validate.py` for the full local checks and activity report. Avoid long tests without a specific hypothesis.
 
-- Valide o que mudou. Para documentação, confira links e caminhos. Quando houver workspace Cargo, use as verificações e os testes pertinentes aos pacotes afetados.
-- Quando mudar a arquitetura, atualize o documento mestre na mesma tarefa. Registre a decisão, o motivo, as consequências e o que ela substitui. Atualize o estado da implementação quando uma etapa for concluída.
-- Informe o que foi alterado, quais verificações foram executadas e o que permanece pendente. Não declare suporte a uma plataforma sem indicar como foi verificado.
+## Review and handoff
+
+- Follow the two-reviewer protocol in the development log. Record acceptance criteria, failures, fixes, evidence, limitations and any action required of the maintainer. Keep the summary current for Status.cmd.
+- Update the architecture document alongside changes to decisions or implementation. Preserve decision IDs. Record rationale, consequences and superseded decisions.
+- Check affected packages, links, examples and the English language policy. Report what changed, what ran and what remains unverified. Do not claim platform support without evidence.
