@@ -1,0 +1,8 @@
+[package]
+name = "vetorim-assets"
+version.workspace = true
+edition.workspace = true
+publish = false
+
+[dependencies]
+vetorim-core = { path = "../../crates/vetorim-core" }

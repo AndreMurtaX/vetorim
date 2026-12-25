@@ -1,0 +1,9 @@
+[package]
+name = "vetorim-cli"
+version.workspace = true
+edition.workspace = true
+publish = false
+
+[dependencies]
+vetorim-format = { path = "../../crates/vetorim-format" }
+vetorim-compiler = { path = "../../crates/vetorim-compiler" }

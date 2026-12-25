@@ -1,0 +1,8 @@
+[package]
+name = "vetorim-compiler"
+version.workspace = true
+edition.workspace = true
+publish = false
+
+[dependencies]
+vetorim-bytecode = { path = "../../crates/vetorim-bytecode" }

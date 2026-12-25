@@ -1,0 +1,12 @@
+[package]
+name = "vetorim-render"
+version.workspace = true
+edition.workspace = true
+publish = false
+
+[dependencies]
+vetorim-core = { path = "../../crates/vetorim-core" }
+vetorim-vector = { path = "../../crates/vetorim-vector" }
+
+[target.'cfg(windows)'.dependencies]
+windows-sys.workspace = true

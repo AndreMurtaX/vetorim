@@ -1,0 +1,10 @@
+[package]
+name = "vetorim-player"
+version.workspace = true
+edition.workspace = true
+publish = false
+
+[dependencies]
+vetorim-format = { path = "../../crates/vetorim-format" }
+vetorim-engine = { path = "../../crates/vetorim-engine" }
+vetorim-render = { path = "../../crates/vetorim-render" }

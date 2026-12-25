@@ -1,0 +1,11 @@
+[package]
+name = "vetorim-format"
+version.workspace = true
+edition.workspace = true
+publish = false
+
+[dependencies]
+vetorim-core = { path = "../../crates/vetorim-core" }
+vetorim-bytecode = { path = "../../crates/vetorim-bytecode" }
+serde.workspace = true
+serde_json.workspace = true

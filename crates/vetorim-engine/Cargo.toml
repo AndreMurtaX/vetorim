@@ -1,0 +1,15 @@
+[package]
+name = "vetorim-engine"
+version.workspace = true
+edition.workspace = true
+publish = false
+
+[dependencies]
+vetorim-core = { path = "../../crates/vetorim-core" }
+vetorim-format = { path = "../../crates/vetorim-format" }
+vetorim-assets = { path = "../../crates/vetorim-assets" }
+vetorim-display = { path = "../../crates/vetorim-display" }
+vetorim-timeline = { path = "../../crates/vetorim-timeline" }
+vetorim-events = { path = "../../crates/vetorim-events" }
+vetorim-vm = { path = "../../crates/vetorim-vm" }
+vetorim-vector = { path = "../../crates/vetorim-vector" }
