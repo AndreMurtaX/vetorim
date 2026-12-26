@@ -28,7 +28,10 @@ fn stage(background: u32, figures: &[Figure]) -> String {
 <rect width="{WIDTH}" height="{HEIGHT}" fill="#{background:06X}"/>
 "##
     );
-    for f in figures {
+    for (index, f) in figures.iter().enumerate() {
+        if f.shape == Shape::Group {
+            continue;
+        }
         let (x, y) = (f.pos.x, f.pos.y);
         let (w, h) = (f.size.x, f.size.y);
         let color = f.rgb;
@@ -38,11 +41,38 @@ fn stage(background: u32, figures: &[Figure]) -> String {
         } else {
             format!("translate({x} {y})")
         };
-        let mut attrs = format!(r##"transform="{transform}" fill="#{color:06X}""##);
+        let fill = if let Some(g) = f.gradient {
+            let (dx, dy) = match g.axis {
+                vetorim_core::GradientAxis::Horizontal => (w, 0),
+                vetorim_core::GradientAxis::Vertical => (0, h),
+            };
+            writeln!(svg,r##"<defs><linearGradient id="paint{index}" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="{dx}" y2="{dy}"><stop offset="0" stop-color="#{color:06X}"/><stop offset="1" stop-color="#{:06X}"/></linearGradient></defs>"##,g.end).unwrap();
+            format!("url(#paint{index})")
+        } else {
+            format!("#{color:06X}")
+        };
+        let mut attrs = format!(r#"transform="{transform}" fill="{fill}""#);
         if f.alpha != 255 {
             write!(attrs, r#" fill-opacity="{}""#, f64::from(f.alpha) / 255.).unwrap();
         }
         match f.shape {
+            Shape::Group => unreachable!("groups have no paint"),
+            Shape::Text(ref label) => {
+                let mut d = String::new();
+                for [l, t, r, b] in label.spans() {
+                    write!(
+                        d,
+                        "M{} {}H{}V{}H{}Z",
+                        l * f64::from(w),
+                        t * f64::from(h),
+                        r * f64::from(w),
+                        b * f64::from(h),
+                        l * f64::from(w)
+                    )
+                    .unwrap();
+                }
+                writeln!(svg, r#"<path {attrs} d="{d}"/>"#)
+            }
             Shape::Rect => writeln!(svg, r#"<rect {attrs} width="{w}" height="{h}"/>"#),
             Shape::Ellipse => {
                 let (rx, ry) = (f64::from(w) / 2., f64::from(h) / 2.);
@@ -77,6 +107,27 @@ mod tests {
     use super::*;
     use vetorim_core::Point;
     #[test]
+    fn lettering_svg_geometry() {
+        let label = vetorim_core::Lettering::try_from("GO!".to_owned()).unwrap();
+        let count = label.spans().count();
+        let figure = Figure {
+            shape: Shape::Text(label),
+            gradient: None,
+            transform: vetorim_core::Affine::local(Point { x: 280, y: 200 }, 0., 2., 2.),
+            pos: Point { x: 280, y: 200 },
+            size: Point { x: 170, y: 70 },
+            alpha: 204,
+            rgb: 0xdc8c50,
+        };
+        let output = stage(0, &[figure]);
+        assert!(
+            output.contains("matrix(2 0 -0 2 280 200)") && output.contains("fill-opacity=\"0.8\""),
+            "{output}"
+        );
+        assert_eq!(output.matches('Z').count(), count);
+        assert!(!output.contains("GO!") && !output.contains("<text"));
+    }
+    #[test]
     fn svg_shapes_and_order() {
         let figures = [
             Shape::Rect,
@@ -86,6 +137,7 @@ mod tests {
             Shape::Star,
         ]
         .map(|shape| Figure {
+            gradient: None,
             transform: None,
             alpha: 255,
             shape,
@@ -93,7 +145,17 @@ mod tests {
             size: Point { x: 101, y: 55 },
             rgb: 0x0012ab,
         });
+        let empty = Figure {
+            shape: Shape::Group,
+            gradient: Some(vetorim_core::Gradient {
+                axis: vetorim_core::GradientAxis::Vertical,
+                end: 0x00ffee,
+            }),
+            ..figures[0].clone()
+        };
+        assert_eq!(stage(0, &[empty]), stage(0, &[]));
         let turn = Figure {
+            gradient: None,
             transform: vetorim_core::Affine::local(Point { x: 50, y: 10 }, 90., 2., -1.),
             ..figures[0].clone()
         };
@@ -115,11 +177,28 @@ mod tests {
         };
         assert!(stage(0, &[custom]).contains("0.000,0.000 150.000,0.000 0.000,100.000"));
         let faded = Figure {
+            gradient: None,
             transform: None,
             alpha: 51,
             ..figures[0].clone()
         };
         assert!(stage(0, &[faded]).contains(r#"fill-opacity="0.2""#));
+        let paint = Figure {
+            gradient: Some(vetorim_core::Gradient {
+                axis: vetorim_core::GradientAxis::Vertical,
+                end: 0x1234ff,
+            }),
+            ..figures[0].clone()
+        };
+        let gradients = stage(0, &[paint.clone(), paint]);
+        assert!(
+            gradients.contains(r#"gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="55""#)
+        );
+        assert!(
+            gradients.contains("#1234FF")
+                && gradients.contains("url(#paint0)")
+                && gradients.contains("url(#paint1)")
+        );
         let image = stage(0x000002, &figures);
         assert!(!image.contains("fill-opacity"));
         let mut lines = image.lines();

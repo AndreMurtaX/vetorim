@@ -229,6 +229,7 @@ fn stage_pixels() {
         renderer.adapter.name, renderer.adapter.device_type, renderer.adapter.backend
     );
     let shape = |shape, x, y, rgb| Figure {
+        gradient: None,
         transform: None,
         alpha: 255,
         shape,
@@ -297,6 +298,7 @@ fn cached_stage() {
     let mut gpu = Offscreen::new().unwrap();
     let mut figures = vec![
         Figure {
+            gradient: None,
             transform: None,
             alpha: 255,
             shape: Shape::Rect,

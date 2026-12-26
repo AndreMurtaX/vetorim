@@ -1,0 +1,14 @@
+public class Prism {
+    public var tile:Sprite;
+    public var turns:int = 0;
+
+    public function Prism() {
+        tile.addEventListener(MouseEvent.CLICK, rotate);
+        tile.bindKey(Keyboard.RIGHT);
+    }
+
+    private function rotate(event:MouseEvent):void {
+        event.currentTarget.rotation += 90;
+        turns++;
+    }
+}

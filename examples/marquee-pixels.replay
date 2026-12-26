@@ -1,0 +1,11 @@
+pixel 410 270 B4784C
+pixel 450 270 14283C
+pixel 390 250 14283C
+pixel 570 210 B4784C
+pixel 570 310 14283C
+pixel 570 330 B4784C
+click 410 270
+pixel 450 270 B4784C
+pixel 490 270 14283C
+restart
+pixel 410 270 B4784C

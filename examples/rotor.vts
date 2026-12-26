@@ -1,0 +1,33 @@
+public class Rotor {
+    public var hub:MovieClip;
+    public var back:Sprite;
+    public var home:Sprite;
+    public var heading:int = 0;
+    public var hits:int = 0;
+
+    public function Rotor() {
+        hub.addEventListener(MouseEvent.CLICK, stopBlade);
+        back.addEventListener(MouseEvent.CLICK, rewind);
+        back.bindKey(Keyboard.RIGHT);
+        home.addEventListener(MouseEvent.CLICK, restore);
+        home.bindKey(Keyboard.LEFT);
+    }
+
+    private function stopBlade(event:MouseEvent):void {
+        var base:Number = hub.rotation;
+        heading = Math.round(base);
+        hub.pause();
+        hub.rotation = 0;
+        hits++;
+    }
+
+    private function rewind(event:MouseEvent):void {
+        hub.reverse();
+        hub.play();
+    }
+
+    private function restore(event:MouseEvent):void {
+        hub.reset();
+        hub.rotation = 90;
+    }
+}

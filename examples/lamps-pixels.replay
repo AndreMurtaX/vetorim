@@ -1,0 +1,14 @@
+pixel 240 240 B4784C
+pixel 350 240 14283C
+pixel 460 240 3C7888
+pixel 423 183 14283C
+click 350 240
+pixel 240 240 14283C
+pixel 460 240 14283C
+click 240 240
+click 460 240
+pixel 240 240 14283C
+pixel 320 240 B4784C
+pixel 540 240 3C7888
+restart
+pixel 460 240 3C7888

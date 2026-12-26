@@ -45,6 +45,10 @@ impl Sprite {
                 }
                 inside
             }
+            Shape::Text(ref label) => label
+                .spans()
+                .any(|[l, t, r, b]| x >= l && x <= r && y >= t && y <= b),
+            Shape::Group => false,
             Shape::Rect => true,
             Shape::Ellipse => (x - 0.5).powi(2) + (y - 0.5).powi(2) <= 0.25,
             Shape::Triangle => {

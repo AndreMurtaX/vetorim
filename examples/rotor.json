@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "background": "#000000",
+  "objects": [
+    {"id":"hub","shape":"group","pos":{"x":400,"y":240},"size":{"x":140,"y":20},"color":"#FFFFFF","angle":90,
+     "motion":{"delta":{"x":80,"y":0},"period_ms":4000,"playing":true,"easing":"linear","rotation_keys":[[500,720],[750,-90]],"opacity_keys":[[250,60],[500,100]]}},
+    {"id":"blade","parent":"hub","shape":"rect","pos":{"x":40,"y":-10},"size":{"x":100,"y":20},"color":"#FFFFFF"},
+    {"id":"pin","parent":"hub","shape":"ellipse","pos":{"x":-14,"y":-14},"size":{"x":28,"y":28},"color":"#54DCD8"},
+    {"id":"back","shape":{"text":"REVERSE"},"pos":{"x":198,"y":420},"size":{"x":164,"y":28},"color":"#54DCD8"},
+    {"id":"home","shape":{"text":"RESET"},"pos":{"x":562,"y":420},"size":{"x":116,"y":28},"color":"#FDB75A"}
+  ]
+}

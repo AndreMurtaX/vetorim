@@ -1,0 +1,16 @@
+position caption 280 200
+click 450 270
+counter gaps 1
+counter letters 0
+click 390 250
+counter gaps 2
+click 410 270
+counter letters 1
+position caption 320 200
+click 450 270
+counter letters 2
+position caption 360 200
+restart
+position caption 280 200
+counter letters 0
+counter gaps 0

@@ -108,7 +108,9 @@ fn file_with(
         lStructSize: size_of::<OPENFILENAMEW>() as u32,
         lpstrFilter: filter.as_ptr(),
         nFilterIndex: 1,
-        lpstrTitle: if open && extension == "vcomp" {
+        lpstrTitle: if open && extension == "svg" {
+            w!("Import SVG layers")
+        } else if open && extension == "vcomp" {
             w!("Insert Vetorim component")
         } else if open && extension == "vts" {
             w!("Attach Vetorim controller")
@@ -170,6 +172,18 @@ pub fn choose_layer_id(initial: &str) -> Result<Option<String>, String> {
     RESET_CLOCK.set(true);
     answer
 }
+pub fn choose_lettering(initial: &str) -> Result<Option<String>, String> {
+    // SAFETY: Both handles are queried on the UI thread.
+    let owner = unsafe {
+        if !GetCapture().is_null() {
+            return Err("Release the mouse before editing text".into());
+        }
+        GetActiveWindow()
+    };
+    let answer = super::rename::lettering(owner, initial);
+    RESET_CLOCK.set(true);
+    answer
+}
 pub fn edit_script(initial: &str, message: &str, line: usize) -> Result<Option<String>, String> {
     edit_script_at(initial, message, (line, 1))
 }
@@ -224,6 +238,9 @@ fn controller_filter() {
 }
 pub fn choose_component() -> Result<Option<std::path::PathBuf>, String> {
     choose_file("vcomp", true)
+}
+pub fn choose_svg() -> Result<Option<std::path::PathBuf>, String> {
+    choose_file("svg", true)
 }
 pub fn choose_source() -> Result<Option<std::path::PathBuf>, String> {
     choose_file("json", true)
@@ -555,9 +572,12 @@ unsafe fn paint_frame(
             }
         }
         let composited = renderer.is_none()
-            && f.figures
-                .iter()
-                .any(|fig| fig.alpha != 255 || fig.transform.is_some())
+            && f.figures.iter().any(|fig| {
+                matches!(fig.shape, Shape::Text(_))
+                    || fig.alpha != 255
+                    || fig.transform.is_some()
+                    || fig.gradient.is_some()
+            })
             && crate::software::composite(f.background, &f.figures)
                 .is_ok_and(|pixels| transfer(dc, &pixels));
         if renderer.is_none() && !composited {
@@ -578,6 +598,14 @@ unsafe fn paint_frame(
                 let q = p.offset(fig.size);
                 SetDCBrushColor(dc, color(fig.rgb));
                 match fig.shape {
+                    Shape::Group => continue,
+                    Shape::Text(ref label) => {
+                        let x = |v: f64| p.x + (v * f64::from(fig.size.x)).round() as i32;
+                        let y = |v: f64| p.y + (v * f64::from(fig.size.y)).round() as i32;
+                        for [l, t, r, b] in label.spans() {
+                            Rectangle(dc, x(l), y(t), x(r), y(b));
+                        }
+                    }
                     Shape::Ellipse => {
                         Ellipse(dc, p.x, p.y, q.x, q.y);
                     }
@@ -604,8 +632,7 @@ unsafe fn paint_frame(
             }
         }
         if let Some(s) = f.selected.and_then(|i| f.figures.get(i)) {
-            let p = s.pos;
-            let q = p.offset(s.size);
+            let (p, q) = s.selection_box();
             DrawFocusRect(
                 dc,
                 &RECT {
@@ -622,12 +649,12 @@ unsafe fn paint_frame(
             SetDCBrushColor(dc, color(0x50ffdb));
             for pair in path.windows(2) {
                 let (a, b) = (pair[0], pair[1]);
-                let count = ((b.x - a.x).abs().max((b.y - a.y).abs()) / 10).max(1);
-                for i in 1..count {
-                    let x = a.x + (b.x - a.x) * i / count;
-                    let y = a.y + (b.y - a.y) * i / count;
-                    Ellipse(dc, x - 2, y - 2, x + 3, y + 3);
-                }
+                super::guide_dots(a, b, |x, y| {
+                    if (-2..=902).contains(&x) && (-2..=542).contains(&y) {
+                        let (x, y) = (x as i32, y as i32);
+                        Ellipse(dc, x - 2, y - 2, x + 3, y + 3);
+                    }
+                });
                 Ellipse(dc, b.x - 7, b.y - 7, b.x + 8, b.y + 8);
             }
             if let Some(p) = f.active_point {
@@ -859,39 +886,32 @@ fn key_input(code: usize, control: bool, shift: bool, repeated: bool) -> Option<
         (true, 71) if !shift => Input::AllTargets,
         (true, 78) if !shift => Input::New,
         (true, 79) if !shift => Input::Open,
-        (true, 66 | 78 | 79 | 188 | 190) => return None,
+        (true, 65 | 66 | 78 | 79 | 82 | 188 | 190) => return None,
         (_, 219 | 221) if control || shift => return None,
         (true, 90) => Input::Undo,
         (true, 89) => Input::Redo,
         (true, 37..=40) if !shift => Input::Resize([Left, Up, Right, Down][code - 37]),
-        (true, 8 | 33 | 34 | 37..=40 | 67 | 68 | 71 | 74..=77 | 80 | 81 | 84 | 86..=88) => {
+        (true, 8 | 33 | 34 | 37..=40 | 67 | 68 | 71..=77 | 80 | 81 | 84..=88) => {
             return None;
         }
-        (
-            false,
-            key @ (8
-            | 9
-            | 33
-            | 34
-            | 37..=40
-            | 52..=57
-            | 66..=69
-            | 71
-            | 74..=76
-            | 78
-            | 80
-            | 81
-            | 83
-            | 84
-            | 86
-            | 87
-            | 89
-            | 188
-            | 190),
-        ) if shift => Input::ShiftKey(key as u32),
+        (false, key @ (8 | 9 | 33 | 34 | 37..=40 | 52..=57 | 65..=90 | 188 | 190)) if shift => {
+            Input::ShiftKey(key as u32)
+        }
         (false, 37..=40) => Input::Arrow([Left, Up, Right, Down][code - 37]),
         _ => Input::Key(code as u32),
     })
+}
+
+#[test]
+fn gradient_and_group_shortcuts() {
+    for code in [72, 73, 79, 77, 85] {
+        assert_eq!(
+            key_input(code, false, true, false),
+            Some(Input::ShiftKey(code as u32))
+        );
+        assert_eq!(key_input(code, true, true, false), None);
+        assert_eq!(key_input(code, false, true, true), None);
+    }
 }
 
 #[test]
@@ -916,6 +936,22 @@ fn hierarchy_shortcut() {
         assert_eq!(key_input(114, ctrl, shift, repeat), None);
         assert_eq!(key_input(115, ctrl, shift, repeat), None);
     }
+    assert_eq!(key_input(88, false, true, false), Some(Input::ShiftKey(88)));
+    assert_eq!(key_input(90, false, false, false), Some(Input::Key(90)));
+    assert_eq!(key_input(90, false, true, false), Some(Input::ShiftKey(90)));
+    assert_eq!(key_input(90, true, true, false), Some(Input::Undo));
+    assert_eq!(key_input(82, false, false, false), Some(Input::Key(82)));
+    assert_eq!(key_input(82, false, true, false), Some(Input::ShiftKey(82)));
+    for shift in [false, true] {
+        assert_eq!(key_input(82, true, shift, false), None);
+    }
+    assert_eq!(key_input(65, false, false, false), Some(Input::Key(65)));
+    for shift in [false, true] {
+        assert_eq!(key_input(65, true, shift, false), None);
+        assert_eq!(key_input(65, true, shift, true), None);
+    }
+    assert_eq!(key_input(65, false, true, false), Some(Input::ShiftKey(65)));
+    assert_eq!(key_input(70, false, true, false), Some(Input::ShiftKey(70)));
     assert_eq!(key_input(89, false, true, false), Some(Input::ShiftKey(89)));
     assert_eq!(key_input(89, false, true, true), None);
     assert_eq!(key_input(89, false, false, false), Some(Input::Key(89)));
@@ -1984,6 +2020,7 @@ fn gpu_window() {
             background: 0x789123,
             figures: vec![
                 Figure {
+                    gradient: None,
                     transform: None,
                     alpha: 255,
                     shape: Shape::Rect,
@@ -1992,6 +2029,7 @@ fn gpu_window() {
                     rgb: 0x2468ac,
                 },
                 Figure {
+                    gradient: None,
                     transform: None,
                     alpha: 255,
                     shape: Shape::Ellipse,
@@ -2094,6 +2132,7 @@ fn verify_pixels(renderer: &mut Option<Offscreen>) {
                     path: None,
                     background: 0x112233,
                     figures: vec![Figure {
+                        gradient: None,
                         transform: None,
                         alpha: 255,
                         pos: Point { x: 20, y: 20 },

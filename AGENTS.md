@@ -19,7 +19,7 @@ Only direct interactive conversations with the maintainer in chat, the terminal 
 - Focus on desktop. Prioritize Windows for implementation and verification, followed by macOS, Debian and Ubuntu. Defer mobile work. Maintain the V06 browser export alongside native playback. Keep web and native semantics aligned. Do not claim support on the basis of a cross-check alone.
 
 - Use Vetorim for the product and the `vetorim-` prefix for Cargo packages. Keep paths portable.
-- Preserve existing work, local drafts and recovery data. Keep changes scoped. Do not publish changes or incur costs without applicable authorization.
+- Preserve existing work, local drafts and recovery data. Keep changes scoped. The maintainer authorizes routine publication of reviewed, passing Vetorim updates to AndreMurtaX/vetorim on main when warranted. Verify the destination and source inventory, preserve remote history and exclude local data and unfinished work. Never force push. Do not incur costs without authorization.
 - Respect decisions V01–V07, especially the boundaries between Studio, Player and runtime and between compiler, bytecode and VM. Document trade-offs before treating an open interface as stable.
 - For scene authoring, use the [authoring guide](docs/rag/guide.md) and examples. Validate source JSON with `vetorim-cli check`. When the format changes, update examples, guide and corpus. Run `python -B docs/rag/search.py --jsonl docs/rag/vetorim-v1.jsonl`.
 - Prefer focused, fast tests. Use `cargo test --locked --workspace --lib --bins --tests` for the quick suite. Run `python -B tests/validate.py` for the full local checks and activity report. Avoid long tests without a specific hypothesis.

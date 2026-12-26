@@ -1,0 +1,27 @@
+pixel 280 250 666666
+pixel 620 250 FFFFFF
+advance 250
+pixel 280 250 333333
+pixel 620 250 999999
+advance 250
+pixel 280 250 000000
+pixel 620 250 333333
+click 280 250
+advance 250
+pixel 280 250 000000
+pixel 620 250 999999
+press right
+advance 250
+pixel 280 250 1A1A1A
+pixel 620 250 FFFFFF
+press left
+pixel 280 250 666666
+advance 500
+pixel 280 250 666666
+pixel 620 250 333333
+restart
+advance 1500
+pixel 280 250 666666
+advance 500
+pixel 280 250 666666
+pixel 620 250 FFFFFF

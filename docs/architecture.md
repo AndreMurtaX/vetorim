@@ -762,3 +762,101 @@ Click selection chooses the closest visible control within nine pixels, preferri
 ## VS98 Authored opacity
 
 An optional integer opacity on each scene object stores 0 through 100. Omission means 100 and serialization drops that default to preserve earlier opaque scenes. Whole percentages make recipes and keyboard changes reproducible at the cost of finer initial precision. Runtime alpha retains Number precision. Creation and restart seed local alpha from the source. The renderer multiplies the chain before quantization for each shape. Group overlaps can accumulate color. Visibility alone gates picking. The Studio history and project format keep authored percentages independent of live changes. Use matching workspace builds for nondefault opacity.
+
+## VS99 Linear gradients in layer space
+
+The optional gradient contains a horizontal or vertical axis and an end color. The layer color is the start. Both colors are strict six-digit RGB values with a leading hash. Omission preserves solid fills. The engine parses stops once and reuses local geometry across changes to color, transform and opacity. Native rendering computes RGB at local mesh vertices and interpolates over triangles. Software rendering uses the same vertex colors. SVG uses userSpaceOnUse and Canvas uses a gradient under the layer transform. The layer box defines both endpoints even for a path that only partially fills its box. Native vertex rounding and edge coverage can cause small color differences from browser rendering. Multiple stops, radial paint and independent stop opacity remain outside this increment.
+
+## VS100 Editing layer paint
+
+Shift+I edits the second stop of the selected layer, using a horizontal axis and white picker seed when absent. Shift+H toggles orientation. Shift+O removes the optional stop. The original fill remains the start and survives removal. Windows menus and the native picker, inline hex entry and recipes share the validated scene transaction. A cancelled picker leaves history untouched. Runtime scripts and links remain independent of the paint change. The inspector swatch represents the start color only.
+
+## VS101 SVG shape import
+
+Studio uses xml-rs 0.8.29 to translate flat artwork into the existing scene model. The Player and web exports consume ordinary layers with no XML dependency. Windows File > Import SVG and Studio --import-svg append in source order and select the last layer. A single transaction validates all objects and any attached controller before committing. Cancellation or failure leaves history and selection unchanged. The command writes a new file only.
+
+Use a regular UTF-8 .svg file up to 512 KiB. The root accepts the SVG namespace or no namespace, optional version 1.1, width 900, height 540 and viewBox 0 0 900 540. Omitted dimensions use stage coordinates. Direct children may be rect, circle, ellipse or polygon. Use integer geometry within the scene limits. A polygon has 3 to 32 point pairs normalized to the nearest 1/10000 of its bounding box. Fill defaults to black and accepts #RRGGBB. Opacity and fill-opacity are fractions from 0 through 1 multiplied and rounded to whole percent. Each id must be unique in the combined scene and use 1 to 64 ASCII letters, digits or underscores. Missing names use svg1, svg2 and so on by source order. A collision rejects the import.
+
+No styles, strokes, transforms, groups, references, entity escapes, text, paths or gradient definitions are imported in this subset. Vetorim frame SVGs use transforms and are outside the supported input profile. Edit the JSON scene for lossless round trips.
+
+## VS102 Closed SVG paths
+
+VS102 extends the VS101 input profile with a path element containing one closed contour. Its d attribute starts with M x y, continues with explicit L x y or C x1 y1 x2 y2 x y commands and ends with Z or z. Use integer coordinates separated by commas or whitespace. Relative coordinates, implicit repeated commands, open or compound paths and other commands are rejected. Existing knot validation applies, including 3 through 32 distinct anchors.
+
+The local box includes control handles so a large curve can place the origin outside the visible fill. Normalize all points to the nearest ten-thousandth of the corresponding box dimension. Each cubic sets the outgoing handle of its start and the incoming handle of its endpoint. A final segment back to the initial anchor supplies its incoming handle without duplicating it. A bare close adds a straight edge. Studio retains editable knots in JSON, while playback uses the existing flattened contour.
+
+## VS103 Nonpainting display groups
+
+The group shape reuses the layer hierarchy and local transform. It carries a positive editor size and a valid color to preserve the object schema. Neither its box nor its paint clips, draws, intercepts clicks or participates in hitTestObject. It can be empty. A group occupies one of the 512 layer slots. Retaining its Figure in Design keeps layer and selection indices aligned. Mesh generation skips the group, SVG emits only descendants with their world transforms and the web runtime computes group state without allocating a path. Older readers reject the new shape name.
+
+Select a group through Layers or Shift+P from a direct child. The top left of its box is the local origin. Descendants inherit motion, visibility, opacity, input blocking and transforms. Their existing source order controls painting. A child with no click handler routes input to the nearest listening ancestor. A group handler may also bind a key directly. A transparent child is still pickable. Use visible to hide the subtree.
+
+## VS104 Group transactions in Studio
+
+Grouping requires two or more distinct siblings and one free layer slot. The first selection sets the required parent. Marking and focus changes are ephemeral. Enter appends a neutral group with a unique ID and offsets each member relative to the upper left of the union of their authored local boxes. This preserves world positions and paint order, including intervening unselected layers. Grouping and ungrouping change local coordinates. Review scripts that read or assign absolute local x or y values after moving a layer into a different coordinate space. The group box is an initial guide and does not track later edits. Nested hierarchies stay intact. Both operations validate the candidate scene, serialized size and attached controller before recording one history entry. An unattached external script cannot be checked.
+
+Ungrouping adds the local group translation to each immediate child and reconnects them to the former parent. Remove group animation, actions, bindings and gradient and restore full opacity first. A still-referenced group cannot be removed if doing so invalidates the linked script. Empty groups have no children to release. Use Delete for an empty unreferenced group.
+
+## VS105 Authored layer transforms
+
+V01 scenes may initialize local rotation with angle (integer degrees from -3600 to 3600) and scale_x_percent and scale_y_percent (signed integers with magnitudes 10 through 1000). Omitted identity values preserve existing drawings. Both hosts rebuild the VS89 transform from these fields on restart. Runtime writes remain transient and retain VS91 limits. Multiplying minimum and maximum axis magnitudes along each chain bounds its stretch to 0.001 through 1000. Limit accumulated translation amplification to 575 including motion. This conservative check may reject cancelling transforms but leaves headroom under the affine coefficient limits.
+
+Studio uses a world bounding box for focus. Editing a child across a transformed parent boundary, moving that child in stage coordinates or extracting it as a component requires resetting ancestor transforms first. Point and motion target editing need translation-only coordinates. Ungrouping requires identity local transforms. These restrictions avoid rounding away geometry during edits.
+
+## VS106 Interactive local transforms
+
+Shift+F in Design opens a modal three-handle control. The control stays inside the stage near the layer origin regardless of the size or reflection of its ancestors. The pivot remains the real local origin. Screen-space mouse deltas edit local values. The upper handle measures the signed angular displacement from the initial press up to half a turn per gesture. Right and lower handles map horizontal and vertical pixels to percentage points. Keyboard commands also work on offstage layers.
+
+A separate engine previews candidate values and descendants using VS105 validation. A rejected sample leaves the last valid preview intact. This trades additional work on pointer moves for matching playback and export validation. Enter commits a single history entry for changed values. Escape drops the preview. Recovery protects the committed document only.
+
+## VS107 Static vector lettering
+
+A shape object with a text string retains a single editable line in source and compiled data. The core Lettering type accepts 1 to 48 characters from A through Z, digits, spaces and . , ! ? : + - / with at least one visible glyph. The built-in display alphabet occupies five columns by seven rows plus one inter-glyph column. Bounding dimensions scale it independently on both axes. This deliberately limited alphabet avoids reliance on system fonts. Script String values are unchanged. Dynamic text and font selection are separate work.
+
+Each horizontal run contributes four samples to the existing 32768-sample path budget. Normalized runs drive native picking, triangle meshes, software rendering, SVG path subpaths and exported Canvas rectangles. The exporter includes numeric geometry indexed by layer only for text layers. Gaps pass clicks through. Object overlap still uses bounds per VS91.
+
+## VS108 Studio lettering editor
+
+Windows Shape menu commands and portable recipe commands share a transaction. The native dialog returns text or cancellation. Studio checks the VS107 alphabet, scene budget, controller links and serialized size before changing the document. A new label uses a unique textN ID and a centered box with square cells. Editing retains the existing box so other layers and interactions stay aligned. Different string lengths stretch the glyphs to fit. Resize the box to restore square cells. Selection uses painted strokes or the Layers panel. Uppercase input is explicit. Recipes use a double-quoted literal with no escapes and preserve interior spaces.
+
+## VS109 Opacity keyframes on motion tracks
+
+Each motion may store 1 to 32 opacity_keys as ordered [cycle thousandth, percentage] pairs. Positions increase strictly from 1 through 999. Values are 0 through 100. Omit the field to preserve legacy behavior. The implicit endpoints [0,100] and [1000,100] make the loop continuous. Keys share the layer clock and remain independent of position stops, weights and easing. Period edits stretch both tracks together. Linear interpolation uses integer time products before the final division. At the maximum period of 3600000 ms all products remain exactly representable in JavaScript. A short period may skip fractional-millisecond keys.
+
+At draw time multiply local base alpha by the sampled factor before inheriting parent alpha. Only the final product is quantized. Input and Script alpha readback keep VS88 semantics. A track reset pauses the clock at zero. Only scene restart restores every authored base. Use a zero position delta for a stationary fade.
+
+## VS110 Studio opacity curve editor
+
+Shift+A in Design opens a draft on the selected layer. The graph spans stage x coordinates 50 to 850 for one cycle and y coordinates 500 to 300 for zero through full strength. Fixed endpoints close the curve. Mouse movement resolves the nearest displayed step. Tab and arrows give access to adjacent keys that share screen pixels. An invalid move keeps the last valid state. The editor previews the selected layer clock in isolation via Engine::seek_track. Other layers stay at their initial poses and no script events run. Preview rounds to the nearest millisecond within the period. Dense keys can share a preview time.
+
+Applying keys to a static layer creates a stationary two-second autoplay motion. Deleting all keys preserves an existing motion, including its timing and position controls. Cancel and an empty first edit leave a static layer unchanged. Enter validates controller links and saves a single history transaction. Recovery protects committed data. Recipes share the same validation.
+
+## VS111 Local rotation keyframes
+
+Motion accepts an optional rotation_keys list of 1 to 32 pairs. Strictly increasing integer positions from 1 to 999 measure thousandths of a cycle. The second integer is a clockwise angular offset from -3600 to 3600 degrees. Interpolate signed degrees linearly between keys and implicit zero offsets at both loop boundaries. A 720 degree offset represents two complete turns. The transition to -90 then runs 810 degrees in the opposite direction. Unlike a shortest-arc tween this preserves the author's turn count.
+
+The same sampler handles VS109 opacity and rotation. For validated bounds, products stay integral and exactly representable before division. The world transform combines the base modulo 360 with the offset before rotation to retain small animations on very large Script bases. Script readback keeps its original unwrapped value. Position, opacity and rotation share the motion clock but have separate keys. Rendering, SVG, picking and child positions consume the resulting world matrix.
+
+## VS112 Studio rotation curve editing
+
+Shift+R in Design opens the property graph for signed offsets. It shares VS110 sampling, history, capacity checks, pointer handling and controller validation with opacity. Time uses the same horizontal scale. The horizontal center line at y=400 represents zero. Each vertical pixel changes the angle by 36 degrees across the ten-turn range in either direction. Keyboard changes preserve precision between pixels. Tab cycles keys even when they overlap on screen. Page Up and Page Down change the selected offset by 90 degrees. A new static track starts with the VS110 stationary cycle. Assigning either property preserves the other and all motion settings.
+
+## VS113 Path shape tweens
+
+Motion may contain shape_target, the knot rows of a second closed path. The source must be a path with the same knot count. Index order defines correspondence. Authors choose the start knot and winding. For each of 65 poses, blend corresponding anchors and both absolute control points linearly on the local 10000-unit grid, rounding halves upward. Apply the existing closed path validation at each sampled pose. Reject the entire scene on a bad pose. This guarantee covers only the discrete geometry that is actually displayed. Count every sampled contour toward the existing 32768-sample scene budget, counting the source once.
+
+The layer clock drives a linear round trip regardless of position easing. The nearest of 64 steps reaches the target halfway through the cycle. Short cycles may skip steps and long cycles may show visible stepping. Source and compiled scenes retain the endpoints. The native engine caches validated paths. Web export includes their normalized contours and builds Canvas paths at load time. The extra memory and export size avoid independent curve evaluation in JavaScript. Rendering, inverse picking and SVG use the selected pose. Overlap tests retain their existing box semantics.
+
+## VS114 Studio shape target authoring
+
+Shift+Z edits the destination contour at the layer's design pose. Y edits the source. Both display handles through the full design matrix and inverse-map stage deltas into the local knot grid, superseding the VS105 point editing restriction. Motion target and reparenting restrictions remain unchanged. Rotation and reflection therefore affect the direction of a drag. Very large scales may need a longer drag to move by one local grid unit. The renderer clips guide work to visible steps.
+
+A new target starts from the source and creates a stationary two-second motion only on a changed commit. Removal preserves the motion clock, position and other curves. Apply validates controller links, all 65 poses and scene size before one undo entry. A rejected change leaves the draft open. Esc cancels. Recipe changes validate each point independently.
+
+## VS115 Local track overview
+
+Studio opens a read-only design panel with Shift+X. Its separate engine samples one local clock without running the controller, advancing other layers or modifying the undo stack. Four rows show weighted position destinations including the closing leg in the denominator, opacity and rotation key times, and the shape target at half cycle. A stationary motion without waypoints shows no position keys. Markers use the same normalized width and may overlap at high density. The playhead clamps to the final whole millisecond before the loop. Display figures are temporary and never serialized. Player and web semantics are unchanged.
+
+## VS116 Track key navigation
+
+Studio derives the panel markers and keyboard stops from the same rational times. The time list includes zero, weighted destinations, local property keys and the shape midpoint. Round half up in milliseconds and clamp to the last available sample before the cycle restarts. Merge coincident times across tracks. The design inspector alone uses this ordering. The scene, Player and web formats are unchanged.

@@ -1,0 +1,15 @@
+public class Capsule {
+    public var moon:Sprite;
+    public var porthole:Sprite;
+    public var signals:int = 0;
+
+    public function Capsule() {
+        porthole.addEventListener(MouseEvent.CLICK, signal);
+        porthole.bindKey(Keyboard.RIGHT);
+    }
+
+    private function signal(event:MouseEvent):void {
+        moon.x += 60;
+        signals++;
+    }
+}

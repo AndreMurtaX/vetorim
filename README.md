@@ -4,6 +4,18 @@ Vetorim is a Rust development environment for creating interactive vector animat
 
 **Windows x64 preview** · [Quick start](#quick-start) · [Studio controls](#studio-controls) · [Scene format](docs/rag/guide.md) · [Architecture](docs/architecture.md) · [Development log](docs/development.md)
 
+**Group layers** in VS104 Design. Select a layer, press **Shift+M** and click another layer with the same parent. Alternatively, use Tab to focus a sibling and Space to mark it. Press Enter to group or Esc to cancel. The selected group can now move as one object. Use **Shift+U** to dissolve a neutral group. The Windows Edit menu offers both commands.
+
+**Try display groups** in the VS103 workspace. Run `target/debug/vetorim-studio examples/lamps.json --script examples/lamps.vts` and press Space. Click a lamp to slide both or click between them to toggle the pair. The [drawing](examples/lamps.json) contains nested groups with separate opacity levels. The [controller](examples/lamps.vts) listens on their shared parent.
+
+**Import SVG layers** in the VS101 workspace. Open `examples/empty.json` in Studio, choose **File > Import SVG...** on Windows and select [Capsule](examples/capsule.svg). The drawing becomes eight editable layers. Ctrl+Z undoes the entire import. Attach [the controller](examples/capsule.vts), press Space and click the blue window to move the moon.
+
+For a new file, run `target/debug/vetorim-studio --import-svg examples/empty.json examples/capsule.svg capsule.json`. Use a fresh output name. This importer accepts flat rectangles, circles, ellipses and polygons on a 900 by 540 canvas. VS102 also accepts [closed cubic paths](examples/drop.svg) with explicit absolute M, L and C segments followed by Z. Import Drop, press Y and then 2 to adjust the closing handle. Press Enter to apply. See the [SVG subset](docs/architecture.md#vs101-svg-shape-import) before exporting artwork from another tool.
+
+**Edit a gradient** in VS100 Design. Select a layer and press **Shift+I** to choose the end color. A new gradient runs left to right. Use **I** for the start color, **Shift+H** to switch between horizontal and vertical, and **Shift+O** to keep only the start color. Windows also offers these commands under Shape. Recipes use `gradient vertical A028F0`, `gradient horizontal 00AAFF` or `gradient off` after selecting a layer.
+
+**Try a linear gradient** in the VS99 workspace. Run `target/debug/vetorim-studio examples/prism.json --script examples/prism.vts`. Press Space and click the blue tile to rotate it. The purple edge moves from right to bottom. Press R to restart. See [Prism](examples/prism.json) and [the controller](examples/prism.vts).
+
 **Set layer opacity** in the VS98 workspace. Open [Glass](examples/glass.json), select a layer in Design and use **[** or **]** to change opacity by ten percentage points. The Windows Shape menu offers the same controls. Use a recipe with `select-id pane` and then `opacity 37` on separate lines for exact percentages.
 
 **Draw a custom path** in a VS96 or newer workspace build. Start Studio with `target/debug/vetorim-studio examples/empty.json` and press **Z**. Click to place corners or drag as you place a point to create Bezier handles. Place at least three points and press **Enter** to close. **Backspace** removes the last point and **Esc** discards the draft. Press **S** after closing to save. Try [Harbor](examples/harbor.json) with [its script](examples/harbor.vts) for an interactive example.
@@ -121,7 +133,7 @@ See [START.md](START.md) for testing an extracted copy on Windows, Debian, Ubunt
 
 Run `python -B tests/preview.py target/AuthorKit` with a populated Cargo cache to create a new local debug preview. Use a fresh destination each time. Open START.md in that folder for [the walkthrough](docs/author-kit.md). The kit includes Studio, CLI, Player, 20 standalone launchers, 20 SVG images and an offline gallery at index.html with 13 playable projects, offline retrieval examples and a language guide. Rush, Pace, Skiff, Fleet, Trio, Crosswind and Tandem use editable scenes. The 13 scripted projects include editable .vproj folders, separate controllers and offline web pages. These are Airmail, Boarding, Bonus, Capacity, Controls, Dispatch, Flight, Hold, Scoreboard, Starlock, Sunvault, Tickets and Tidepost. The Python script exercises all 20 projects without opening windows. Add `--graphics` to check stage colors using the copied launchers. See [desktop verification](docs/platforms.md). This is a local development build.
 
-On macOS, the experimental [command-line kit](docs/author-kit-macos.md) supports testing recipes, logical replays and SVG output without a window. Native verification is pending. See the [build instructions](docs/platforms.md).
+On macOS, the experimental [command-line kit](docs/author-kit-macos.md) supports testing recipes, logical replays and SVG output without a window. The VS114 source passed 374 native Rust tests and 268 replay assertions on Apple Silicon. The packaged kit and graphical interaction remain unverified. See the [build instructions](docs/platforms.md).
 
 On x86-64 Debian or Ubuntu with the native GNU toolchain and cached dependencies, try `python3 -B tests/preview.py target/LinuxKit`. See [the experimental Linux guide](docs/author-kit-linux.md). Native Linux verification remains pending.
 

@@ -65,6 +65,12 @@ pub enum Input {
     SaveComponent,
     #[cfg(windows)]
     InsertComponent,
+    #[cfg(windows)]
+    ImportSvg,
+    #[cfg(windows)]
+    AddText,
+    #[cfg(windows)]
+    EditText,
     InsertPanel,
     BindPanel,
     #[cfg(windows)]
@@ -154,6 +160,33 @@ pub struct Frame {
     pub selected: Option<usize>,
     pub status: String,
 }
+#[cfg(any(windows, target_os = "linux", test))]
+fn guide_dots(a: Point, b: Point, mut paint: impl FnMut(i64, i64)) {
+    use vetorim_core::{HEIGHT, WIDTH};
+    let (x, y) = (i64::from(a.x), i64::from(a.y));
+    let (dx, dy) = (i64::from(b.x) - x, i64::from(b.y) - y);
+    let (start, d, limit) = if dx.abs() >= dy.abs() {
+        (x, dx, WIDTH)
+    } else {
+        (y, dy, HEIGHT)
+    };
+    if d == 0 {
+        return;
+    }
+    // Only iterate visible steps on the dominant axis, including the dot radius.
+    let (lo, hi) = if d > 0 {
+        (-2 - start, i64::from(limit) + 1 - start)
+    } else {
+        (start - i64::from(limit) - 1, start + 2)
+    };
+    let first = (lo.max(10) + 9) / 10;
+    let last = hi.min(d.abs() - 1) / 10;
+    for n in first..=last {
+        let offset =
+            |delta: i64| (i128::from(delta) * i128::from(n * 10) / i128::from(d.abs())) as i64;
+        paint(x + offset(dx), y + offset(dy));
+    }
+}
 #[cfg(windows)]
 mod desktop;
 #[cfg(any(target_os = "linux", test))]
@@ -168,9 +201,9 @@ mod script_editor;
 pub use desktop::dispatch_file_item;
 #[cfg(windows)]
 pub use desktop::{
-    choose_color, choose_component, choose_controller, choose_layer_id, choose_output,
-    choose_source, edit_script, edit_script_at, edit_script_checked, run_with_destinations,
-    run_with_menus, run_with_timeline, run_with_workspace,
+    choose_color, choose_component, choose_controller, choose_layer_id, choose_lettering,
+    choose_output, choose_source, choose_svg, edit_script, edit_script_at, edit_script_checked,
+    run_with_destinations, run_with_menus, run_with_timeline, run_with_workspace,
 };
 #[cfg(all(windows, feature = "menu-test"))]
 pub use script_editor::exercise_draft;

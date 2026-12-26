@@ -2,14 +2,14 @@
 
 Maintainer action — None required. VS67 browser evidence remains independent.  
 Desktop priority — Windows first, then native macOS, Debian and Ubuntu checks. Mobile deferred.  
-Current work — VS99 linear gradient rendering.  
-Next — Verify local gradients across rendering paths before adding Studio gradient controls. VS67 remains independent.  
-Last approval — VS98 authored layer opacity.  
+Current work — VS117 Symbol playback controls.  
+Next — Inspect group playback and add explicit control of internal motion clocks. VS67 remains independent.  
+Last approval — VS116 Track key navigation.  
 Workspace Studio — target/debug/vetorim-studio.exe. The portable VS66 copy predates VS68 and later language work.
 Latest approved Windows kit — target/VetorimPreview-P44/START.md.  
-VS98 functional review — APPROVED. Integrity review — APPROVED. VS67 acceptance pending.  
-Latest workspace verification — 358 quick tests and 348 assertions from 23 retrieved workflows, build, formatting, Clippy, package graph and retrieval corpus passed.  
-Public baseline — [5441a62](https://github.com/AndreMurtaX/vetorim/commit/5441a62041fa06d9a044d9b1284fb56a747bf3c9). Later changes are local.
+VS116 functional review — APPROVED. Integrity review — APPROVED. VS67 acceptance pending.  
+Latest workspace verification — 414 quick tests and 348 assertions from 23 retrieved workflows, build, formatting, Clippy, package graph and retrieval corpus passed.  
+Previous public baseline — [145a783](https://github.com/AndreMurtaX/vetorim/commit/145a78324530fd53d68c48035aebf1c2a3110355) through VS98. VS116 is the next publication snapshot.
 
 ## Protocol
 
@@ -1678,3 +1678,141 @@ VS98 functional and integrity reviews APPROVED. Studio events, recipe checks, hi
 ## VS99 - Linear gradient rendering
 
 Before editing, support an optional validated second RGB color and horizontal or vertical direction in local layer space. Keep solid fills unchanged. Verify gradient orientation under transforms, cache reuse, opacity, paths, software rasterization, SVG, Studio preview, Player GPU and simulated Canvas. Reject malformed data. Update examples, English guidance, architecture, RAG and inventory. Require both reviews before adding interactive gradient controls.
+
+The maintainer authorized publishing the approved VS98 update. The desktop Git client pushed main from 5441a62 to 145a783 without force. The clone is clean and origin/main matches HEAD. All 330 source inventory files matched the VS98 snapshot allowing Git newline normalization. In-progress VS99 changes, recovery data and build outputs stayed local.
+
+VS99 cross-check exposed a Linux-only Figure fixture missing the new field. Set the test layer to a solid fill and repeat all target checks.
+
+Both VS99 reviewers REJECTED positional gradient arrays and object-form axes accepted by the default Serde representation. Require a named object with string fields and test both scene and compiled inputs.
+
+VS99 repeat functional and integrity reviews APPROVED. The corrected format rejected positional gradients, object axes and duplicate keys in source and compiled scenes. All six checks passed with 361 Rust tests, 159 retrieval records and 348 assertions across 23 workflows. Prism passed six inputs and nine Vulkan samples on RTX 3080 with corresponding simulated Canvas and project export tests. Linux x64 and macOS Intel and Apple Silicon compile checks passed. No real browser or native non-Windows playback claim.
+
+Repository maintenance is independent of VS100. Root Git metadata creation was denied by workspace permissions. An isolated Windows migration preserved all 667 fixture files, verified the Git history and clean index, and refused a repeated setup or publication from a dirty tree. Push confirmation was simulated only. The original publication clone remains under target. Preserve it until root migration is verified.
+
+## VS100 - Studio gradient controls
+
+Before editing, support adding and editing a second stop in Design, changing the axis and restoring solid color. Use the Windows picker, inline hex input, keyboard, menus and recipes. Verify cancellation, history, invalid input, preview isolation, serialization and project export. Preserve scripted links, opacity and existing fills. Update English guidance, architecture and retrieval. Require two independent reviews.
+
+VS100 functional APPROVED. Integrity REJECTED the missing input-batch guard after a failed Shift+I. A digit could create a shape when no layer was selected. Stop the inline input batch on failure and check unchanged drawing, undo and redo stacks.
+
+VS100 functional and integrity re-reviews APPROVED. All six checks passed with 365 quick tests, 160 records and 348 assertions across 23 workflows. Picker and inline input tests, recipe export, scripted playback, three edited Prism Vulkan pixels and Node Canvas simulation passed. Linux x64 and both Apple targets compile. Manual picker, browser rendering and non-Windows execution remain unverified.
+
+## VS101 - SVG shape import
+
+Before editing, import a bounded SVG subset in Studio Design on Windows and through --import-svg. Preserve document order, local IDs, solid RGB, opacity and integer coordinates for rectangles, circles, ellipses and polygons. Reject unsupported graphics, unsafe features, malformed input and collisions atomically. Keep existing scene and controller data, support undo and redo as a single operation and verify editable JSON, Player and web outputs. Add English documentation, sample, retrieval, build inventory and negative tests. Require two reviews.
+
+VS101 offline workspace lock resolution attempted to select a yanked transitive version. Preserved the original dependency graph and merged the isolated Cargo-generated xml-rs record from the local cache. Verify with locked Cargo checks.
+
+VS101 functional and integrity reviews APPROVED. All six checks passed with 368 Rust tests, 161 retrieval records and 348 assertions across 23 workflows. Capsule imported eight editable layers. Player and simulated Canvas passed seven behavior and nine color assertions with native samples on RTX 3080 Vulkan. The clean build finished in 43.3 seconds with five matching exports. Both Apple targets and Linux x64 compile. Native non-Windows execution, the Windows file picker and real browser rendering remain unverified.
+
+## VS102 - Closed SVG paths
+
+Before editing, extend the bounded SVG profile to a single closed contour using absolute move, line and cubic commands. Preserve incoming and outgoing handles including a curved closing segment. Reject ambiguous, unsupported, malformed or excessive input without inserting any layers. Verify vertex editing, undo, persistence, script links, native and simulated web playback. Update the SVG profile, example, guide and retrieval. Require both reviews.
+
+VS102 functional and integrity reviews APPROVED. All six checks passed with 370 Rust tests, 162 records and 348 assertions across 23 workflows. Drop passed eight behavior checks and nine Vulkan samples on the RTX 3080, plus Node simulated Canvas. Editing the closing handle, undo, redo, reload and scripted playback passed headless Studio checks. Both Apple targets and Linux x64 compile. Manual window and browser rendering remain unverified.
+
+## VS103 - Nonpainting display groups
+
+Before editing, add a group shape as a transform and event parent with no painted pixels or direct hit area. Preserve layer indices and paint order in Studio, apply inherited transforms, alpha and visibility to descendants, and allow scripted motion and routed clicks from children. Verify empty groups, overlap and empty-space picking, nesting, restart, serialization, Studio preview, Player, SVG and simulated Canvas. Keep older scenes unchanged. Update example, English guide, architecture and retrieval. Require both reviews before adding Studio group and ungroup commands.
+
+VS103 validation initially encountered a Windows lock on the CLI executable during template replay. Repeated validation after the replay process exited. The Lamps controller also moved its overlap condition to the supported leading branch position.
+
+VS103 functional and integrity reviews APPROVED. All six checks passed with 372 Rust tests, 163 records and 348 assertions across 23 workflows. Lamps passed 18 behavior checks and ten RTX 3080 Vulkan pixel samples with matching simulated Canvas checks. Both Apple and Linux x64 compile checks passed. Manual windows and browser rendering remain unverified.
+
+## VS104 - Studio grouping and ungrouping
+
+Before editing, support choosing multiple sibling layers, grouping in one undoable transaction and dissolving a static neutral group without changing child positions or paint order. Support nested groups, cancellation, selection feedback, history, recipe replay, persistence and scripted export. Protect controller references and group behavior from destructive ungrouping. Reject invalid input, limits and cross-parent membership atomically. Maintain English documentation, RAG and inventory. Require two independent reviews.
+
+VS104 integrity APPROVED. Functional REJECTED a lost pointer release on failed grouping during a drag. Preserve queued Up events while ignoring unrelated edits. Cover both drag buttons and both grouping shortcuts, undo and immediate re-entry.
+
+VS104 repeat functional and integrity reviews APPROVED. All six checks passed with 376 Rust tests, 164 records and 348 assertions across 23 workflows. Grouped Prism retained its script and all nine Vulkan and simulated Canvas samples. Restoring the group members reproduced the original drawing. Nested, failed, cancelled and history edits passed Studio event tests. Both Mac and Linux x64 compile checks passed. Manual desktop and real browser interaction remain unverified.
+
+## VS105 - Authored layer transforms
+
+Before editing, persist an optional initial local rotation and independent signed scale values. Omit the identity by default. Validate finite bounded values and composed transforms for authored scenes. Initialize script readback and restart from source in both hosts. Preserve group inheritance and picking, protect ungroup and reparent operations against geometry loss, and ensure Studio cannot silently corrupt layers during coordinate edits. Verify save and reopen, preview, SVG, Player and web export. Add English guidance, example and retrieval tests. Require two independent reviews before adding interactive transform handles.
+
+VS105 first functional review REJECTED. A recipe could skip a blocked drag under a transformed parent and save a later opacity edit. Integrity review APPROVED. Check the picked parent before starting a recipe drag and explain the restriction in Design. Verify the mixed recipe fails at line one without creating output while selection and opacity still work. Earlier build visibility and a test that skipped semantic validation were corrected before review.
+
+VS105 repeat functional and integrity reviews APPROVED. Six checks passed with 381 quick tests, 165 retrieval records and 348 assertions in 23 workflows. Vane passed 13 playback assertions and six Vulkan and simulated Canvas samples after script and project export. Studio preview, undo, reload, SVG, invalid hierarchy and no-partial-output regressions passed. Both Mac and Linux x64 compile checks passed. No manual desktop or real browser verification.
+
+## VS106 - Studio transform handles
+
+Before editing, give selected layers and groups an interactive Design mode for local rotation, independent scaling, mirroring and identity reset. Provide visible mouse handles, keyboard precision and a live preview including children. Keep the original scene intact until Enter commits one undoable edit. Esc discards changes. Reject invalid values, prevent tool conflicts and preserve queued pointer releases on failed entry. Verify nested layers, history, cancel, failed edits and Vane playback. Update English architecture, RAG and tests. Require both reviews.
+
+VS106 first functional review REJECTED. The integrity review APPROVED and also noted a lost validation message. A queued release cleared invalid scale feedback and a recovery warning hid it. Preserve errors through release and modifiers and include them in the recovery warning. Exercise a zero-scale gesture through release in one batch and a subsequent correction.
+
+VS106 repeat functional and integrity reviews APPROVED. Seven transform tests and all six checks passed with 384 quick tests, 166 records and 348 assertions in 23 workflows. Studio event tests covered control positions, nested layers, live preview, single undo and redo, cancel, invalid scale feedback and queued release. Vane retained 13 playback assertions and six Vulkan and simulated Canvas samples. Both Mac and Linux x64 compile checks passed. Manual desktop and real browser interaction remain unverified.
+
+## VS107 - Vector lettering
+
+Before editing, introduce a bounded single-line display shape with original vector lettering for uppercase English labels, digits and selected punctuation. Preserve editable text in scenes and compiled programs. Use shared geometry for scalable native and Canvas rendering, picking and SVG. Support transforms and inherited opacity. Reject unsupported characters, empty labels and excessive geometry. Verify a scripted example in Studio preview, Player, Vulkan pixels and exported JavaScript, including negative-space clicks. Update English guidance, architecture and retrieval. Require both reviews before adding Studio text editing.
+
+VS107 functional and integrity reviews APPROVED. Six checks passed with 387 quick tests, 167 retrieval records and 348 assertions in 23 workflows. Marquee passed 11 input assertions and nine Vulkan and simulated Canvas samples including glyph gaps, scaling, inherited opacity and movement. Source validation, geometry limits, serialization, SVG and Studio preview passed. Both Mac and Linux x64 compile checks passed. Initial serialization derive, exhaustive matching and test type errors were resolved before review. Manual desktop and real browser interaction remain unverified.
+
+## VS108 - Studio lettering editor
+
+Before editing, add Windows Shape menu actions for creating and editing a text layer and equivalent portable recipes. Allow spaces and punctuation without silently changing casing or truncating content. Reject invalid text and non-text selections. Preserve identity, geometry, style, hierarchy and controller bindings on edits. Verify cancel, unchanged input, failure, undo, redo, save and reopen, native dialog round trips and edited Marquee playback in both hosts. Update architecture and retrieval guidance. Require both independent reviews.
+
+VS108 functional and integrity reviews APPROVED. Six checks passed with 390 quick tests, 168 retrieval records and 348 assertions in 23 workflows. Automated Windows native dialog, recipe, controller, persistence, failure and history checks passed. Editing GO! to GO. preserved the layout, controller and 11 input assertions. Nine edited pixel samples passed in Vulkan and simulated Canvas. Both Mac and Linux x64 compile checks passed. Manual desktop and real browser interaction remain unverified.
+
+## VS109 - Timeline opacity keyframes
+
+Before editing, add optional linear opacity keyframes to individual motion clocks. Use strictly increasing integer positions from 1 to 999 thousandths of a cycle and percentages from 0 to 100. Bound key counts and reject malformed data. Start and finish at full strength. Multiply the animated factor by the local authored or scripted alpha before parent inheritance. Preserve base Script readback, picking and existing projects. Verify independent tracks, exact keys, interpolation, loop, pause, reverse, reset, hierarchy, saved projects, Studio preview, Player and export with Vulkan and simulated Canvas samples. Update English architecture, examples, scripts and retrieval. Require both reviews before timeline editing controls.
+
+VS109 functional and integrity reviews APPROVED. Six checks passed with 393 tests, 169 records and 348 assertions in 23 workflows. Pulse passed 11 logic and 16 Vulkan and simulated Canvas assertions for independent tracks, pause, reverse, reset, click-through visibility rules and base readback. A parallel template run hit WinError 2 during validation. Standalone template and web reruns passed. Both Mac and Linux x64 compile checks passed. No manual desktop or real browser evidence.
+
+## VS110 - Studio opacity curve editor
+
+Before editing, let designers add, select, move, precisely adjust and delete local opacity keys with a visible graph. Preview the selected track in isolation at the nearest playable millisecond. Preserve motion data, script links and other layers. Allow first use on a static layer, one undo per commit, no changes on cancel or empty first use. Protect against modal conflicts, out-of-range keys, collisions, over-capacity and lost pointer releases. Add recipe editing and verify saved edits through Player and export. Update English documentation and RAG and require both reviewers.
+
+VS110 first functional review REJECTED. Integrity review APPROVED. Windows Ctrl+A and Ctrl+Shift+A fell through to plain A and could change motion. Ignore both combinations and test plain A, Shift+A, control combinations and repeats. A menu test compile error was corrected before review.
+
+VS110 repeat functional and integrity reviews APPROVED. Eight shortcut checks, three graph regressions and all six technical checks passed with 396 tests, 170 records and 348 assertions in 23 workflows. Edited Pulse retained 11 behavior assertions and passed 16 revised samples in Vulkan and simulated Canvas. Both Mac and Linux x64 compile checks passed. No manual desktop or real browser verification.
+
+## VS111 - Rotation keyframes
+
+Before editing, add bounded signed local rotation offsets to motion clocks. Interpolate explicit degrees linearly, including full turns, with zero offset at both loop boundaries. Keep Script base rotation reads and writes separate from the animation. Preserve opacity and position tracks and existing data. Verify negative and multi-turn values, fractional times, pause, reverse, reset, restart, child positions and transformed picking, malformed input, combined tracks, SVG, Studio preview, saved project, native Player and web export. Update English architecture, example, RAG and tests. Require two approvals before editing controls.
+
+VS111 functional and integrity reviews APPROVED. Six checks passed with 400 quick tests, 171 records and 348 assertions in 23 workflows. Rotor passed 20 behavior assertions, 11 Vulkan and simulated Canvas samples, Studio preview and SVG checks. A fractional interpolation expectation was corrected to subtract the remaining 111 units from 899. Both Mac and Linux x64 compile checks passed. Manual desktop and real browser interaction remain unverified.
+
+## VS112 - Studio rotation curve editor
+
+Before editing, share the curve editor across rotation and opacity. Let designers place, select, drag, nudge and remove signed rotation keys with visible units, preview a layer and descendants in isolation and apply or cancel a single transaction. Include whole-degree and quarter-turn adjustments. Preserve script links, other curves and motion, guard against invalid times and angles, collisions, modal conflicts and unintended keyboard edits. Verify recipes, static initialization, history, persistence, native and web playback of edited Rotor and existing Pulse. Update English guidance, architecture and retrieval. Require two independent approvals.
+
+VS112 first functional review REJECTED. Integrity review APPROVED. A recovery failure could replace the active curve readout with an empty message, obscuring single-degree nudges. Share the key readout between frame and recovery status and retain validation feedback. Exercise dirty Rotor with a one-degree change at an unchanged handle pixel followed by a collision.
+
+VS112 repeat functional and integrity reviews APPROVED. Seven graph tests and all six checks passed with 404 quick tests, 172 records and 348 assertions in 23 workflows. The initial release test picked a child whose rotated parent prevents stage dragging. The corrected test uses a draggable root and checks its position. Edited Rotor retained 20 behavior assertions and 11 revised samples in Vulkan and simulated Canvas. Pulse still passed. Both Mac and Linux x64 compile checks passed. Manual desktop and real browser behavior remain unverified.
+
+## VS113 - Path shape tweens
+
+Before editing, support an optional target closed path on a motion track. Interpolate corresponding anchors and handles to the target at midcycle and back to source at loop end. Use a bounded set of discrete poses, validate each before playback and reject incompatible counts, invalid intermediate shapes and excessive geometry. Preserve source paths and scripts. Use the same pose in picking, rendering, SVG and web export. Verify curved paths, timing, restart, transforms, negative-space clicks, legacy projects, Studio preview, Player, Vulkan and simulated Canvas. Update English architecture, example and retrieval. Require both approvals before editing controls.
+
+VS113 functional and integrity reviews APPROVED. Six checks passed with 408 quick tests, 173 records and 348 assertions in 23 workflows. Swell passed 12 behavior assertions and 11 Vulkan and simulated Canvas samples. Intermediate geometry rejection, budget, timing, SVG and Studio preview passed. Both Mac and Linux x64 compile checks passed. Manual desktop and real browser interaction remain unverified.
+
+## VS114 - Studio shape target editing
+
+Before editing, allow a selected path to acquire, modify or remove its target without changing the source or other tracks. Reuse the point editor with transformed coordinate mapping for both endpoints. Verify nested scale, reflection, rotation and extreme pointer input. Keep draft edits isolated until validated, reject invalid in-between geometry without losing the draft, guard failed entry and queued edits, support cancel, history, reload and attached scripts. Provide recipe control, English architecture and RAG guidance and replay edited Swell in Player and web export. Require both reviews.
+
+VS114 first review. Integrity APPROVED. Functional REJECTED because a recovery failure hid pending target removal and the restore command. Share the removal hint between the draft and recovery warning. Exercise restore and cancel after a dirty edit. The initial mirrored drag test also expected the wrong direction after reflection and rotation. Corrected the expectation.
+
+VS114 functional and integrity reviews APPROVED after correction. All six checks passed with 411 quick tests, 174 records and 348 assertions across 23 workflows. Five focused vertex tests passed. Edited Swell passed 12 behavior assertions and 11 Vulkan pixel checks. Both Mac targets and Linux x64 passed compile checks. Template and simulated web suites passed again after review. Manual interaction, native Mac execution and real browser interaction remain unverified.
+
+## VS115 - Studio timeline track overview
+
+Before editing, inspect current timeline controls. Show the selected layer's authored position, opacity, rotation and shape tracks with timing and clear empty states. Preserve scene data, selection, undo and preview state. Verify static layers, multiple tracks, long identifiers and dismissal. Require both reviews.
+
+VS115 functional and integrity reviews APPROVED. Removed a redundant cast flagged by Clippy. Two focused tests, six checks with 413 quick tests, 175 records, 348 retrieved assertions and all three cross checks passed. Static layers, paused tracks, long names, weighted timing and guarded dismissal covered. Manual window interaction remains unverified. The earlier VS114 Mac source archive passed transfer integrity. Native testing initially stopped at an outdated offline dependency cache.
+
+## VS116 - Track key navigation
+
+Before editing, let authors step in both directions through all distinct local key times without relying on pixel precision. Include paused position tracks, shape, rotation and opacity. Round to the nearest available millisecond, merge coincident samples and wrap through cycle start. Preserve existing manual scrubbing and empty states. Check a dense short cycle, weighted asymmetric motion, a long cycle, and GPU pixels. Require both reviews.
+
+Native milestone on 2026-12-26. The VS114 archive passed 374 Rust tests and 27 headless replays with 268 assertions on Apple Silicon after a locked dependency fetch. Verified the report against the archived source fingerprint and exact replay map. See [platforms](platforms.md). This result does not cover later changes.
+
+VS116 functional and integrity reviews APPROVED. Four focused tests including GPU playhead and marker pixels passed. All six checks passed with 414 quick tests, 176 records and 348 assertions across 23 workflows. Both Mac targets and Linux x64 passed compile checks. Manual desktop interaction and native execution of VS116 remain unverified.
+
+## VS117 - Symbol playback controls
+
+Before editing, inspect existing component and group semantics. Provide explicit playback control for an instance hierarchy with multiple internal motion clocks. Keep ordinary single-track calls unchanged. Test two independent instances, nested children, paused and static layers, unknown targets, restart and controller linking. Require equivalent Studio preview, Player and simulated web results plus both reviews.
+
+The maintainer authorized ongoing publication of approved updates to the public main branch. The VS116 snapshot excludes the in-progress VS117 implementation.

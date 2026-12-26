@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "background": "#071522",
+  "objects": [
+    {"id":"panel","shape":"rect","pos":{"x":180,"y":90},"size":{"x":540,"y":360},"color":"#14283C"},
+    {"id":"hub","shape":"group","pos":{"x":400,"y":200},"size":{"x":120,"y":80},"angle":90,"scale_x_percent":150,"scale_y_percent":-50,"color":"#FFFFFF"},
+    {"id":"blade","parent":"hub","shape":"rect","pos":{"x":20,"y":0},"size":{"x":100,"y":80},"color":"#54DCD8"},
+    {"id":"pin","shape":"ellipse","pos":{"x":386,"y":186},"size":{"x":28,"y":28},"color":"#FDB75A"}
+  ]
+}

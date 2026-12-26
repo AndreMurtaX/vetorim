@@ -1,0 +1,13 @@
+position drop 260 80
+click 270 90
+counter falls 0
+click 400 100
+counter falls 1
+position drop 260 110
+click 400 100
+counter falls 1
+press right
+counter falls 2
+position drop 260 140
+restart
+position drop 260 80

@@ -1,0 +1,12 @@
+pixel 400 100 43CEF2
+pixel 275 260 182439
+pixel 400 434 325078
+pixel 400 390 182439
+click 400 100
+pixel 400 100 182439
+pixel 400 390 43CEF2
+press right
+pixel 400 434 43CEF2
+restart
+pixel 400 100 43CEF2
+pixel 400 434 325078

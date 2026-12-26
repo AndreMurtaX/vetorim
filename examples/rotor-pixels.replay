@@ -1,0 +1,21 @@
+pixel 400 320 FFFFFF
+advance 500
+pixel 400 320 000000
+pixel 420 160 CCCCCC
+advance 500
+pixel 440 320 999999
+click 440 320
+pixel 440 320 000000
+pixel 520 240 999999
+press right
+advance 500
+pixel 340 240 CCCCCC
+press left
+pixel 400 320 FFFFFF
+restart
+advance 3000
+pixel 520 240 FFFFFF
+advance 500
+pixel 480 300 FFFFFF
+advance 500
+pixel 400 320 FFFFFF

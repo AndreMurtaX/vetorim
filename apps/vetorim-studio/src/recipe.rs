@@ -36,7 +36,23 @@ pub(super) fn apply(source: Scene, text: &str) -> Result<Studio, String> {
         if count > 512 {
             return Err(format!("Recipe line {}: maximum 512 commands", n + 1));
         }
-        edit(&mut studio, &fields).map_err(|e| format!("Recipe line {}: {e}", n + 1))?;
+        match fields[0] {
+            "add-text" | "edit-text" => {
+                let rest = line.split('#').next().unwrap_or_default().trim_start()
+                    [fields[0].len()..]
+                    .trim();
+                studio
+                    .author_text(fields[0] == "add-text", |_| {
+                        rest.strip_prefix('"')
+                            .and_then(|v| v.strip_suffix('"'))
+                            .map(|v| Some(v.to_owned()))
+                            .ok_or_else(|| "Expected text in double quotes".to_owned())
+                    })
+                    .map(|_| ())
+            }
+            _ => edit(&mut studio, &fields),
+        }
+        .map_err(|e| format!("Recipe line {}: {e}", n + 1))?;
     }
     if studio.source == studio.saved {
         return Err("Recipe made no changes".into());
@@ -61,6 +77,8 @@ fn point(x: &str, y: &str) -> Result<Point, String> {
 // A recipe must either reach the exact requested center or fail before committing.
 fn motion_point(s: &Studio, i: usize, x: &str, y: &str) -> Result<Point, String> {
     let p = point(x, y)?;
+    s.require_flat(i)?;
+    s.require_flat_parent(i)?;
     let origin = s.engine.world_pos(i).ok_or("invalid selection")?;
     let size = s.source.objects[i].size;
     if [p.x - origin.x - size.x / 2, p.y - origin.y - size.y / 2]
@@ -97,6 +115,34 @@ fn edit(s: &mut Studio, fields: &[&str]) -> Result<(), String> {
     let send =
         |s: &mut Studio, events: &[Input]| events.iter().try_for_each(|input| s.handle(input));
     match fields {
+        ["group", id, names @ ..] => {
+            let members = names
+                .iter()
+                .map(|name| layer(s, name))
+                .collect::<Result<Vec<_>, _>>()?;
+            s.group_layers((*id).into(), &members)
+        }
+        ["ungroup"] => s.ungroup(),
+        ["shape-point", index, part, x, y] => s.target_point(Some((index, part, x, y))),
+        ["remove-shape-target"] => s.target_point(None),
+        ["rotation-key", time, value] => {
+            s.property_key(super::opacity::Curve::Rotation, time, Some(value))
+        }
+        ["remove-rotation-key", time] => {
+            s.property_key(super::opacity::Curve::Rotation, time, None)
+        }
+        ["opacity-key", time, value] => {
+            s.property_key(super::opacity::Curve::Opacity, time, Some(value))
+        }
+        ["remove-opacity-key", time] => s.property_key(super::opacity::Curve::Opacity, time, None),
+        ["transform", "reset"] => s.set_transform(0, 100, 100),
+        ["transform", a, x, y] => {
+            let int = |v: &str| {
+                v.parse::<i16>()
+                    .map_err(|_| "Expected integer degrees and percentages")
+            };
+            s.set_transform(int(a)?, int(x)?, int(y)?)
+        }
         ["auto-keys"] => s.handle(&Input::ShiftKey(87)),
         ["goal", "all"] => s.set_goal(None),
         ["goal", value] if value.bytes().all(|b| b.is_ascii_digit()) => s.set_goal(Some(
@@ -143,7 +189,10 @@ fn edit(s: &mut Studio, fields: &[&str]) -> Result<(), String> {
         }
         ["select", x, y] | ["drag", x, y, _, _] => {
             let p = point(x, y)?;
-            s.engine.pick(p).ok_or("no object at this point")?;
+            let picked = s.engine.pick(p).ok_or("no object at this point")?;
+            if fields[0] == "drag" {
+                s.require_flat_parent(picked)?;
+            }
             s.handle(&Input::Down(p))?;
             if let ["drag", _, _, tx, ty] = fields {
                 s.handle(&Input::Drag(point(tx, ty)?))?;
@@ -204,6 +253,15 @@ fn edit(s: &mut Studio, fields: &[&str]) -> Result<(), String> {
                         .filter(|_| value.bytes().all(|b| b.is_ascii_digit()))
                         .ok_or("Expected opacity from 0 through 100")?;
                     s.set_opacity(i, n)
+                }
+                ["gradient", "off"] => s.set_gradient(i, None),
+                ["gradient", axis, rgb] => {
+                    let axis = match *axis {
+                        "horizontal" => super::GradientAxis::Horizontal,
+                        "vertical" => super::GradientAxis::Vertical,
+                        _ => return Err("Expected horizontal or vertical".into()),
+                    };
+                    s.set_gradient(i, Some((axis, rgb)))
                 }
                 ["fill", rgb] => s.set_rgb(Some(i), rgb),
                 ["color"] => s.handle(&Input::Key(67)),

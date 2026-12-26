@@ -2,7 +2,10 @@
 // Composite straight-alpha fills at pixel centers. This model checks
 // geometry, paint order and input, without browser rasterization or CSS.
 class Path2D {
-    rect(x,y,w,h) { this.contains = (a,b) => a>=x && a<=x+w && b>=y && b<=y+h; }
+    rect(x,y,w,h) {
+        (this.rects ??= []).push([x,y,x+w,y+h]);
+        this.contains = (a,b) => this.rects.some(([l,t,r,d]) => a>=l && a<=r && b>=t && b<=d);
+    }
     ellipse(x,y,w,h) { this.contains = (a,b) => ((a-x)/w)**2 + ((b-y)/h)**2 <= 1; }
     moveTo(x,y) { this.points = [[x,y]]; }
     lineTo(x,y) { this.points.push([x,y]); }
@@ -37,21 +40,39 @@ class Element extends EventTarget {
                 matrix = [a,b,c,d,x,y];
             },
             resetTransform() { matrix = null; },
+            createLinearGradient(x,y,w,h) {
+                if (x || y || !matrix || (w>0)===(h>0)) throw Error("expected local axis");
+                const stops = [];
+                return {
+                    addColorStop(index,color) { stops[index]=color; },
+                    sample(u,v,rgb) {
+                        const t = Math.max(0,Math.min(1,w ? u/w : v/h));
+                        const end = rgb(stops[1]);
+                        return rgb(stops[0]).map((value,i)=>value+t*(end[i]-value));
+                    }
+                };
+            },
             fill(path) { fills.push({path, matrix, color:this.fillStyle, alpha:this.globalAlpha}); },
             getImageData(x,y,w,h) {
                 if (w !== 1 || h !== 1) throw Error("expected a single sample");
                 let data = [0,0,0,255];
                 for (let i = 0; i < fills.length; i++) {
                     const f = fills[i];
+                    let localX,localY;
                     if (f.path) {
                         const [a,b,c,d,tx,ty] = f.matrix;
                         const u=x+0.5-tx, v=y+0.5-ty, det=a*d-b*c;
-                        if (!f.path.contains((d*u-c*v)/det,(a*v-b*u)/det)) continue;
+                        localX=(d*u-c*v)/det;
+                        localY=(a*v-b*u)/det;
+                        if (!f.path.contains(localX,localY)) continue;
                     }
-                    if (!/^#[0-9a-f]{6}$/i.test(f.color)) throw Error("expected opaque RGB");
-                    const rgb = parseInt(f.color.slice(1),16);
+                    const decode = color => {
+                        if (!/^#[0-9a-f]{6}$/i.test(color)) throw Error("expected opaque RGB");
+                        const rgb = parseInt(color.slice(1),16);
+                        return [rgb>>16,(rgb>>8)&255,rgb&255,255];
+                    };
                     const a = f.alpha ?? 1;
-                    const src = [rgb>>16,(rgb>>8)&255,rgb&255,255];
+                    const src = typeof f.color==="string" ? decode(f.color) : f.color.sample(localX,localY,decode);
                     data = src.map((c,j) => Math.round(c*a + data[j]*(1-a)));
                 }
                 return {data};

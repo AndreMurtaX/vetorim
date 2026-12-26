@@ -35,25 +35,21 @@ pub(super) fn confirm_launch(launch: &Path) -> Result<(), String> {
 }
 
 pub(super) struct ColorEdit {
-    layer: Option<usize>,
+    target: super::PaintTarget,
     current: String,
     digits: String,
 }
 
 impl ColorEdit {
-    pub(super) fn new(layer: Option<usize>, current: &str) -> Self {
+    pub(super) fn new(target: super::PaintTarget, current: &str) -> Self {
         Self {
-            layer,
+            target,
             current: current.into(),
             digits: String::new(),
         }
     }
     pub(super) fn hint(&self) -> String {
-        let target = if self.layer.is_some() {
-            "Fill"
-        } else {
-            "Background"
-        };
+        let target = self.target.label();
         let help = if self.digits.len() > 6 {
             "Too long. Backspace clears"
         } else if !self.digits.bytes().all(|c| c.is_ascii_hexdigit()) {
@@ -73,12 +69,8 @@ impl ColorEdit {
             Input::Key(13)
                 if self.digits.len() == 6 && self.digits.bytes().all(|c| c.is_ascii_hexdigit()) =>
             {
-                let target = if self.layer.is_some() {
-                    "Fill"
-                } else {
-                    "Background"
-                };
-                studio.message = match studio.set_rgb(self.layer, &self.digits) {
+                let target = self.target.label();
+                studio.message = match self.target.apply(studio, &self.digits) {
                     Ok(()) => format!("{target}   #{}", self.digits),
                     Err(e) => e,
                 };
@@ -260,6 +252,43 @@ fn linux_link_replacement_is_rejected() {
 }
 
 #[test]
+fn inline_gradient_end() {
+    use Input::{Key, ShiftKey};
+    let mut s = Studio::new(super::Scene::parse(super::EMPTY).unwrap()).unwrap();
+    s.inline_colors = true;
+    s.handle(&Key(49)).unwrap();
+    let original = s.source.clone();
+    s.update(&[ShiftKey(73), Key(71), Key(13)], 0);
+    assert!(
+        s.color_edit
+            .as_ref()
+            .unwrap()
+            .hint()
+            .contains("Horizontal end")
+    );
+    s.update(&[Key(27)], 0);
+    assert!(s.source == original);
+    s.update(
+        &[
+            ShiftKey(73),
+            Key(65),
+            Key(66),
+            Key(67),
+            Key(48),
+            Key(49),
+            Key(50),
+            Key(13),
+        ],
+        0,
+    );
+    assert_eq!(
+        s.source.objects[0].gradient.as_ref().unwrap().end,
+        "#ABC012"
+    );
+    assert!(s.color_edit.is_none());
+}
+
+#[test]
 fn inline_rgb_controls() {
     use Input::{Key, New, Open, Redo, ShiftKey, Undo};
     let dir = super::tests::capture_dir();
@@ -268,6 +297,14 @@ fn inline_rgb_controls() {
     let mut s = Studio::new(super::Scene::parse(super::EMPTY).unwrap()).unwrap();
     let mut send = |s: &mut Studio, inputs: &[Input]| browser.update(s, &mut backup, inputs, 0);
     let [fill, sky, ok, cancel, erase] = [73, 79, 13, 27, 8].map(Key);
+    let before = s.source.clone();
+    let f = send(&mut s, &[ShiftKey(73), Key(49)]);
+    assert!(
+        f.status.contains("Select a layer")
+            && s.source == before
+            && s.undo.is_empty()
+            && s.redo.is_empty()
+    );
     let f = send(&mut s, &[fill, Key(49)]);
     assert!(f.status.contains("Select a layer") && s.source.objects.is_empty());
     let invalid = send(

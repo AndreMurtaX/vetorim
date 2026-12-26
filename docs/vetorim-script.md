@@ -1,5 +1,9 @@
 # Vetorim Script | VS93 language and Studio preview
 
+## VS99 local gradients
+
+[Prism](../examples/prism.json) uses `"color":"#0028F0"` and `"gradient":{"axis":"horizontal","end":"#A028F0"}` on the tile. The first stop is at the left edge of the local box and the last at the right. Use `vertical` for top to bottom. Both stops use the layer opacity. Omit gradient for solid color. The [controller](../examples/prism.vts) rotates the local coordinates with the object. A quarter turn puts the last stop at the bottom. See [input checks](../examples/prism.replay) and [color checks](../examples/prism-pixels.replay).
+
 ## VS98 layer opacity
 
 In [Glass](../examples/glass.json), pane starts at 60% and glint at 50%. Their local alpha values are 0.6 and 0.5. The renderer multiplies them for a glint opacity of 30%. The [controller](../examples/glass.vts) reads both before hiding the pair with zero alpha. A second click on the pane still counts. Use R to restart. See the [behavior replay](../examples/glass.replay) and [color samples](../examples/glass-pixels.replay).
@@ -187,13 +191,15 @@ Place data classes before the public controller. A class can extend one earlier 
 
 In [Pivot](../examples/pivot.vts), press Right to turn the balloon and stretch its local horizontal axis. Click the basket or press Left to reflect it. Press Up to test overlap with the sun. Read `var angle:Number = envelope.rotation;` and write `envelope.rotation += 90;`, `envelope.scaleX = 1.5;` or `basket.scaleY *= -1;`. As with alpha, a read fills a scalar Number field or local. Use a separate statement for arithmetic on a read. See [22 behavior checks](../examples/pivot.replay) and [six color checks](../examples/pivot-pixels.replay).
 
-Local scales default to 1 and rotation to 0. Scale about the local origin, then rotate clockwise in degrees, then translate. Rotation readback keeps the assigned degrees, including full turns. Each scale accepts -1024 through 1024 inclusive. An invalid update leaves its destination unchanged. Zero collapses the subtree. Restart restores defaults. The parent transforms child translations. A click tests the original contour after inverse mapping. hitTestObject compares axis-aligned world bounds and can count empty corners. See [architecture](architecture.md) for VS89 numerical limits and VS90 rendering details.
+In [Rotor](../examples/rotor.vts), motion rotation keys add a signed offset to the local base before drawing and picking. Script reads and updates the base in degrees. Pause freezes the offset. Reset clears the offset and stops that clock.
+
+Local scales default to 1 and rotation to 0. Scene fields scale_x_percent, scale_y_percent and angle override these defaults. For example, a stored -50 percent reads as -0.5 in Script. Scale about the local origin, then rotate clockwise in degrees, then translate. Rotation readback keeps the assigned degrees, including full turns. Each scale accepts -1024 through 1024 inclusive. An invalid update leaves its destination unchanged. Zero collapses the subtree. Restart restores authored values. The parent transforms child translations. A click tests the original contour after inverse mapping. hitTestObject compares axis-aligned world bounds and can count empty corners. See [architecture](architecture.md) for VS89 numerical limits and VS90 rendering details.
 
 ## VS88 | Display alpha
 
 In [Fade](../examples/fade.vts), Right subtracts 0.5 from the sun's opacity. Left restores it. Write `basket.alpha = 0.5;` and read `var amount:Number = basket.alpha;`. Each object starts at its authored opacity divided by 100, defaulting to 1. Compound updates support the same Number operators as x and y. Finite results clamp to [0, 1]. Missing operands or nonfinite results leave alpha unchanged. Restart restores each authored value.
 
-Readback is local. A half-transparent parent and half-transparent child yield a child opacity of 0.25 before rounding to 64/255. Each shape is composited separately in draw order. Transparent objects keep their visibility and click behavior. Set visible to false to hide the object and suppress picking. See the [14 behavior checks](../examples/fade.replay) and [eight color checks](../examples/fade-pixels.replay).
+Readback is local. In [Pulse](../examples/pulse.vts), motion opacity keys modulate rendered alpha without changing the value read by Script. Pausing freezes the multiplier. Reset stops that track at full strength while retaining the script base. A half-transparent parent and half-transparent child yield a child opacity of 0.25 before rounding to 64/255. Each shape is composited separately in draw order. Transparent objects keep their visibility and click behavior. Set visible to false to hide the object and suppress picking. See the [14 behavior checks](../examples/fade.replay) and [eight color checks](../examples/fade-pixels.replay).
 
 ## VS87 | Fractional display coordinates
 

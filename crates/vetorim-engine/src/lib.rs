@@ -52,6 +52,15 @@ pub struct Transform {
     pub scale_x: f64,
     pub scale_y: f64,
 }
+impl From<&vetorim_format::Object> for Transform {
+    fn from(o: &vetorim_format::Object) -> Self {
+        Self {
+            rotation: f64::from(o.angle),
+            scale_x: f64::from(o.scale_x_percent) / 100.,
+            scale_y: f64::from(o.scale_y_percent) / 100.,
+        }
+    }
+}
 impl Default for Transform {
     fn default() -> Self {
         Self {
@@ -63,6 +72,7 @@ impl Default for Transform {
 }
 
 pub struct Engine {
+    poses: Vec<Vec<vetorim_core::ClosedPath>>,
     transforms: Vec<Transform>,
     scene: std::sync::Arc<Scene>,
     timed: std::sync::Arc<[usize]>,
@@ -82,15 +92,24 @@ pub struct Engine {
     flags: std::collections::BTreeMap<String, bool>,
     tracks: HashMap<Id, Track>,
     palette: Palette,
+    gradients: Vec<Option<vetorim_core::Gradient<u32>>>,
     pub background: u32,
 }
 impl Engine {
     pub fn new(scene: Scene) -> Result<Self, String> {
-        scene.validate()?;
+        let poses = scene.validated_poses()?;
         let mut tracks = HashMap::new();
         let mut palette = Palette::default();
+        let mut gradients = Vec::with_capacity(scene.objects.len());
         for o in &scene.objects {
             palette.insert(o.id.clone(), rgb(&o.color)?);
+            gradients.push(match &o.gradient {
+                Some(fill) => Some(vetorim_core::Gradient {
+                    axis: fill.axis,
+                    end: rgb(&fill.end)?,
+                }),
+                None => None,
+            });
             if let Some(m) = &o.motion {
                 tracks.insert(
                     o.id.clone(),
@@ -103,6 +122,7 @@ impl Engine {
             }
         }
         Ok(Self {
+            poses,
             flags: scene.controller_flags()?,
             texts: scene.controller_texts()?,
             numbers: scene.controller_numbers()?,
@@ -121,7 +141,7 @@ impl Engine {
             disabled: HashSet::new(),
             hidden: HashSet::new(),
             shown: vec![true; scene.objects.len()],
-            transforms: vec![Transform::default(); scene.objects.len()],
+            transforms: scene.objects.iter().map(Transform::from).collect(),
             alpha: scene
                 .objects
                 .iter()
@@ -139,6 +159,7 @@ impl Engine {
             scene: std::sync::Arc::new(scene),
             tracks,
             palette,
+            gradients,
         })
     }
     /// Read-only preview data, ordered by type then field name.
@@ -250,7 +271,9 @@ impl Engine {
         self.disabled.clear();
         self.hidden.clear();
         self.shown.fill(true);
-        self.transforms.fill(Transform::default());
+        for (t, o) in self.transforms.iter_mut().zip(&self.scene.objects) {
+            *t = Transform::from(o);
+        }
         for (alpha, o) in self.alpha.iter_mut().zip(&self.scene.objects) {
             *alpha = f64::from(o.opacity) / 100.;
         }
@@ -350,6 +373,19 @@ impl Engine {
             self.advance_tracks(left);
         }
     }
+    /// Sample one motion clock without ticking other layers, scripts or game time.
+    pub fn seek_track(&mut self, index: usize, ms: u32) -> Result<(), String> {
+        let object = self.scene.objects.get(index).ok_or("Unknown layer")?;
+        let motion = object.motion.as_ref().ok_or("No motion track")?;
+        if ms >= motion.period_ms {
+            return Err("Time outside the motion cycle".into());
+        }
+        self.tracks
+            .get_mut(&object.id)
+            .ok_or("Missing track")?
+            .elapsed = u64::from(ms);
+        Ok(())
+    }
     fn advance_tracks(&mut self, ms: u64) {
         self.elapsed = self.elapsed.saturating_add(ms);
         for o in &self.scene.objects {
@@ -395,11 +431,29 @@ impl Engine {
             .map(|(i, o)| {
                 let t = self.transforms[i];
                 let p = self.base_position(o).offset(self.offsets[i].pixels());
-                Affine::local(p, t.rotation, t.scale_x, t.scale_y)
+                let rotation = if let Some(m) = &o.motion
+                    && !m.rotation_keys.is_empty()
+                {
+                    t.rotation % 360.
+                        + self.tracks[&o.id].rotation_offset(m.period_ms, &m.rotation_keys)
+                } else {
+                    t.rotation
+                };
+                Affine::local(p, rotation, t.scale_x, t.scale_y)
             })
             .collect();
         self.stage.compose(&mut matrices);
         matrices
+    }
+    fn current_shape(&self, i: usize) -> vetorim_core::Shape {
+        let o = &self.scene.objects[i];
+        if let Some(m) = &o.motion
+            && !self.poses[i].is_empty()
+        {
+            let step = self.tracks[&o.id].shape_step(m.period_ms);
+            return vetorim_core::Shape::Path(self.poses[i][step].clone());
+        }
+        o.shape.clone()
     }
     fn hit(&self, i: usize, world: Option<Affine>, p: Point) -> bool {
         if !self.shown[i] {
@@ -410,7 +464,7 @@ impl Engine {
         let sprite = Sprite {
             pos: m.origin(),
             size: o.size,
-            shape: o.shape.clone(),
+            shape: self.current_shape(i),
         };
         if m.is_translation() {
             return sprite.contains(p);
@@ -446,6 +500,9 @@ impl Engine {
             .filter_map(|(i, (_, m))| Some((i, m?.origin())))
             .collect()
     }
+    pub fn world_matrix(&self, index: usize) -> Option<Affine> {
+        self.world().get(index).copied().flatten()
+    }
     pub fn world_pos(&self, index: usize) -> Option<Point> {
         self.world().get(index)?.map(Affine::origin)
     }
@@ -458,6 +515,13 @@ impl Engine {
     }
     pub fn frame(&self) -> Vec<Figure> {
         let mut alpha = self.alpha.clone();
+        for (local, o) in alpha.iter_mut().zip(&self.scene.objects) {
+            if let Some(m) = &o.motion
+                && !m.opacity_keys.is_empty()
+            {
+                *local *= self.tracks[&o.id].opacity_factor(m.period_ms, &m.opacity_keys);
+            }
+        }
         self.stage.inherit_alpha(&mut alpha);
         self.world()
             .into_iter()
@@ -472,8 +536,9 @@ impl Engine {
                     alpha: (alpha[i] * 255.).round() as u8,
                     pos: m.origin(),
                     size: o.size,
-                    shape: o.shape.clone(),
+                    shape: self.current_shape(i),
                     rgb: self.palette.color(&o.id),
+                    gradient: self.gradients[i],
                 })
             })
             .collect()
@@ -593,7 +658,9 @@ impl Host for Engine {
                 .objects
                 .iter()
                 .position(|o| o.id == id)
-                .filter(|&i| self.shown[i])
+                .filter(|&i| {
+                    self.shown[i] && self.scene.objects[i].shape != vetorim_core::Shape::Group
+                })
         };
         let (Some(i), Some(j)) = (find(a), find(b)) else {
             return false;
@@ -773,4 +840,30 @@ fn transformed_stage_interaction() {
     assert_eq!(engine.frame().len(), 3);
     assert!(engine.frame().iter().all(|f| f.transform.is_none()));
     assert_eq!(engine.world_pos(1), Some(Point { x: 120, y: 100 }));
+}
+
+#[test]
+fn nested_groups_pass_transforms_but_have_no_contact_surface() {
+    let mut engine =
+        Engine::new(Scene::parse(include_bytes!("../../../examples/lamps.json")).unwrap()).unwrap();
+    assert_eq!(engine.frame().len(), 6);
+    assert_eq!(engine.pick(Point { x: 350, y: 240 }), Some(0));
+    assert_eq!(engine.pick_next(Point { x: 240, y: 240 }, Some(2)), Some(0));
+    assert!(!engine.overlaps("spare", "rack"));
+    assert!(!engine.overlaps("panel", "rack"));
+    assert!(engine.overlaps("panel", "amber"));
+    assert!(engine.set_transform(
+        "rack",
+        Transform {
+            rotation: 90.,
+            scale_x: 1.,
+            scale_y: 0.5
+        }
+    ));
+    assert_eq!(engine.world_pos(4), Some(Point { x: 200, y: 400 }));
+    assert_eq!(engine.pick(Point { x: 170, y: 440 }), Some(4));
+    assert_eq!(engine.pick(Point { x: 170, y: 340 }), Some(0));
+    let frame = engine.frame();
+    assert_eq!(frame[4].alpha, 102);
+    assert_eq!(frame[4].transform.unwrap().map([40., 60.]), [170., 440.]);
 }

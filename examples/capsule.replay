@@ -1,0 +1,10 @@
+position moon 596 72
+click 440 244
+counter signals 1
+position moon 656 72
+press right
+counter signals 2
+position moon 716 72
+restart
+counter signals 0
+position moon 596 72

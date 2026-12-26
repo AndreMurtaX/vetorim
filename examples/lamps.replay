@@ -1,0 +1,24 @@
+position rack 200 180
+position cyan 420 180
+click 350 240
+counter switches 1
+counter moves 0
+visible rack false
+visible amber false
+visible cyan false
+click 240 240
+counter switches 2
+visible cyan true
+click 460 240
+counter moves 1
+position amber 280 180
+position cyan 500 180
+click 320 240
+counter moves 2
+position cyan 580 180
+restart
+position amber 200 180
+counter switches 0
+press right
+position dimmer 500 180
+counter moves 1

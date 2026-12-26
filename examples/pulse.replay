@@ -1,0 +1,20 @@
+advance 500
+visible beacon true
+visible lamp true
+click 280 250
+counter level 80
+counter changes 1
+advance 250
+press right
+counter changes 2
+advance 250
+click 280 250
+counter level 40
+counter changes 3
+press left
+counter changes 4
+click 280 250
+counter level 80
+restart
+counter level 0
+counter changes 0

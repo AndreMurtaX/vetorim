@@ -1,0 +1,17 @@
+pixel 450 200 54DCD8
+pixel 450 110 14283C
+advance 500
+pixel 450 200 14283C
+pixel 450 330 54DCD8
+advance 500
+pixel 450 330 14283C
+pixel 450 435 54DCD8
+pixel 165 350 54DCD8
+advance 500
+pixel 450 330 54DCD8
+advance 500
+pixel 450 200 54DCD8
+advance 1000
+pixel 450 200 14283C
+restart
+pixel 450 200 54DCD8

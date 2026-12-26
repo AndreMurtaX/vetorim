@@ -1,0 +1,28 @@
+public class Swell {
+    public var sky:Sprite;
+    public var water:MovieClip;
+    public var title:Sprite;
+    public var splashes:int = 0;
+    public var misses:int = 0;
+
+    public function Swell() {
+        sky.addEventListener(MouseEvent.CLICK, miss);
+        water.addEventListener(MouseEvent.CLICK, splash);
+        title.addEventListener(MouseEvent.CLICK, rewind);
+        title.bindKey(Keyboard.LEFT);
+    }
+
+    private function splash(event:MouseEvent):void {
+        splashes++;
+        water.toggle();
+    }
+
+    private function miss(event:MouseEvent):void {
+        misses++;
+    }
+
+    private function rewind(event:MouseEvent):void {
+        water.reverse();
+        water.play();
+    }
+}

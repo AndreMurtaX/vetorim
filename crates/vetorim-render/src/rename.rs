@@ -1,4 +1,4 @@
-//! Native Windows layer ID editor. Validation and history belong to Studio.
+//! Native Windows layer ID and vector text editor. Validation and history belong to Studio.
 use std::cell::Cell;
 use windows_sys::Win32::{
     Foundation::*, System::LibraryLoader::GetModuleHandleW, UI::WindowsAndMessaging::*,
@@ -8,14 +8,18 @@ const FIELD: i32 = 101;
 // One extra code unit makes an overlong name distinguishable from a valid one.
 thread_local! { static ANSWER: Cell<[u16; 66]> = const { Cell::new([0;66]) }; }
 
-fn template(initial: &str) -> Vec<u32> {
+fn template(initial: &str, lettering: bool) -> Vec<u32> {
     let controls = [
         (
             0x82,
             100,
             0,
             [8, 7, 244, 12],
-            "Layer ID (1-64 letters A-Z, digits or underscores)",
+            if lettering {
+                "Text (1-48): A-Z 0-9 space . , ! ? : + - /"
+            } else {
+                "Layer ID (1-64 letters A-Z, digits or underscores)"
+            },
         ),
         (
             0x81,
@@ -29,11 +33,20 @@ fn template(initial: &str) -> Vec<u32> {
             IDOK,
             WS_TABSTOP | BS_DEFPUSHBUTTON as u32,
             [142, 51, 52, 16],
-            "Rename",
+            if lettering { "Apply" } else { "Rename" },
         ),
         (0x80, IDCANCEL, WS_TABSTOP, [200, 51, 52, 16], "Cancel"),
     ];
-    dialog_template("Rename layer", "Segoe UI", [260, 78], controls)
+    dialog_template(
+        if lettering {
+            "Vector text"
+        } else {
+            "Rename layer"
+        },
+        "Segoe UI",
+        [260, 78],
+        controls,
+    )
 }
 
 type Control<'a> = (u16, i32, u32, [u16; 4], &'a str);
@@ -119,11 +132,11 @@ unsafe extern "system" fn dialog(hwnd: HWND, msg: u32, w: WPARAM, _: LPARAM) -> 
     0
 }
 
-fn show(owner: HWND, initial: &str) -> Result<Option<String>, String> {
+fn show(owner: HWND, initial: &str, lettering: bool) -> Result<Option<String>, String> {
     if initial.len() > 64 || !initial.is_ascii() || initial.contains('\0') {
         return Err("Invalid current layer ID".into());
     }
-    let data = template(initial);
+    let data = template(initial, lettering);
     ANSWER.set([0; 66]);
     // SAFETY: data is DWORD aligned and lives until the synchronous dialog returns.
     let code = unsafe {
@@ -139,30 +152,59 @@ fn show(owner: HWND, initial: &str) -> Result<Option<String>, String> {
         return Ok(None);
     }
     if code != IDOK as isize {
-        return Err("Cannot open layer ID editor".into());
+        return Err("Cannot open layer editor".into());
     }
     let answer = ANSWER.replace([0; 66]);
     let n = answer.iter().position(|&c| c == 0).unwrap_or(answer.len());
+    if lettering && n > 48 {
+        return Err("Text exceeds 48 characters".into());
+    }
     if n > 64 {
         return Err("Layer ID exceeds 64 characters".into());
     }
     String::from_utf16(&answer[..n])
         .map(Some)
-        .map_err(|_| "Invalid layer ID".into())
+        .map_err(|_| "Invalid layer input".into())
 }
 
 pub(super) fn choose(owner: HWND, initial: &str) -> Result<Option<String>, String> {
     if owner.is_null() {
         return Err("Activate Studio before renaming a layer".into());
     }
-    show(owner, initial)
+    show(owner, initial, false)
 }
 
+pub(super) fn lettering(owner: HWND, initial: &str) -> Result<Option<String>, String> {
+    if owner.is_null() {
+        return Err("Activate Studio before editing text".into());
+    }
+    show(owner, initial, true)
+}
+#[test]
+fn native_lettering_dialog() {
+    let run = |button, text| {
+        RESPONSE.set(Some((button, text)));
+        show(std::ptr::null_mut(), "ball", true)
+    };
+    assert_eq!(
+        run(IDOK, " GO  NOW! ").unwrap().as_deref(),
+        Some(" GO  NOW! ")
+    );
+    assert_eq!(run(IDCANCEL, "NO").unwrap(), None);
+    assert_eq!(
+        run(IDOK, "123456789012345678901234567890123456789012345678")
+            .unwrap()
+            .unwrap()
+            .len(),
+        48
+    );
+    assert!(run(IDOK, "1234567890123456789012345678901234567890123456789").is_err());
+}
 #[test]
 fn native_rename_dialog() {
     let run = |button, text| {
         RESPONSE.set(Some((button, text)));
-        show(std::ptr::null_mut(), "ball")
+        show(std::ptr::null_mut(), "ball", false)
     };
     assert_eq!(run(IDOK, "Moon_2").unwrap().as_deref(), Some("Moon_2"));
     assert_eq!(run(IDCANCEL, "discarded").unwrap(), None);

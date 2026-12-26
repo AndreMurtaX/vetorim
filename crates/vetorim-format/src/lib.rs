@@ -99,7 +99,10 @@ use std::{
 };
 use vetorim_bytecode::{Op, Program};
 pub const FRAME_MS: u64 = Program::FRAME_MS as u64;
-pub use vetorim_core::{Arrow, ClosedPath, Easing, Knot, PathPart, Point, Shape};
+pub use vetorim_core::{
+    Affine, Arrow, ClosedPath, Easing, Gradient, GradientAxis, Knot, Lettering, PathPart, Point,
+    Shape,
+};
 #[derive(Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
 pub struct Scene {
@@ -121,12 +124,24 @@ pub struct Object {
     pub id: String,
     #[serde(default = "opaque", skip_serializing_if = "is_opaque")]
     pub opacity: u8,
+    #[serde(default, skip_serializing_if = "zero_angle")]
+    pub angle: i16,
+    #[serde(default = "unit_scale", skip_serializing_if = "is_unit_scale")]
+    pub scale_x_percent: i16,
+    #[serde(default = "unit_scale", skip_serializing_if = "is_unit_scale")]
+    pub scale_y_percent: i16,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub parent: Option<String>,
     pub shape: Shape,
     pub pos: Point,
     pub size: Point,
     pub color: String,
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "read_gradient"
+    )]
+    pub gradient: Option<Gradient<String>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub motion: Option<Motion>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -139,6 +154,24 @@ pub struct Object {
 #[derive(Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
 pub struct Motion {
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "read_shape_target"
+    )]
+    pub shape_target: Option<ClosedPath>,
+    #[serde(
+        default,
+        skip_serializing_if = "Vec::is_empty",
+        deserialize_with = "read_opacity_keys"
+    )]
+    pub opacity_keys: Vec<[u16; 2]>,
+    #[serde(
+        default,
+        skip_serializing_if = "Vec::is_empty",
+        deserialize_with = "read_rotation_keys"
+    )]
+    pub rotation_keys: Vec<[i16; 2]>,
     pub delta: Point,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub waypoints: Vec<Point>,
@@ -153,6 +186,26 @@ pub struct Motion {
     pub period_ms: u32,
     pub playing: bool,
 }
+fn zero_angle(angle: &i16) -> bool {
+    *angle == 0
+}
+fn unit_scale() -> i16 {
+    100
+}
+fn is_unit_scale(scale: &i16) -> bool {
+    *scale == 100
+}
+
+impl Object {
+    pub fn has_transform(&self) -> bool {
+        self.angle != 0 || self.scale_x_percent != 100 || self.scale_y_percent != 100
+    }
+    fn scale_bounds(&self) -> (f64, f64) {
+        let x = f64::from(self.scale_x_percent).abs() / 100.;
+        let y = f64::from(self.scale_y_percent).abs() / 100.;
+        (x.min(y), x.max(y))
+    }
+}
 fn opaque() -> u8 {
     100
 }
@@ -160,6 +213,42 @@ fn is_opaque(n: &u8) -> bool {
     *n == 100
 }
 // Only an omitted field selects the dynamic all-target rule.
+fn read_gradient<'de, D: serde::Deserializer<'de>>(
+    d: D,
+) -> Result<Option<Gradient<String>>, D::Error> {
+    use serde::de::{Error, MapAccess, Visitor, value::MapAccessDeserializer};
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Stops {
+        axis: String,
+        end: String,
+    }
+    struct Paint;
+    impl<'de> Visitor<'de> for Paint {
+        type Value = Gradient<String>;
+        fn expecting(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+            f.write_str("a gradient object with axis and end")
+        }
+        fn visit_map<A: MapAccess<'de>>(self, map: A) -> Result<Self::Value, A::Error> {
+            let stops = Stops::deserialize(MapAccessDeserializer::new(map))?;
+            let axis = match stops.axis.as_str() {
+                "horizontal" => GradientAxis::Horizontal,
+                "vertical" => GradientAxis::Vertical,
+                _ => {
+                    return Err(A::Error::custom(
+                        "Expected horizontal or vertical gradient axis",
+                    ));
+                }
+            };
+            Ok(Gradient {
+                axis,
+                end: stops.end,
+            })
+        }
+    }
+    d.deserialize_map(Paint).map(Some)
+}
+
 fn read_goal<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result<Option<u16>, D::Error> {
     u16::deserialize(deserializer).map(Some)
 }
@@ -179,7 +268,48 @@ fn read_weights<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result<Vec
     }
     Ok(weights)
 }
+fn read_shape_target<'de, D: serde::Deserializer<'de>>(
+    d: D,
+) -> Result<Option<ClosedPath>, D::Error> {
+    ClosedPath::deserialize(d).map(Some)
+}
+fn read_rotation_keys<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Vec<[i16; 2]>, D::Error> {
+    let keys = Vec::<[i16; 2]>::deserialize(d)?;
+    if keys.is_empty() {
+        return Err(serde::de::Error::custom(
+            "Omit rotation_keys for constant rotation",
+        ));
+    }
+    Ok(keys)
+}
+fn read_opacity_keys<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Vec<[u16; 2]>, D::Error> {
+    let keys = Vec::<[u16; 2]>::deserialize(d)?;
+    if keys.is_empty() {
+        return Err(serde::de::Error::custom(
+            "Omit opacity_keys for constant opacity",
+        ));
+    }
+    Ok(keys)
+}
 impl Motion {
+    pub const MAX_ROTATION_KEYS: usize = 32;
+    pub fn valid_rotation_keys(&self) -> bool {
+        self.rotation_keys.len() <= Self::MAX_ROTATION_KEYS
+            && self
+                .rotation_keys
+                .iter()
+                .all(|[time, value]| (1..=999).contains(time) && (-3600..=3600).contains(value))
+            && self.rotation_keys.windows(2).all(|p| p[0][0] < p[1][0])
+    }
+    pub const MAX_OPACITY_KEYS: usize = 32;
+    pub fn valid_opacity_keys(&self) -> bool {
+        self.opacity_keys.len() <= Self::MAX_OPACITY_KEYS
+            && self
+                .opacity_keys
+                .iter()
+                .all(|[time, value]| (1..=999).contains(time) && *value <= 100)
+            && self.opacity_keys.windows(2).all(|p| p[0][0] < p[1][0])
+    }
     pub fn leg_weight(&self, leg: usize) -> u8 {
         self.weights.get(leg).copied().unwrap_or(1)
     }
@@ -446,19 +576,24 @@ impl Scene {
         Ok(result)
     }
     pub fn validate(&self) -> Result<(), String> {
+        self.validated_poses().map(drop)
+    }
+    /// A pose bank per layer, empty for static geometry. Only source and target are serialized.
+    pub fn validated_poses(&self) -> Result<Vec<Vec<ClosedPath>>, String> {
         if self.version != 1 || self.objects.len() > 512 {
             return Err("expected version 1 and at most 512 objects".into());
         }
-        let samples: usize = self
+        let mut samples: usize = self
             .objects
             .iter()
             .map(|o| match &o.shape {
                 Shape::Path(path) => path.contour().len(),
+                Shape::Text(label) => label.spans().count() * 4,
                 _ => 0,
             })
             .sum();
         if samples > 32768 {
-            return Err("Scene exceeds 32768 path samples".into());
+            return Err("Scene exceeds 32768 path and lettering samples".into());
         }
         let mut programs = self.objects.iter().filter_map(|o| o.code.as_ref());
         if let Some(first) = programs.next() {
@@ -527,11 +662,40 @@ impl Scene {
                 return Err(format!("invalid or duplicate ID: {}", o.id));
             }
             rgb(&o.color)?;
+            if let Some(fill) = &o.gradient {
+                rgb(&fill.end)?;
+            }
+            if !(-3600..=3600).contains(&o.angle)
+                || [o.scale_x_percent, o.scale_y_percent]
+                    .iter()
+                    .any(|s| !(10..=1000).contains(&s.unsigned_abs()))
+            {
+                return Err(format!(
+                    "{}: expected degrees within +/-3600 and signed scale magnitudes from 10 to 1000 percent",
+                    o.id
+                ));
+            }
             if o.opacity > 100 {
                 return Err(format!("{}: opacity must be 0 through 100", o.id));
             }
             if !bounded(o.pos) || !bounded(o.size) || o.size.x <= 0 || o.size.y <= 0 {
                 return Err(format!("{}: invalid geometry", o.id));
+            }
+            if let Some(m) = &o.motion
+                && !m.valid_rotation_keys()
+            {
+                return Err(format!(
+                    "{}: expected at most 32 increasing rotation keys [time 1-999, degrees -3600 to 3600]",
+                    o.id
+                ));
+            }
+            if let Some(m) = &o.motion
+                && !m.valid_opacity_keys()
+            {
+                return Err(format!(
+                    "{}: expected at most 32 increasing opacity keys [time 1-999, percent 0-100]",
+                    o.id
+                ));
             }
             if let Some(m) = &o.motion
                 && (!m.valid_weights()
@@ -643,15 +807,50 @@ impl Scene {
         let parents = self.parent_indices()?;
         for mut node in 0..parents.len() {
             let mut remaining = parents.len();
+            // Conservative bounds on singular values and the sum of translated
+            // local offsets. Include all motion endpoints, independent of angle.
+            let (mut small, mut large) = self.objects[node].scale_bounds();
+            let mut offsets = 1.;
             while let Some(p) = parents[node] {
                 if remaining == 0 {
                     return Err(format!("{}: parent cycle", self.objects[node].id));
                 }
                 remaining -= 1;
+                let (lo, hi) = self.objects[p].scale_bounds();
+                small *= lo;
+                large *= hi;
+                offsets = 1. + offsets * hi;
                 node = p;
             }
+            if small < 0.001 || large > 1000. || offsets > 575. {
+                return Err("Transform hierarchy exceeds stable scale or position bounds".into());
+            }
         }
-        Ok(())
+        let mut banks = Vec::with_capacity(self.objects.len());
+        for o in &self.objects {
+            let mut bank = Vec::new();
+            if let Some(target) = o.motion.as_ref().and_then(|m| m.shape_target.as_ref()) {
+                let Shape::Path(source) = &o.shape else {
+                    return Err(format!("{}: shape_target requires a path layer", o.id));
+                };
+                bank.push(source.clone());
+                for step in 1..=64 {
+                    let pose = source
+                        .tween_pose(target, step)
+                        .map_err(|e| format!("{}: shape step {step}: {e}", o.id))?;
+                    samples += pose.contour().len();
+                    if samples > 32768 {
+                        return Err(format!(
+                            "{}: scene exceeds 32768 samples including shape tweens",
+                            o.id
+                        ));
+                    }
+                    bank.push(pose);
+                }
+            }
+            banks.push(bank);
+        }
+        Ok(banks)
     }
 }
 
@@ -1612,4 +1811,196 @@ fn opacity_requires_integer_percent_and_omits_default() {
         1
     );
     assert!(Scene::parse(&bytes).unwrap() == scene);
+}
+
+#[test]
+fn gradient_requires_axis_and_rgb_end() {
+    let scene = include_str!("../../../examples/prism.json");
+    let gradient = r##"{"axis":"horizontal","end":"#A028F0"}"##;
+    assert!(scene.contains(gradient));
+    let compiled = include_str!("../../../examples/balloon.vplay");
+    assert!(Scene::parse(compiled.as_bytes()).is_ok());
+    for malformed in [
+        r##"["horizontal","#112233"]"##,
+        r##"{"axis":{"horizontal":null},"end":"#112233"}"##,
+        r##"{"axis":"vertical","axis":"horizontal","end":"#112233"}"##,
+    ] {
+        {
+            let invalid =
+                compiled.replacen(r#""id":"#, &format!(r#""gradient":{malformed},"id":"#), 1);
+            assert_ne!(invalid, compiled);
+            assert!(Scene::parse(invalid.as_bytes()).is_err());
+        }
+        let invalid = scene.replace(gradient, malformed);
+        assert!(Scene::parse(invalid.as_bytes()).is_err());
+    }
+    for bad in [
+        "null",
+        "{}",
+        r#"{"axis":"vertical"}"#,
+        r##"{"axis":"diagonal","end":"#112233"}"##,
+        r##"{"axis":"vertical","end":"#123"}"##,
+        r##"{"axis":"vertical","end":"#112233","start":1}"##,
+    ] {
+        let invalid = scene.replace(gradient, bad);
+        assert!(
+            Scene::parse(invalid.as_bytes())
+                .and_then(|s| s.validate())
+                .is_err(),
+            "{bad}"
+        );
+    }
+}
+
+#[test]
+fn lettering_roundtrip_and_limits() {
+    let mut scene = Scene::parse(include_bytes!("../../../examples/marquee.json")).unwrap();
+    scene.validate().unwrap();
+    let shape = &scene.objects[2].shape;
+    assert_eq!(serde_json::to_string(shape).unwrap(), r#"{"text":"GO!"}"#);
+    for bad in [
+        r#"{"text":"A","text":"B"}"#,
+        r#"{"text":"A","path":[]}"#,
+        r#"{"text":null}"#,
+        r#"{"text":" "}"#,
+        r#"{"text":["A"]}"#,
+        r#"{"text":"go"}"#,
+    ] {
+        assert!(serde_json::from_str::<Shape>(bad).is_err(), "{bad}");
+    }
+    for bad in ["", "   ", "A\nB", "\u{00E9}", "<script>", &"N".repeat(49)] {
+        assert!(Lettering::try_from(bad.to_owned()).is_err());
+    }
+    let label =
+        Lettering::try_from("ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 .,!?:+-/".to_owned()).unwrap();
+    for [l, t, r, b] in label.spans() {
+        assert!(0. <= l && l < r && r <= 1. && 0. <= t && t < b && b <= 1.);
+    }
+    scene.objects[2].shape = Shape::Text(Lettering::try_from("M".repeat(48)).unwrap());
+    scene.validate().unwrap();
+    for n in 0..16 {
+        let mut o = scene.objects[2].clone();
+        o.id = format!("label{n}");
+        scene.objects.push(o);
+    }
+    assert!(scene.validate().unwrap_err().contains("32768"));
+}
+
+#[test]
+fn opacity_keys_validation() {
+    let mut m = serde_json::json!({"period_ms":2000,"playing":true,"delta":{"x":0,"y":0}});
+    let legacy: Motion = serde_json::from_value(m.clone()).unwrap();
+    assert!(legacy.opacity_keys.is_empty() && serde_json::to_value(legacy).unwrap() == m);
+    for bad in [
+        "null",
+        "[]",
+        "[null]",
+        "[[1]]",
+        "[[1,2,3]]",
+        "[[5.5,50]]",
+        "[[-1,25]]",
+        "[[1,101]]",
+        "[[0,20]]",
+        "[[1000,50]]",
+        "[[4,20],[4,40]]",
+        "[[999,0],[1,2]]",
+    ] {
+        m["opacity_keys"] = serde_json::from_str(bad).unwrap();
+        assert!(
+            !serde_json::from_value::<Motion>(m.clone()).is_ok_and(|t| t.valid_opacity_keys()),
+            "{bad}"
+        );
+    }
+    let mut scene = Scene::parse(include_bytes!("../../../examples/pulse.json")).unwrap();
+    scene.objects[0].motion.as_mut().unwrap().opacity_keys = (1..=32).map(|i| [i, 50]).collect();
+    scene.validate().unwrap();
+    scene.objects[0]
+        .motion
+        .as_mut()
+        .unwrap()
+        .opacity_keys
+        .push([999, 100]);
+    assert!(scene.validate().unwrap_err().contains("opacity keys"));
+}
+
+#[test]
+fn rotation_keys_validation() {
+    let mut m = serde_json::json!({"period_ms":2000,"playing":true,"delta":{"x":0,"y":0}});
+    let legacy: Motion = serde_json::from_value(m.clone()).unwrap();
+    assert!(legacy.rotation_keys.is_empty() && serde_json::to_value(legacy).unwrap() == m);
+    for bad in [
+        "null",
+        "[]",
+        "[null]",
+        "[[1]]",
+        "[[1,2,3]]",
+        "[[5.5,50]]",
+        "[[-1,25]]",
+        "[[1,3601]]",
+        "[[1,-3601]]",
+        "[[1,-1.5]]",
+        "[[0,20]]",
+        "[[1000,50]]",
+        "[[4,20],[4,40]]",
+        "[[999,0],[1,2]]",
+    ] {
+        m["rotation_keys"] = serde_json::from_str(bad).unwrap();
+        assert!(
+            !serde_json::from_value::<Motion>(m.clone()).is_ok_and(|t| t.valid_rotation_keys()),
+            "{bad}"
+        );
+    }
+    let mut scene = Scene::parse(include_bytes!("../../../examples/rotor.json")).unwrap();
+    scene.objects[0].motion.as_mut().unwrap().rotation_keys =
+        (1..=32).map(|i| [i, -3600]).collect();
+    scene.validate().unwrap();
+    scene.objects[0]
+        .motion
+        .as_mut()
+        .unwrap()
+        .rotation_keys
+        .push([999, 100]);
+    assert!(scene.validate().unwrap_err().contains("rotation keys"));
+}
+
+#[test]
+fn shape_tween_validation() {
+    let scene = Scene::parse(include_bytes!("../../../examples/swell.json")).unwrap();
+    let poses = scene.validated_poses().unwrap();
+    assert_eq!(poses[2].len(), 65);
+    assert!(poses[0].is_empty());
+    assert_eq!(poses[2][32].knots()[0].anchor.y, 5000);
+    assert_eq!(poses[2][32].knots()[0].outgoing.y, 5000);
+    assert_eq!(poses[2][16].knots()[1].incoming.y, 2500);
+    assert_eq!(poses[2][64].contour()[16], (0.5, 0.9));
+    let mut bad = scene.clone();
+    bad.objects[2].shape = Shape::Rect;
+    assert!(bad.validate().unwrap_err().contains("requires a path"));
+    let square =
+        [(0, 0), (10000, 0), (10000, 10000), (0, 10000)].map(|(x, y)| Knot::corner(Point { x, y }));
+    bad.objects[2].shape = Shape::Path(ClosedPath::new(square.to_vec()).unwrap());
+    bad.objects[2].motion.as_mut().unwrap().shape_target =
+        Some(ClosedPath::new(square[..3].to_vec()).unwrap());
+    assert!(bad.validate().unwrap_err().contains("equal knot"));
+    let mut target = square;
+    target.rotate_left(2);
+    bad.objects[2].motion.as_mut().unwrap().shape_target =
+        Some(ClosedPath::new(target.to_vec()).unwrap());
+    assert!(bad.validate().unwrap_err().contains("shape step 32"));
+    let mut data = serde_json::to_value(&scene).unwrap();
+    for value in [
+        serde_json::Value::Null,
+        serde_json::json!([]),
+        serde_json::json!([[0, 0]]),
+    ] {
+        data["objects"][2]["motion"]["shape_target"] = value;
+        assert!(serde_json::from_value::<Scene>(data.clone()).is_err());
+    }
+    let mut full = scene.clone();
+    for n in 0..14 {
+        let mut wave = scene.objects[2].clone();
+        wave.id = format!("wave{n}");
+        full.objects.push(wave);
+    }
+    assert!(full.validate().unwrap_err().contains("32768"));
 }

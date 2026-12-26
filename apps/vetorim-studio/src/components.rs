@@ -25,6 +25,7 @@ fn validate(component: &Scene) -> Result<usize, String> {
 impl Studio {
     fn selected_component(&self) -> Result<Scene, String> {
         let root = self.selected.ok_or("Select the root layer first")?;
+        self.require_flat_parent(root)?;
         let mut component = Scene::parse(EMPTY)?;
         for index in self.tree_members(root)? {
             let mut o = self.source.objects[index].clone();

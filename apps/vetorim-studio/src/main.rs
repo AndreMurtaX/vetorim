@@ -2,16 +2,35 @@ mod bindings;
 #[cfg(any(target_os = "linux", test))]
 mod browser;
 mod components;
+mod groups;
+mod lettering;
 mod menus;
+mod opacity;
 mod pen;
 mod recipe;
 mod recovery;
 mod starter;
+mod svg;
+mod tracks;
+mod transforms;
 mod vertices;
 use vetorim_engine::Engine;
-use vetorim_format::{Arrow, Easing, Motion, Object, Point, Scene, Shape};
+use vetorim_format::{Arrow, Easing, Gradient, GradientAxis, Motion, Object, Point, Scene, Shape};
 use vetorim_render::{Frame, Input};
 
+fn stationary_motion() -> Motion {
+    Motion {
+        delta: Point::default(),
+        waypoints: vec![],
+        weights: vec![],
+        easing: Easing::Linear,
+        period_ms: 2000,
+        playing: true,
+        shape_target: None,
+        rotation_keys: Vec::new(),
+        opacity_keys: vec![],
+    }
+}
 const EMPTY: &[u8] = include_bytes!("../../../examples/empty.json");
 const BLANK_KEY: &str = "studio:blank";
 const DEMO: &[u8] = include_bytes!("../../../examples/lake.json");
@@ -22,7 +41,34 @@ enum StopEdit {
     Later,
     Remove,
 }
+#[derive(Clone, Copy)]
+enum PaintTarget {
+    Background,
+    Fill(usize),
+    End(usize, GradientAxis),
+}
+impl PaintTarget {
+    fn label(self) -> &'static str {
+        match self {
+            Self::Background => "Background",
+            Self::Fill(_) => "Fill",
+            Self::End(_, GradientAxis::Horizontal) => "Horizontal end",
+            Self::End(_, GradientAxis::Vertical) => "Vertical end",
+        }
+    }
+    fn apply(self, studio: &mut Studio, rgb: &str) -> Result<(), String> {
+        match self {
+            Self::Background => studio.set_rgb(None, rgb),
+            Self::Fill(i) => studio.set_rgb(Some(i), rgb),
+            Self::End(i, axis) => studio.set_gradient(i, Some((axis, rgb))),
+        }
+    }
+}
 struct Studio {
+    overview: Option<tracks::Overview>,
+    curve_edit: Option<opacity::Draft>,
+    transforming: Option<transforms::Draft>,
+    grouping: Option<groups::Draft>,
     pen: Option<pen::Pen>,
     vertices: Option<vertices::Edit>,
     #[cfg(any(target_os = "linux", test))]
@@ -76,6 +122,10 @@ fn load(source: &Scene) -> Result<Engine, String> {
 impl Studio {
     fn new(source: Scene) -> Result<Self, String> {
         Ok(Self {
+            overview: None,
+            curve_edit: None,
+            transforming: None,
+            grouping: None,
             pen: None,
             vertices: None,
             #[cfg(any(target_os = "linux", test))]
@@ -374,6 +424,7 @@ impl Studio {
         Ok(())
     }
     fn offset_copy(&self, i: usize, copy: &mut Object) -> Result<(), String> {
+        self.require_flat_parent(i)?;
         // Pick an offset in stage space, then apply it in parent space.
         let world = self.engine.world_pos(i).ok_or("Invalid selection")?;
         let shift = |local: i32, origin: i32, size: i32, limit: i32| {
@@ -492,6 +543,34 @@ impl Studio {
         self.commit_tree(next, selected)
     }
 
+    fn set_gradient(&mut self, i: usize, stop: Option<(GradientAxis, &str)>) -> Result<(), String> {
+        let mut next = self.source.clone();
+        next.objects[i].gradient = match stop {
+            Some((axis, rgb)) => {
+                if rgb.len() != 6 || !rgb.bytes().all(|b| b.is_ascii_hexdigit()) {
+                    return Err("Expected six hexadecimal digits RRGGBB".into());
+                }
+                Some(Gradient {
+                    axis,
+                    end: format!("#{}", rgb.to_ascii_uppercase()),
+                })
+            }
+            None => None,
+        };
+        if next != self.source {
+            self.commit_tree(next, i)?;
+        }
+        self.message = match &self.source.objects[i].gradient {
+            Some(g) => format!(
+                "{} {} | Shift+H axis | Shift+O solid",
+                PaintTarget::End(i, g.axis).label(),
+                g.end
+            ),
+            None => "Solid fill".into(),
+        };
+        Ok(())
+    }
+
     fn set_opacity(&mut self, index: usize, value: u8) -> Result<(), String> {
         if value > 100 {
             return Err("Expected opacity from 0 through 100".into());
@@ -562,6 +641,10 @@ impl Studio {
     }
     fn reparent(&mut self, parent: Option<usize>) -> Result<(), String> {
         let i = self.selected.ok_or("Select a child first")?;
+        self.require_flat_parent(i)?;
+        if let Some(index) = parent {
+            self.require_flat(index)?;
+        }
         let world = self.engine.world_pos(i).ok_or("Invalid selection")?;
         let origin = parent
             .and_then(|p| self.engine.world_pos(p))
@@ -585,6 +668,7 @@ impl Studio {
     }
     fn place_selected(&mut self, target: Point) -> Result<(), String> {
         let i = self.selected.ok_or("Select a layer first")?;
+        self.require_flat_parent(i)?;
         let current = self.engine.world_pos(i).ok_or("Invalid selection")?;
         let mut next = self.source.clone();
         let local = &mut next.objects[i].pos;
@@ -973,6 +1057,9 @@ impl Studio {
     }
 
     fn keyframes(&self) -> Option<vetorim_render::Keyframes> {
+        if self.curve_edit.is_some() {
+            return None;
+        }
         let layer = self.selected?;
         let o = self.source.objects.get(layer)?;
         let m = o.motion.as_ref()?;
@@ -1262,6 +1349,9 @@ impl Studio {
             #[cfg(windows)]
             Input::SaveComponent
             | Input::InsertComponent
+            | Input::AddText
+            | Input::EditText
+            | Input::ImportSvg
             | Input::OpenProject
             | Input::NewTemplate(_)
             | Input::AttachController
@@ -1396,30 +1486,49 @@ impl Studio {
                 }
                 return self.bind_key(next);
             }
-            Input::Key(key @ (73 | 79)) => {
-                let (layer, current) = if key == 73 {
-                    let i = self.selected.ok_or("Select a layer first")?;
-                    (Some(i), &self.source.objects[i].color)
+            Input::ShiftKey(72 | 79) => {
+                let i = self.selected.ok_or("Select a layer first")?;
+                if matches!(input, Input::ShiftKey(79)) {
+                    return self.set_gradient(i, None);
+                }
+                let g = self.source.objects[i]
+                    .gradient
+                    .clone()
+                    .ok_or("Choose a gradient end with Shift+I first")?;
+                let axis = match g.axis {
+                    GradientAxis::Horizontal => GradientAxis::Vertical,
+                    GradientAxis::Vertical => GradientAxis::Horizontal,
+                };
+                return self.set_gradient(i, Some((axis, &g.end[1..])));
+            }
+            Input::Key(73 | 79) | Input::ShiftKey(73) => {
+                let (target, current) = if matches!(input, Input::Key(79)) {
+                    (PaintTarget::Background, self.source.background.as_str())
                 } else {
-                    (None, &self.source.background)
+                    let i = self.selected.ok_or("Select a layer first")?;
+                    let layer = &self.source.objects[i];
+                    if matches!(input, Input::ShiftKey(73)) {
+                        let (axis, end) = layer
+                            .gradient
+                            .as_ref()
+                            .map_or((GradientAxis::Horizontal, "#FFFFFF"), |g| {
+                                (g.axis, g.end.as_str())
+                            });
+                        (PaintTarget::End(i, axis), end)
+                    } else {
+                        (PaintTarget::Fill(i), layer.color.as_str())
+                    }
                 };
                 #[cfg(any(target_os = "linux", test))]
                 if self.inline_colors {
-                    self.color_edit = Some(browser::ColorEdit::new(layer, current));
+                    self.color_edit = Some(browser::ColorEdit::new(target, current));
                     return Ok(());
                 }
                 let initial =
                     u32::from_str_radix(&current[1..], 16).map_err(|_| "Invalid RGB color")?;
                 if let Some(rgb) = (self.picker)(initial)? {
-                    self.set_rgb(layer, &format!("{rgb:06X}"))?;
-                    self.message = format!(
-                        "{}   #{rgb:06X}",
-                        if layer.is_some() {
-                            "Fill"
-                        } else {
-                            "Background"
-                        }
-                    );
+                    target.apply(self, &format!("{rgb:06X}"))?;
+                    self.message = format!("{}   #{rgb:06X}", target.label());
                 }
             }
             Input::Key(72) => {
@@ -1436,6 +1545,7 @@ impl Studio {
             }
             Input::Key(36) => {
                 let i = self.selected.ok_or("Select a layer first")?;
+                self.require_flat(i)?;
                 let size = self.source.objects[i].size;
                 return self.place_selected(Point {
                     x: 450 - size.x / 2,
@@ -1571,6 +1681,14 @@ impl Studio {
                 } else {
                     self.selected = self.engine.pick(p);
                 }
+                if let Some(i) = self.selected
+                    && self.require_flat_parent(i).is_err()
+                {
+                    self.message =
+                        "Layer selected. Reset ancestor rotation and scale before dragging".into();
+                    self.drag = None;
+                    return Ok(());
+                }
                 self.drag = self.selected.map(|i| {
                     let q = self.source.objects[i].pos;
                     Point {
@@ -1584,6 +1702,8 @@ impl Studio {
                 if let Some(i) = self.selected
                     && self.source.objects[i].motion.is_some()
                 {
+                    self.require_flat(i)?;
+                    self.require_flat_parent(i)?;
                     self.targeting = true;
                     if self.drag_start.is_none() {
                         self.drag_start = Some((self.source.clone(), self.selected));
@@ -1679,7 +1799,11 @@ impl Studio {
                     } else {
                         selected = Some(next.objects.len());
                         next.objects.push(Object {
+                            angle: 0,
+                            scale_x_percent: 100,
+                            scale_y_percent: 100,
                             opacity: 100,
+                            gradient: None,
                             id,
                             parent: None,
                             shape: match k {
@@ -1773,6 +1897,9 @@ impl Studio {
                                 m.playing = !m.playing;
                             } else {
                                 o.motion = Some(Motion {
+                                    shape_target: None,
+                                    rotation_keys: Vec::new(),
+                                    opacity_keys: Vec::new(),
                                     delta: Point { x: 0, y: -80 },
                                     period_ms: 2000,
                                     easing: Easing::Smooth,
@@ -1837,7 +1964,33 @@ impl Studio {
     const SELECT_FOR_INPUT: &'static str = "Select a layer in design mode before watching input";
 
     fn recovery_warning(&self, error: &str) -> String {
-        if self.vertices.is_some() {
+        if self.overview.is_some() {
+            return "Recovery failed | Esc closes tracks, then S to save".into();
+        }
+        if let Some(draft) = &self.curve_edit {
+            let mut info = draft.readout();
+            if !self.message.is_empty() {
+                info.push_str(" | ");
+                info.push_str(&self.message);
+            }
+            return format!("Recovery failed | {info} | Enter apply or Esc cancel, then S");
+        }
+        if self.transforming.is_some() {
+            return format!(
+                "Recovery failed | {} | Transform: Enter apply or Esc cancel, then S",
+                self.message
+            );
+        }
+        if self.grouping.is_some() {
+            return format!(
+                "Recovery failed | Group: Enter apply, Esc cancel | {}",
+                self.message
+            );
+        }
+        if let Some(edit) = &self.vertices {
+            if let Some(hint) = edit.removal_hint() {
+                return format!("Recovery failed | {hint}, then S | {}", self.message);
+            }
             return format!(
                 "Recovery failed | Points: Enter apply or Esc cancel, then S | {}",
                 self.message
@@ -1910,6 +2063,18 @@ impl Studio {
         format!("{state}{stop}{clock}    •    Recovery failed. Press S to save.")
     }
     fn can_switch(&self) -> Result<bool, String> {
+        if self.overview.is_some() {
+            return Err("Close tracks with Esc".into());
+        }
+        if self.curve_edit.is_some() {
+            return Err("Finish curve editing or press Esc".into());
+        }
+        if self.transforming.is_some() {
+            return Err("Finish transforming or press Esc".into());
+        }
+        if self.grouping.is_some() {
+            return Err("Finish grouping or press Esc".into());
+        }
         if self.preview {
             return Ok(false);
         }
@@ -2043,11 +2208,79 @@ impl Studio {
                 }
                 continue;
             }
+            if self.overview.is_some()
+                || (!self.preview
+                    && self.curve_edit.is_none()
+                    && self.transforming.is_none()
+                    && self.grouping.is_none()
+                    && self.pen.is_none()
+                    && self.vertices.is_none()
+                    && *input == Input::ShiftKey(88))
+            {
+                if let Err(error) = self.overview_input(*input) {
+                    self.message = error;
+                }
+                if self.overview.is_none() {
+                    export_requested = true;
+                }
+                continue;
+            }
+            if self.curve_edit.is_some()
+                || (self.transforming.is_none()
+                    && self.grouping.is_none()
+                    && self.pen.is_none()
+                    && self.vertices.is_none()
+                    && !self.preview
+                    && matches!(input, Input::ShiftKey(65 | 82)))
+            {
+                if let Err(e) = self.curve_input(*input) {
+                    self.message = e;
+                }
+                if self.curve_edit.is_none() {
+                    export_requested = true;
+                }
+                continue;
+            }
+            if self.transforming.is_some()
+                || (self.grouping.is_none()
+                    && self.pen.is_none()
+                    && self.vertices.is_none()
+                    && !self.preview
+                    && *input == Input::ShiftKey(70))
+            {
+                if let Err(e) = self.transform_input(*input) {
+                    self.message = e;
+                }
+                if self.transforming.is_none() {
+                    export_requested = true;
+                }
+                continue;
+            }
+            if self.grouping.is_some()
+                || (self.pen.is_none()
+                    && self.vertices.is_none()
+                    && !self.preview
+                    && matches!(input, Input::ShiftKey(77 | 85)))
+            {
+                if let Err(e) = self.grouping_input(*input) {
+                    self.message = e;
+                }
+                // Ignore queued commands on exit or failed entry, but finish a captured drag.
+                if self.grouping.is_none() {
+                    export_requested = true;
+                }
+                continue;
+            }
             if self.vertices.is_some()
-                || (self.pen.is_none() && !self.preview && *input == Input::Key(89))
+                || (self.pen.is_none()
+                    && !self.preview
+                    && matches!(input, Input::Key(89) | Input::ShiftKey(90)))
             {
                 if let Err(message) = self.vertex_input(*input) {
                     self.message = message;
+                }
+                if self.vertices.is_none() {
+                    export_requested = true;
                 }
                 continue;
             }
@@ -2070,6 +2303,22 @@ impl Studio {
                         )
                     })
                     .unwrap_or_else(|e| format!("Controller edit failed: {e}"));
+                export_requested = true;
+                continue;
+            }
+            #[cfg(windows)]
+            if matches!(input, Input::AddText | Input::EditText) {
+                self.message = self
+                    .author_text(*input == Input::AddText, vetorim_render::choose_lettering)
+                    .unwrap_or_else(|e| format!("Text: {e}"));
+                export_requested = true;
+                continue;
+            }
+            #[cfg(windows)]
+            if matches!(input, Input::ImportSvg) {
+                self.message = self
+                    .import_svg(vetorim_render::choose_svg)
+                    .unwrap_or_else(|e| format!("SVG import failed: {e}"));
                 export_requested = true;
                 continue;
             }
@@ -2167,7 +2416,8 @@ impl Studio {
                     break;
                 }
                 #[cfg(any(target_os = "linux", test))]
-                if self.inline_colors && matches!(input, Input::Key(73 | 79)) {
+                if self.inline_colors && matches!(input, Input::Key(73 | 79) | Input::ShiftKey(73))
+                {
                     break;
                 }
             }
@@ -2176,6 +2426,15 @@ impl Studio {
         if self.preview && !self.paused && tick && !self.engine.advance_before_input() {
             self.engine.advance(ms)
         }
+        if let Some(view) = &self.overview {
+            return view.frame(self);
+        }
+        if let Some(edit) = &self.curve_edit {
+            return edit.frame(self);
+        }
+        if let Some(edit) = &self.transforming {
+            return edit.frame(self);
+        }
         if let Some(edit) = &self.vertices {
             return edit.frame(self);
         }
@@ -2183,6 +2442,8 @@ impl Studio {
             return pen.frame(self);
         }
         let track = self.selected.filter(|_| !self.preview).and_then(|i| {
+            self.require_flat(i).ok()?;
+            self.require_flat_parent(i).ok()?;
             let o = &self.source.objects[i];
             let m = o.motion.as_ref()?;
             let world = self.engine.world_pos(i)?;
@@ -2384,6 +2645,26 @@ fn startup(
 }
 fn run() -> Result<(), String> {
     let mut args = std::env::args_os().skip(1).peekable();
+    if args.peek().is_some_and(|p| p == "--import-svg") {
+        args.next();
+        let paths: Vec<std::path::PathBuf> = args.map(Into::into).collect();
+        let [source, svg, out] = paths.as_slice() else {
+            return Err(
+                "Usage: vetorim-studio --import-svg scene.json drawing.svg new.json".into(),
+            );
+        };
+        if !out
+            .extension()
+            .is_some_and(|ext| ext.eq_ignore_ascii_case("json"))
+        {
+            return Err("Choose a new .json drawing".into());
+        }
+        let mut studio = Studio::new(Scene::read(source)?)?;
+        let message = studio.import_svg(|| Ok(Some(svg.clone())))?;
+        studio.source.save_new(out)?;
+        println!("{message} in {}", out.display());
+        return Ok(());
+    }
     if args.peek().is_some_and(|p| p == "--insert-component") {
         args.next();
         let paths: Vec<std::path::PathBuf> = args.map(Into::into).collect();
@@ -2859,7 +3140,28 @@ mod tests {
         flight_replay(name, replay, expected, false);
     }
     fn flight_replay(name: &str, replay: &str, expected: usize, select_counter: bool) {
-        let scene = if name == "glass" {
+        let scene = if name == "swell" {
+            Studio::new(Scene::parse(include_bytes!("../../../examples/swell.json")).unwrap())
+                .unwrap()
+        } else if name == "rotor" {
+            Studio::new(Scene::parse(include_bytes!("../../../examples/rotor.json")).unwrap())
+                .unwrap()
+        } else if name == "pulse" {
+            Studio::new(Scene::parse(include_bytes!("../../../examples/pulse.json")).unwrap())
+                .unwrap()
+        } else if name == "marquee" {
+            Studio::new(Scene::parse(include_bytes!("../../../examples/marquee.json")).unwrap())
+                .unwrap()
+        } else if name == "vane" {
+            Studio::new(Scene::parse(include_bytes!("../../../examples/vane.json")).unwrap())
+                .unwrap()
+        } else if name == "lamps" {
+            Studio::new(Scene::parse(include_bytes!("../../../examples/lamps.json")).unwrap())
+                .unwrap()
+        } else if name == "prism" {
+            Studio::new(Scene::parse(include_bytes!("../../../examples/prism.json")).unwrap())
+                .unwrap()
+        } else if name == "glass" {
             Studio::new(Scene::parse(include_bytes!("../../../examples/glass.json")).unwrap())
                 .unwrap()
         } else if name == "harbor" {
@@ -2934,6 +3236,154 @@ mod tests {
         s.update(&[Input::Key(32)], 0);
         assert!(s.source == original && s.saved == original && !s.preview);
     }
+    #[test]
+    fn gradient_recipe_export() {
+        let source = Scene::parse(include_bytes!("../../../examples/glass.json")).unwrap();
+        for invalid in [
+            "vertical 00FF",
+            "vertical GGFF11",
+            "diagonal 112233",
+            "off 443322",
+        ] {
+            assert!(
+                recipe::apply(
+                    source.clone(),
+                    &format!("select-id pane\ngradient {invalid}")
+                )
+                .is_err()
+            );
+        }
+        let mut s = recipe::apply(
+            source.clone(),
+            "select-id pane\ngradient vertical 1122aa\nfill 0088FF",
+        )
+        .unwrap()
+        .with_controller(std::path::Path::new("../../examples/glass.vts"))
+        .unwrap();
+        let dir = capture_dir();
+        let json = dir.join("paint.json");
+        let player = dir.join("paint.vplay");
+        s.save_to(&json, false).unwrap();
+        s.save_to(&player, true).unwrap();
+        assert!(Scene::read(json).unwrap() == s.source);
+        let compiled = Scene::read(player).unwrap();
+        assert!(compiled.objects[0].code.is_some());
+        let frame = Engine::new(compiled).unwrap().frame();
+        assert_eq!(frame[0].gradient.unwrap().end, 0x1122aa);
+        assert_eq!(frame[0].rgb, 0x0088ff);
+        assert_eq!(frame[0].alpha, 153);
+        assert_eq!(frame[1].alpha, 77);
+        let flat = recipe::apply(s.source, "select-id pane\ngradient off").unwrap();
+        assert!(flat.source.objects[0].gradient.is_none());
+        assert_eq!(flat.source.objects[0].color, "#0088FF");
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn rotor_svg() {
+        let mut s =
+            Studio::new(Scene::parse(include_bytes!("../../../examples/rotor.json")).unwrap())
+                .unwrap();
+        s.update(&[Input::Key(32)], 0);
+        s.update(&[], 500);
+        s.update(&[Input::Key(70)], 0);
+        let dir = capture_dir();
+        let path = dir.join("rotor.svg");
+        s.capture_svg(|_| Ok(Some(path.clone()))).unwrap();
+        let svg = std::fs::read_to_string(&path).unwrap();
+        std::fs::remove_file(path).unwrap();
+        std::fs::remove_dir(dir).unwrap();
+        assert!(
+            svg.replace(" -0 ", " 0 ")
+                .contains("matrix(0 -1 1 0 410 200)"),
+            "{svg}"
+        );
+        assert!(svg.contains("fill-opacity=\"0.8\""));
+    }
+    #[test]
+    fn shape_tween_svg() {
+        let mut s =
+            Studio::new(Scene::parse(include_bytes!("../../../examples/swell.json")).unwrap())
+                .unwrap();
+        s.update(&[Input::Key(32)], 0);
+        s.update(&[], 1000);
+        s.update(&[Input::Key(70)], 0);
+        let dir = capture_dir();
+        let path = dir.join("swell.svg");
+        s.capture_svg(|_| Ok(Some(path.clone()))).unwrap();
+        let svg = std::fs::read_to_string(&path).unwrap();
+        std::fs::remove_file(path).unwrap();
+        std::fs::remove_dir(dir).unwrap();
+        assert!(
+            svg.contains("200.000,216.000") && svg.contains("matrix(1.5 0 -0 1.5 150 90)"),
+            "{svg}"
+        );
+    }
+    #[test]
+    fn swell_preview() {
+        flight_replay(
+            "swell",
+            include_str!("../../../examples/swell.replay"),
+            12,
+            true,
+        );
+    }
+    #[test]
+    fn rotor_preview() {
+        flight_replay(
+            "rotor",
+            include_str!("../../../examples/rotor.replay"),
+            20,
+            true,
+        );
+    }
+    #[test]
+    fn pulse_preview() {
+        flight_replay(
+            "pulse",
+            include_str!("../../../examples/pulse.replay"),
+            11,
+            true,
+        );
+    }
+    #[test]
+    fn marquee_preview() {
+        flight_replay(
+            "marquee",
+            include_str!("../../../examples/marquee.replay"),
+            11,
+            true,
+        );
+    }
+    #[test]
+    fn vane_preview() {
+        flight_replay(
+            "vane",
+            include_str!("../../../examples/vane.replay"),
+            13,
+            true,
+        );
+    }
+    #[test]
+    fn lamps_preview() {
+        flight_replay(
+            "lamps",
+            include_str!("../../../examples/lamps.replay"),
+            18,
+            true,
+        );
+    }
+
+    #[test]
+    fn prism_preview() {
+        flight_replay(
+            "prism",
+            include_str!("../../../examples/prism.replay"),
+            6,
+            true,
+        );
+    }
+
     #[test]
     fn glass_preview() {
         flight_replay(

@@ -1,0 +1,27 @@
+position water 150 90
+click 450 200
+counter splashes 1
+advance 1000
+click 450 200
+counter splashes 2
+advance 500
+click 450 200
+counter misses 1
+click 450 330
+counter splashes 3
+click 450 330
+counter splashes 4
+advance 500
+click 450 330
+counter misses 2
+click 450 435
+counter splashes 5
+press left
+advance 500
+click 450 330
+counter splashes 6
+restart
+counter splashes 0
+counter misses 0
+click 450 200
+counter splashes 1

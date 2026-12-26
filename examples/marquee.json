@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "background": "#071522",
+  "objects": [
+    {"id":"panel","shape":"rect","pos":{"x":110,"y":90},"size":{"x":680,"y":360},"color":"#14283C"},
+    {"id":"sign","shape":"group","pos":{"x":280,"y":200},"size":{"x":170,"y":70},"scale_x_percent":200,"scale_y_percent":200,"opacity":80,"color":"#FFFFFF"},
+    {"id":"caption","parent":"sign","shape":{"text":"GO!"},"pos":{"x":0,"y":0},"size":{"x":170,"y":70},"color":"#DC8C50"}
+  ]
+}

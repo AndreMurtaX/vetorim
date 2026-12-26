@@ -1,0 +1,24 @@
+public class Lamps {
+    public var panel:Sprite;
+    public var rack:Sprite;
+    public var moves:int = 0;
+    public var switches:int = 0;
+
+    public function Lamps() {
+        rack.addEventListener(MouseEvent.CLICK, slide);
+        rack.bindKey(Keyboard.RIGHT);
+        panel.addEventListener(MouseEvent.CLICK, toggle);
+    }
+
+    private function slide(event:MouseEvent):void {
+        rack.x += 80;
+        moves++;
+    }
+
+    private function toggle(event:MouseEvent):void {
+        if (!rack.hitTestObject(panel)) {
+            rack.visible = !rack.visible;
+            switches++;
+        }
+    }
+}

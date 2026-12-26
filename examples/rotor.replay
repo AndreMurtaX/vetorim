@@ -1,0 +1,37 @@
+position blade 410 280
+advance 250
+position blade 370 250
+click 400 320
+counter hits 0
+advance 250
+position blade 410 200
+advance 500
+position blade 450 280
+click 440 320
+counter hits 1
+counter heading 90
+position blade 480 230
+advance 750
+position blade 480 230
+press right
+advance 500
+position blade 380 250
+press left
+position blade 410 280
+advance 500
+position blade 410 280
+restart
+counter hits 0
+advance 2000
+position blade 490 280
+advance 1000
+position blade 480 230
+advance 500
+position blade 455 261
+advance 500
+position blade 410 280
+advance 500
+click 420 160
+counter heading 90
+counter hits 1
+position blade 380 250

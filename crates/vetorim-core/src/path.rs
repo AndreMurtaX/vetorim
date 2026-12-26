@@ -151,6 +151,38 @@ impl ClosedPath {
             .collect();
         Ok(Self(Arc::new(Geometry { knots, contour })))
     }
+    /// Blend absolute knot coordinates in the local grid. Validate the rounded result.
+    pub fn tween_pose(&self, target: &Self, step: u16) -> Result<Self, &'static str> {
+        if self.knots().len() != target.knots().len() {
+            return Err("Shape tween requires equal knot counts");
+        }
+        if step > 64 {
+            return Err("Expected shape step 0 through 64");
+        }
+        if step == 0 {
+            return Ok(self.clone());
+        }
+        if step == 64 {
+            return Ok(target.clone());
+        }
+        let t = i32::from(step);
+        let blend = |a: i32, b: i32| (a * (64 - t) + b * t + 32) / 64;
+        let pair = |a: Point, b: Point| Point {
+            x: blend(a.x, b.x),
+            y: blend(a.y, b.y),
+        };
+        Self::new(
+            self.knots()
+                .iter()
+                .zip(target.knots())
+                .map(|(a, b)| Knot {
+                    anchor: pair(a.anchor, b.anchor),
+                    incoming: pair(a.incoming, b.incoming),
+                    outgoing: pair(a.outgoing, b.outgoing),
+                })
+                .collect(),
+        )
+    }
     pub fn knots(&self) -> &[Knot] {
         &self.0.knots
     }

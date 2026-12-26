@@ -23,6 +23,7 @@ def inventory():
             yield f"{prefix}/src/{entry}"
     yield "crates/vetorim-compiler/src/script.rs"
     yield "crates/vetorim-core/src/affine.rs"
+    yield "crates/vetorim-core/src/lettering.rs"
     yield "crates/vetorim-core/src/path.rs"
     yield "crates/vetorim-render/src/software.rs"
     for filename in ("tidepost.json","tidepost.recipe","tidepost.vts","tidepost.replay","tidepost-pixels.replay","sunvault.json","sunvault.recipe","sunvault.vts","sunvault.replay","sunvault-pixels.replay"):
@@ -32,10 +33,20 @@ def inventory():
     for name in ("controls.recipe", "controls.vts", "controls.replay", "controls-state.replay",
                  "scoreboard.recipe", "scoreboard.vts", "scoreboard.replay"):
         yield f"examples/{name}"
+    for ext in (".svg",".vts",".replay","-pixels.replay"):
+        yield "examples/capsule"+ext
+        yield "examples/drop"+ext
     yield "examples/flight.json"
     for ext in (".json",".vts",".replay","-pixels.replay"):
         yield "examples/harbor" + ext
+        yield "examples/swell" + ext
+        yield "examples/rotor" + ext
+        yield "examples/pulse" + ext
+        yield "examples/marquee" + ext
+        yield "examples/vane" + ext
+        yield "examples/lamps" + ext
         yield "examples/glass" + ext
+        yield "examples/prism" + ext
     yield "examples/flight.vts"
     for item in ("lantern.vts","lantern.replay","eclipse.vts","eclipse.replay","eclipse-pixels.replay"):
         yield f"examples/{item}"
@@ -70,7 +81,7 @@ def inventory():
     yield "apps/vetorim-player/src/replay.rs"
     yield "apps/vetorim-player/src/bundle.rs"
     yield "examples/probe.vcomp"
-    for module in ("vertices.rs","pen.rs","components.rs","recipe.rs", "starter.rs", "menus.rs", "recovery.rs", "bindings.rs", "browser.rs"):
+    for module in ("tracks.rs","opacity.rs","lettering.rs","transforms.rs","groups.rs","svg.rs","vertices.rs","pen.rs","components.rs","recipe.rs", "starter.rs", "menus.rs", "recovery.rs", "bindings.rs", "browser.rs"):
         yield f"apps/vetorim-studio/src/{module}"
     for module in ("bitmap.rs", "svg.rs", "desktop.rs", "desktop/toolbar.rs", "keyframes.rs", "rename.rs", "script_editor.rs", "script_editor/highlight.rs", "guides.rs", "linux.rs", "gpu.rs", "stage.wgsl"):
         yield f"crates/vetorim-render/src/{module}"

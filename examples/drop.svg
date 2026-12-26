@@ -1,0 +1,4 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 540">
+  <ellipse id="pool" cx="400" cy="434" rx="152" ry="22" fill="#325078"/>
+  <path id="drop" fill="#43CEF2" d="M400 80 L465 190 C540 300 490 380 400 380 C310 380 260 300 335 190 C360 150 380 110 400 80 Z"/>
+</svg>

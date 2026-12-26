@@ -30,29 +30,7 @@ fn disc(data: &mut [u8], x: i64, y: i64, r: i64, fill: u32) {
 }
 
 fn dots(data: &mut [u8], a: Point, b: Point) {
-    let (x, y) = (i64::from(a.x), i64::from(a.y));
-    let (dx, dy) = (i64::from(b.x) - x, i64::from(b.y) - y);
-    let (start, d, limit) = if dx.abs() >= dy.abs() {
-        (x, dx, WIDTH)
-    } else {
-        (y, dy, HEIGHT)
-    };
-    if d == 0 {
-        return;
-    }
-    // Only iterate visible steps on the dominant axis, including the dot radius.
-    let (lo, hi) = if d > 0 {
-        (-2 - start, i64::from(limit) + 1 - start)
-    } else {
-        (start - i64::from(limit) - 1, start + 2)
-    };
-    let first = (lo.max(10) + 9) / 10;
-    let last = hi.min(d.abs() - 1) / 10;
-    for n in first..=last {
-        let offset =
-            |delta: i64| (i128::from(delta) * i128::from(n * 10) / i128::from(d.abs())) as i64;
-        disc(data, x + offset(dx), y + offset(dy), 2, MINT);
-    }
+    super::guide_dots(a, b, |x, y| disc(data, x, y, 2, MINT));
 }
 
 pub(super) fn compose<'a>(stage: &'a [u8], frame: &Frame, scratch: &'a mut Vec<u8>) -> &'a [u8] {
@@ -64,10 +42,11 @@ pub(super) fn compose<'a>(stage: &'a [u8], frame: &Frame, scratch: &'a mut Vec<u
     scratch.clear();
     scratch.extend_from_slice(stage);
     if let Some(shape) = selected {
-        let left = i64::from(shape.pos.x) - 3;
-        let top = i64::from(shape.pos.y) - 3;
-        let right = left + i64::from(shape.size.x) + 5;
-        let bottom = top + i64::from(shape.size.y) + 5;
+        let (start, end) = shape.selection_box();
+        let left = i64::from(start.x) - 3;
+        let top = i64::from(start.y) - 3;
+        let right = i64::from(end.x) + 2;
+        let bottom = i64::from(end.y) + 2;
         let stripe = |n: i64| if n.rem_euclid(8) < 4 { 0xffffff } else { INK };
         for x in left.max(0)..=right.min(i64::from(WIDTH) - 1) {
             pixel(scratch, x, top, stripe(x));
@@ -111,6 +90,7 @@ mod tests {
             active_point: Some(b),
             background: 0,
             figures: vec![Figure {
+                gradient: None,
                 transform: None,
                 alpha: 255,
                 shape: vetorim_core::Shape::Rect,

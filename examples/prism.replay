@@ -1,0 +1,11 @@
+counter turns 0
+click 450 150
+counter turns 1
+click 450 150
+counter turns 1
+click 350 150
+counter turns 2
+restart
+counter turns 0
+press right
+counter turns 1

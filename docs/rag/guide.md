@@ -2,13 +2,13 @@
 
 ## start | Create a new interactive scene
 
-Write one UTF-8 JSON source file using only the documented fields. Do not generate the compiled code field. Start from examples/empty.json. See examples/ball.json for motion, examples/lake.json for layering and examples/fireflies.json for a playable game. A minimal scene is `{"version":1,"background":"#182439","objects":[]}`. Check the result with vetorim-cli before delivery. Do not invent support for JavaScript, physics, audio, text, cameras or arbitrary rotation.
+Write one UTF-8 JSON source file using only the documented fields. Do not generate the compiled code field. Start from examples/empty.json. See examples/ball.json for motion, examples/lake.json for layering and examples/fireflies.json for a playable game. A minimal scene is `{"version":1,"background":"#182439","objects":[]}`. Check the result with vetorim-cli before delivery. Do not invent support for JavaScript, physics, audio, system fonts or cameras. For single-line text see Marquee. For authored rotation and scale, see Vane.
 
 ## shape | Draw shapes, choose colors and arrange layers
 
 On experimental Linux, press I to edit the selected fill or O to edit the stage background. Type six hexadecimal digits without #, for example 002ABF. Press Enter to apply or Esc to cancel. Backspace removes one digit or clears an overlong entry. Use the number row and the letters A through F.
 
-A Vetorim v1 stage is 900 × 540. The top left is the origin. X increases to the right and Y increases downwards. The root contains version 1, a #RRGGBB background and an objects array ordered back to front. Each object needs a unique id of 1–64 ASCII letters, digits or underscores, a shape (rect, ellipse, triangle, diamond or star), pos (top left), size (width x and height y) and color in #RRGGBB. Both pos and size are integer pairs such as `{"x":10,"y":20}`. Triangles point up. The top vertex sits at the left edge plus half the width rounded down. For a triangle five units wide at x = 110 the vertex is at x = 112. Clicks on its mathematical edges count as hits. Colors are opaque. Studio and Player share the Windows stage renderer. GPU and GDI edges can differ by a pixel, so use interior coordinates for click tests. The renderer clips geometry at stage boundaries. Keep interactive areas within the stage. Use equal ellipse dimensions for a circle. Apply `size 196 42` to the selected object in a recipe. Width and height must be integers from 1 through 10000. Ctrl+Left and Ctrl+Right decrease and increase width. Ctrl+Up and Ctrl+Down decrease and increase height. Resizing fixes the top left and preserves child offsets and motion vectors. Set size before a center-based destination. See examples/skiff.recipe and examples/skiff.replay. In Studio edit mode, Shift+left click cycles from the frontmost hit to the back and wraps. If the current selection misses the pointer, start at the front. Drag with the button held to move the reached object. Clicking empty space clears the selection. During target assignment or preview the click behaves normally. In a recipe for examples/balloon.json, run `select 185 173`, `select-next 185 173` and `fill 55BBDD` on separate lines to recolor the stripe beneath the central panel. A missed recipe selection stops the edit. In Studio use Tab or Shift+Tab to select a covered layer without reordering. Home centers the selected layer. Shift+arrow moves it by one pixel. Both commands preserve the selected motion destination. The topmost visible object under the pointer receives the click even if it has no action.
+A Vetorim v1 stage is 900 × 540. The top left is the origin. X increases to the right and Y increases downwards. The root contains version 1, a #RRGGBB background and an objects array ordered back to front. Each object needs a unique id of 1–64 ASCII letters, digits or underscores, a shape (rect, ellipse, triangle, diamond, star, group, a path object or a text object), pos (top left), size (width x and height y) and color in #RRGGBB. Both pos and size are integer pairs such as `{"x":10,"y":20}`. Triangles point up. The top vertex sits at the left edge plus half the width rounded down. For a triangle five units wide at x = 110 the vertex is at x = 112. Clicks on its mathematical edges count as hits. Colors are opaque. Studio and Player share the Windows stage renderer. GPU and GDI edges can differ by a pixel, so use interior coordinates for click tests. The renderer clips geometry at stage boundaries. Keep interactive areas within the stage. Use equal ellipse dimensions for a circle. Apply `size 196 42` to the selected object in a recipe. Width and height must be integers from 1 through 10000. Ctrl+Left and Ctrl+Right decrease and increase width. Ctrl+Up and Ctrl+Down decrease and increase height. Resizing fixes the top left and preserves child offsets and motion vectors. Set size before a center-based destination. See examples/skiff.recipe and examples/skiff.replay. In Studio edit mode, Shift+left click cycles from the frontmost hit to the back and wraps. If the current selection misses the pointer, start at the front. Drag with the button held to move the reached object. Clicking empty space clears the selection. During target assignment or preview the click behaves normally. In a recipe for examples/balloon.json, run `select 185 173`, `select-next 185 173` and `fill 55BBDD` on separate lines to recolor the stripe beneath the central panel. A missed recipe selection stops the edit. In Studio use Tab or Shift+Tab to select a covered layer without reordering. Home centers the selected layer. Shift+arrow moves it by one pixel. Both commands preserve the selected motion destination. The topmost visible object under the pointer receives the click even if it has no action.
 
 ## parent | Group objects on a stage and animate nested sprites
 
@@ -598,7 +598,7 @@ VS89 supplies Rust geometry for future display transforms. A parent at (100, 30)
 
 ## native-transform | Native transformed rendering and input
 
-In VS90 Rust code, pass Transform { rotation: 90.0, scale_x: 2.0, scale_y: 1.0 } to Engine::set_transform with an object ID. Check the Boolean result. A child at (20, 0) under this parent at (100, 100) moves to (100, 140). Clicks use the inverse matrix. Overlap uses the world bounding boxes. Restart restores identity. Run cargo test --locked -p vetorim-engine transformed_stage_interaction. This increment exposes the Rust runtime API only.
+In VS90 Rust code, pass Transform { rotation: 90.0, scale_x: 2.0, scale_y: 1.0 } to Engine::set_transform with an object ID. Check the Boolean result. A child at (20, 0) under this parent at (100, 100) moves to (100, 140). Clicks use the inverse matrix. Overlap uses the world bounding boxes. Restart restores the authored transform, which defaults to identity. Run cargo test --locked -p vetorim-engine transformed_stage_interaction. This increment exposes the Rust runtime API only.
 
 ## pivot | pivot.vts with rotation scaleX scaleY
 
@@ -647,3 +647,127 @@ Run target/debug/vetorim-studio examples/glass.json --script examples/glass.vts 
 Press Space and click (300, 200). Both shapes disappear. Press R to restore 60 percent on pane and 50 percent on glint. The child paints at 30 percent. A transparent layer still receives clicks.
 
 Check with target/debug/vetorim-cli check examples/glass.json --script examples/glass.vts. Build with target/debug/vetorim-cli build examples/glass.json --script examples/glass.vts glass.vplay in a fresh location. Run target/debug/vetorim-player --replay glass.vplay examples/glass.replay for nine assertions.
+
+## prism-gradient | Prism linear gradients with horizontal and vertical color stops
+
+Run target/debug/vetorim-studio examples/prism.json --script examples/prism.vts in the VS99 workspace. Press Space and click (450, 150). The blue tile turns clockwise. Its horizontal gradient now runs from top to bottom. The separate vertical bar stays at 60 percent opacity. Press R to restore the scene.
+
+Set color to #0028F0 and add "gradient":{"axis":"horizontal","end":"#A028F0"} on a layer. Use vertical for top to bottom. Remove gradient for solid color. Both stops follow alpha and the local transform.
+
+Check with target/debug/vetorim-cli check examples/prism.json --script examples/prism.vts. Build with target/debug/vetorim-cli build examples/prism.json --script examples/prism.vts prism.vplay in a fresh location. Run target/debug/vetorim-player --replay prism.vplay examples/prism.replay for six assertions.
+
+## studio-gradient-edit | Studio gradient editing in Design and recipes
+
+Open target/debug/vetorim-studio examples/prism.json --script examples/prism.vts in VS100. Select the tile in Design. Press Shift+I to change its end color or I for the start. Windows opens a picker. In the experimental Linux UI enter six hex digits and press Enter or Esc to cancel. Press Shift+H for the other axis or Shift+O to remove the second stop. Ctrl+Z undoes one change.
+
+For a Studio recipe put select-id tile on one line and gradient vertical A028F0 on the next. Use gradient horizontal 00AAFF for a left-to-right gradient. Use gradient off to restore solid paint. Do not include a hash before recipe colors. Opacity remains independent.
+
+## capsule-import | Capsule SVG import as editable layers
+
+In Windows Studio Design choose File > Import SVG... and open examples/capsule.svg in an empty scene. Undo removes all eight imported layers together. Redo restores them. Use solid #RRGGBB fills and integer rectangles, circles, ellipses or polygons. Use a 900 by 540 viewport. Convert unsupported graphics before importing. Avoid duplicate IDs.
+
+Run target/debug/vetorim-studio --import-svg examples/empty.json examples/capsule.svg capsule.json using a new output. Check with target/debug/vetorim-cli check capsule.json --script examples/capsule.vts. Run target/debug/vetorim-studio capsule.json --script examples/capsule.vts and press Space. Click (440, 244) or press Right to move the moon. Build with target/debug/vetorim-cli build capsule.json --script examples/capsule.vts capsule.vplay and run target/debug/vetorim-player --replay capsule.vplay examples/capsule.replay for seven assertions.
+
+## drop-cubic-import | Drop SVG cubic path import and handle editing
+
+Use a single closed path with explicit absolute M, L and C commands, integer coordinate pairs and a final Z. Import examples/drop.svg through File > Import SVG in Windows Studio Design. Press Y, then 2 and Right to move the incoming handle of the first anchor. Enter applies the edit. Undo before running the original example.
+
+Run target/debug/vetorim-studio --import-svg examples/empty.json examples/drop.svg drop.json using a new output. Check with target/debug/vetorim-cli check drop.json --script examples/drop.vts. Run target/debug/vetorim-studio drop.json --script examples/drop.vts and press Space. Click (400, 100) or press Right to move the drop. Build with target/debug/vetorim-cli build drop.json --script examples/drop.vts drop.vplay and run target/debug/vetorim-player --replay drop.vplay examples/drop.replay for eight assertions.
+
+## lamps-groups | Lamps display groups and parent click routing
+
+Run target/debug/vetorim-studio examples/lamps.json --script examples/lamps.vts in VS103. Press Space. Click (350, 240) between the lamps to toggle the pair from the background panel. Click the panel again to restore them. Click the cyan lamp at (460, 240) to shift both lights right. Press R to restart.
+
+A group uses shape "group", an id, pos, size and color. Assign parent on the children. Group color is ignored. Its box has no direct hit area. The cyan lamp combines the 80 percent rack and 50 percent dimmer for 40 percent opacity. Select a group in Layers or with Shift+P on its child.
+
+Check with target/debug/vetorim-cli check examples/lamps.json --script examples/lamps.vts. Build with target/debug/vetorim-cli build examples/lamps.json --script examples/lamps.vts lamps.vplay at a fresh destination. Run target/debug/vetorim-player --replay lamps.vplay examples/lamps.replay for 18 assertions.
+
+## studio-group-layers | Studio grouping siblings and ungrouping
+
+Run target/debug/vetorim-studio examples/prism.json --script examples/prism.vts in VS104. In Design select the tile at (450, 150). Press Shift+M and click the bar at (140, 150). Enter creates a group and selects it. Press Shift+Right to move both, then Shift+U to ungroup. Undo reverses one transaction. Space outside Group mode starts preview.
+
+In Group mode use Tab or the Layers panel to focus and Space to toggle membership. The plus sign indicates membership. Esc cancels. Use only siblings. For recipes put group duo tile bar on a line to create a named group. Later use select-id duo followed on another line by ungroup. A group with motion, actions, a gradient, rotation, scaling or nondefault opacity must be made neutral before ungrouping. Keep the controller attached to check references.
+
+## vane-transforms | Vane authored rotation and mirrored scale
+
+Run target/debug/vetorim-studio examples/vane.json --script examples/vane.vts in the VS105 workspace. Start preview with Space. Click the turquoise blade at (420, 300) to read the hub's initial rotation and scales and return it to identity. Restart to restore the vertical blade.
+
+Use select-id hub and transform 90 150 -50 on separate recipe lines for 90 clockwise degrees, 150 percent horizontal scale and a vertical reflection at half size. Use transform reset for identity. In JSON set angle, scale_x_percent and scale_y_percent. Use whole degrees within +/-3600 and signed percentages with magnitude 10 through 1000. Reset transforms before editing motion targets or moving children across rotated or scaled parents. VS114 supports transformed path vertices.
+
+Check with target/debug/vetorim-cli check examples/vane.json --script examples/vane.vts. Build with target/debug/vetorim-cli build examples/vane.json --script examples/vane.vts vane.vplay at a fresh destination. Run target/debug/vetorim-player --replay vane.vplay examples/vane.replay for 13 assertions.
+
+## studio-transform-handles | Studio transform handles and mirror shortcuts
+
+Open target/debug/vetorim-studio examples/vane.json --script examples/vane.vts in VS106. Click the blade at (420, 300), release and use Shift+P to select hub. Press Shift+F in Design. Press R for identity. Drag the top handle from (400, 144) to (456, 200) to turn clockwise by 90 degrees. Drag the right handle 50 pixels right and the bottom handle 50 pixels up. Press Y to mirror vertically. This recreates the saved pose. Press X to reflect horizontally too.
+
+Use 1, 2 or 3 for rotation, horizontal scale or vertical scale. Right or Up adds one degree or percentage point. Left or Down subtracts one. X and Y flip signs. Invalid changes keep the last valid preview. Enter applies all changes together. Esc cancels. Save after applying. The handles stay on screen even if the pivot is outside the stage.
+
+## marquee-lettering | Marquee single-line vector lettering
+
+Open target/debug/vetorim-studio examples/marquee.json --script examples/marquee.vts in VS107. Press Space. Clicking the center of the O at (450, 270) increments gaps. Click the left stroke at (410, 270) to slide the sign 40 pixels right and increment letters. Click (450, 270) again to hit the moved stroke.
+
+Use "shape":{"text":"GO!"} in the object. Include id, pos, size and color. Use 1 to 48 characters including at least one visible character. Choose A-Z, 0-9, spaces or . , ! ? : + - /. For square cells use width (6 times the character count minus 1) times the cell size and height 7 times the cell size. A three-character label with ten-unit cells needs 170 by 70. Standard position, scale, rotation, opacity and fills apply. Save JSON to keep text editable. SVG contains outlines.
+
+Check with target/debug/vetorim-cli check examples/marquee.json --script examples/marquee.vts. Build with target/debug/vetorim-cli build examples/marquee.json --script examples/marquee.vts marquee.vplay at a fresh destination. Run target/debug/vetorim-player --replay marquee.vplay examples/marquee.replay for 11 assertions.
+
+## studio-edit-text | Studio add text and edit text commands
+
+Open target/debug/vetorim-studio examples/marquee.json --script examples/marquee.vts in VS108 on Windows. In Design click (410, 270). Choose Shape > Edit text..., replace GO! with GO. and click Apply. The upper stroke of the exclamation point disappears. Press Space and click the O stroke to move the sign. Return to Design with Space. Use Shape > Add text... to add LEVEL 2 at the center. Undo removes the new label. Save with S after editing.
+
+In a recipe write select-id caption on one line and edit-text "GO." on the next. Use add-text "LEVEL 2" to create a selected layer. Double quotes preserve spaces. Use 1 to 48 characters with at least one visible glyph from A-Z, digits or . , ! ? : + - /. Use uppercase explicitly. Editing preserves the old box. For square cells in LEVEL 2 use size 410 70.
+
+## pulse-opacity-keys | Pulse timeline opacity keyframes
+
+Open target/debug/vetorim-studio examples/pulse.json --script examples/pulse.vts in VS109. Press Space. The left light completes a two-second cycle. Click it at (280, 250) to pause its fade and set its base to 40 percent. It accepts clicks even when transparent. Press Right to reverse and play or Left to reset and restore the base to 80 percent. The right light keeps its independent one-second cycle.
+
+Add "opacity_keys":[[250,0],[750,100]] inside motion. The first number is a thousandth of the cycle and the second is a percentage of local alpha. For 2000 ms this fades to zero at 500 ms and returns to full strength by 1500 ms. Use 1 to 32 increasing positions within 1 through 999 and whole percentages from 0 through 100. Endpoints are always at full strength. Omit the field to remove animation. Set delta to {"x":0,"y":0} for a stationary layer.
+
+Check with target/debug/vetorim-cli check examples/pulse.json --script examples/pulse.vts. Build with target/debug/vetorim-cli build examples/pulse.json --script examples/pulse.vts pulse.vplay at a fresh destination. Run target/debug/vetorim-player --replay pulse.vplay examples/pulse.replay for 11 assertions.
+
+## studio-opacity-curve | Studio opacity curve graph editing
+
+Open target/debug/vetorim-studio examples/pulse.json --script examples/pulse.vts in VS110. Select the right light at (620, 250) in Design. Press Shift+A or choose Motion > Opacity keys... on Windows. Drag the middle key from (450, 460) to (450, 380) to raise the minimum from 20 to 60 percent. The left light stays at its starting pose during editing. Press Enter and then Space to see both clocks run.
+
+Click inside the graph to add or select a key. Time increases from left to right. Higher points mean higher opacity. Tab cycles keys. Left and Right adjust time by one thousandth, Up and Down adjust strength by one percentage point. Delete removes a key. Esc discards the draft. Enter applies it as one edit. A first key on a static layer creates a two-second stationary loop. Removing all keys retains an existing motion.
+
+In a recipe use select-id signal and opacity-key 500 60 on separate lines. This adds or replaces the key halfway through the cycle. Use remove-opacity-key 500 to remove it.
+
+## rotor-rotation-keys | Rotor rotation keyframes and full turns
+
+Run target/debug/vetorim-studio examples/rotor.json --script examples/rotor.vts in VS111. Press Space. Click the blade to pause and set its base rotation to zero. Press Right to reverse and play. Left resets the clock and sets the base to 90 degrees. R restarts playback.
+
+Add "rotation_keys":[[500,720],[750,-90]] inside motion. In a 4000 ms cycle the layer turns twice clockwise during the first two seconds, turns back 810 degrees over the next second and returns to its initial heading over the last second. Offsets are relative to angle or Script rotation. Use 1 to 32 strictly increasing integer times in thousandths from 1 to 999 and signed whole degrees within +/-3600. Omit rotation_keys for a constant offset of zero.
+
+Check with target/debug/vetorim-cli check examples/rotor.json --script examples/rotor.vts. Build with target/debug/vetorim-cli build examples/rotor.json --script examples/rotor.vts rotor.vplay at a fresh destination. Run target/debug/vetorim-player --replay rotor.vplay examples/rotor.replay for 20 assertions.
+
+## studio-rotation-curve | Studio rotation curve quarter turns
+
+Open target/debug/vetorim-studio examples/rotor.json --script examples/rotor.vts in VS112. Click the blade at (400, 320) in Design and press Shift+P to select hub. Press Shift+R or choose Motion > Rotation keys... on Windows. Tab selects the second key at 750 thousandths. Press Page Up twice to change -90 to 90 degrees. Enter applies the draft. Press Space. Three seconds into playback the blade points left.
+
+Click to insert or select a key. Drag above the center line for positive offsets and below it for negative offsets. Use Up and Down for one degree or Page Up and Page Down for 90 degrees. Left and Right adjust time by one thousandth. Delete removes the selected key and Esc cancels the draft.
+
+Use select-id hub and rotation-key 750 90 on separate recipe lines. Use remove-rotation-key 750 to delete it. Times must be 1 to 999 and whole degrees must be within +/-3600.
+
+## swell-shape-tween | Swell shape tween and curved paths
+
+Open target/debug/vetorim-studio examples/swell.json --script examples/swell.vts in VS113. Press Space. The top edge of the water moves from a crest to a trough and back in two seconds. Click water to pause or resume. Click the exposed sky to increment misses. Left reverses and plays the wave.
+
+For a path layer add shape_target inside motion. Supply an array of rows in the same order as the source path. Each row has six integers for the anchor, incoming handle and outgoing handle in local coordinates from 0 to 10000. Use the same number of knots, matching start points and winding. Every displayed intermediate contour must remain simple. Set delta to {"x":0,"y":0} for a fixed origin. The 65 poses share the scene limit of 32768 contour and lettering samples. Omit shape_target for a static contour.
+
+Check with target/debug/vetorim-cli check examples/swell.json --script examples/swell.vts. Build with target/debug/vetorim-cli build examples/swell.json --script examples/swell.vts swell.vplay at a fresh destination. Run target/debug/vetorim-player --replay swell.vplay examples/swell.replay for 12 assertions.
+
+## studio-shape-target | Studio shape target editor and tween handles
+
+Open target/debug/vetorim-studio examples/swell.json --script examples/swell.vts in VS114. Click the water at (450, 330) in Design. Use Shift+Z or Shape > Edit shape target... on Windows. Press 3 and drag the outgoing handle from (330, 450) to (330, 306). Press Enter then Space. The center of the trough now reaches y=360 at one second. The original crest is unchanged.
+
+Tab cycles knots. Use 1 for the anchor, 2 for the incoming handle and 3 for the outgoing handle. Press R to revert edits. Delete stages removal of a saved target, R cancels removal, Enter applies, Esc cancels the draft. Use Y to edit the source. A new target starts as a copy of the source. Keep knot correspondence and avoid crossing contours in intermediate poses.
+
+In recipes use select-id water and shape-point 1 out 3000 6000 on separate lines. Number knots starting at 1. Choose anchor, in or out and two grid coordinates from 0 through 10000. Use remove-shape-target to clear the target without losing motion.
+
+## studio-track-overview | Inspect four local tracks in Studio
+
+Open examples/swell.json in design mode and select water. Use Motion > Track overview or Shift+X. Read position, opacity, rotation and shape on one local cycle. Drag across the rows or use 1, 2 and 3 for quarter, half and three-quarter time. At 1000 ms the water reaches its shape target. Left and right arrows step one millisecond. The right edge stops one millisecond before restart. Paused tracks can be inspected too. Other layers stay at their initial poses and controllers do not run. NO KEYS marks an empty row. Static layers have no clock. Esc closes the panel without editing.
+
+## studio-track-navigation | Step through coincident track markers
+
+Select water in examples/swell.json and open Shift+X in Studio. Tab moves to the next distinct key time across position, opacity, rotation and shape. Shift+Tab moves backward. On water the first jump reaches the shape target at 1000 ms and the next wraps to zero. Prev key and Next key on the Windows toolbar work the same way. Keys rounded to the same millisecond share one stop even if the layer starts paused. Use arrows for adjacent milliseconds.

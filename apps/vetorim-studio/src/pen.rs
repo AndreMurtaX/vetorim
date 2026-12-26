@@ -56,6 +56,7 @@ impl Pen {
         let mut figures = studio.engine.frame();
         if let Some((pos, size, path)) = self.preview.clone() {
             figures.push(Figure {
+                gradient: None,
                 transform: None,
                 pos,
                 size,
@@ -208,7 +209,11 @@ impl Studio {
             .unwrap();
         let index = scene.objects.len();
         scene.objects.push(Object {
+            angle: 0,
+            scale_x_percent: 100,
+            scale_y_percent: 100,
             opacity: 100,
+            gradient: None,
             id,
             shape: Shape::Path(path),
             pos,

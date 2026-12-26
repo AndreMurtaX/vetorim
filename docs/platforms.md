@@ -1,6 +1,6 @@
 # Desktop verification
 
-Windows is the current product target. Native macOS, Debian and Ubuntu runs remain pending. Studio recipes, the CLI and headless Player provide an earlier smoke test when needed.
+Windows is the current product target. The VS114 source passed native command-line testing on Apple Silicon. Intel Mac, Debian and Ubuntu runs remain pending. Studio recipes, the CLI and headless Player provide an earlier smoke test when needed.
 
 ## Native verification report
 
@@ -15,16 +15,20 @@ A null graphics field means no graphics evidence. Otherwise inspect each package
 | Platform | Rust target | Workspace check | Native execution | Window |
 | --- | --- | --- | --- | --- |
 | Windows x64 | x86_64-pc-windows-msvc | Passed | Fresh exports passed 14 Fireflies, 10 Balloon, 9 Orbit, 8 Duet, 5 Catch, 4 Signal, 3 Restart, 4 Detour, 6 Tempo, 5 Reroute, 6 Flyby, 8 Launch, 6 Rename, 6 Relay, 9 Compass, 18 Rush, 17 Trio, 14 Crosswind, 13 Tandem, 6 Skiff, 6 Fleet, 6 Beacon, 10 Pace, 10 Rewind, 29 Starlock, 18 Controls and 18 ControlsInput assertions | GPU and GDI pixel and hidden-window tests passed |
-| macOS Apple Silicon | aarch64-apple-darwin | Passed from Windows | Pending | Unavailable |
+| macOS Apple Silicon | aarch64-apple-darwin | Passed from Windows | VS114 passed, headless | Unavailable |
 | macOS Intel | x86_64-apple-darwin | Passed from Windows | Pending | Unavailable |
 | Debian x86-64 | x86_64-unknown-linux-gnu | Shared GNU target passed from Windows | Pending | Experimental Studio and Player, unverified |
 | Ubuntu x86-64 | x86_64-unknown-linux-gnu | Shared GNU target passed from Windows | Pending | Experimental Studio and Player, unverified |
 
 The cross-check command was `cargo check --locked --offline --workspace --all-targets --target TARGET` with Rust 1.99.1. It checks the Rust sources for the chosen target. It does not link, run or exercise the graphical backend. The GNU target is one check shared by both distributions. WebAssembly is separate and unverified.
 
+## Native Apple Silicon evidence
+
+On 2026-12-26 macOS 27.3.1 with native Rust 1.100.1 passed 374 Rust tests and 268 assertions across 27 Studio, CLI and Player replays using the VS114 source snapshot. The returned report matched every expected replay count and the archive input fingerprint af7bdd0fb5711a67dce8fb37d45fb14fa0b5532b30137141052d6dd30193c7df. An older cached serde failed initial resolution. Populating the cache with `cargo fetch --locked --target aarch64-apple-darwin` enabled the offline run. Later revisions, Metal, interactive windows and the relocatable kit require separate verification.
+
 ## macOS command-line preview
 
-From the source root on macOS, use Python 3 and a native Rust toolchain with a system linker and populated Cargo cache. Match the Python process architecture to the Rust host (arm64 with aarch64-apple-darwin or x86_64 with x86_64-apple-darwin). Run `python3 -B tests/preview.py target/MacKit` with a fresh destination and executable temporary storage. Omit --graphics. The runner checks editable scenes, logical replays and SVG gallery output for Rush, Pace, Skiff, Fleet, Trio, Crosswind and Tandem. Follow the [Terminal walkthrough](author-kit-macos.md). To check relocation and refusal to replace an existing folder, run `cargo build --locked --offline --workspace` and then `python3 -B tests/bundle.py` from the source root. The kit is a local development build. No native Mac run has been verified.
+From the source root on macOS, use Python 3 and a native Rust toolchain with a system linker and populated Cargo cache. Match the Python process architecture to the Rust host (arm64 with aarch64-apple-darwin or x86_64 with x86_64-apple-darwin). Run `python3 -B tests/preview.py target/MacKit` with a fresh destination and executable temporary storage. Omit --graphics. The runner checks editable scenes, logical replays and SVG gallery output for Rush, Pace, Skiff, Fleet, Trio, Crosswind and Tandem. Follow the [Terminal walkthrough](author-kit-macos.md). To check relocation and refusal to replace an existing folder, run `cargo build --locked --offline --workspace` and then `python3 -B tests/bundle.py` from the source root. The kit is a local development build. The packaged kit still needs its own native test.
 
 ## Native graphics runner
 

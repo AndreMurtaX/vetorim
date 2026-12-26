@@ -7,6 +7,7 @@ pub struct Figure {
     pub size: Point,
     pub shape: Shape,
     pub rgb: u32,
+    pub gradient: Option<vetorim_core::Gradient<u32>>,
     pub alpha: u8,
 }
 impl Figure {
@@ -15,10 +16,38 @@ impl Figure {
             Some(m) => m.map([f64::from(x), f64::from(y)]).map(|v| v as f32),
             None => [x + self.pos.x as f32, y + self.pos.y as f32],
         };
-        (point, self.argb())
+        // Interpolate in local coordinates before the stage transform.
+        let rgb = if let Some(fill) = self.gradient {
+            let t = match fill.axis {
+                vetorim_core::GradientAxis::Horizontal => x / self.size.x as f32,
+                vetorim_core::GradientAxis::Vertical => y / self.size.y as f32,
+            }
+            .clamp(0., 1.);
+            [0, 8, 16].into_iter().fold(0u32, |color, shift| {
+                let channel = |c: u32| ((c >> shift) & 255u32) as f32;
+                let a = channel(self.rgb);
+                color | (((a + (channel(fill.end) - a) * t).round() as u32) << shift)
+            })
+        } else {
+            self.rgb & 0xffffff
+        };
+        (point, (u32::from(self.alpha) << 24) | rgb)
     }
-    fn argb(&self) -> u32 {
-        (u32::from(self.alpha) << 24) | (self.rgb & 0xffffff)
+    pub fn selection_box(&self) -> (Point, Point) {
+        if let Some(b) = self.transform.and_then(|m| m.bounds(self.size)) {
+            (
+                Point {
+                    x: b.min[0].floor() as i32,
+                    y: b.min[1].floor() as i32,
+                },
+                Point {
+                    x: b.max[0].ceil() as i32,
+                    y: b.max[1].ceil() as i32,
+                },
+            )
+        } else {
+            (self.pos, self.pos.offset(self.size))
+        }
     }
     pub fn triangle(&self) -> [Point; 3] {
         let p = self.pos;
@@ -57,6 +86,17 @@ pub fn tessellate(figures: &[Figure]) -> Result<Mesh, String> {
         }
         let mut path = Path::builder();
         match f.shape {
+            Shape::Group => continue,
+            Shape::Text(ref label) => {
+                for [l, t, r, b] in label.spans() {
+                    let (l, t, r, b) = (l as f32 * w, t as f32 * h, r as f32 * w, b as f32 * h);
+                    let i = mesh.vertices.len() as u32;
+                    mesh.vertices
+                        .extend([[l, t], [r, t], [r, b], [l, b]].map(|[x, y]| f.vertex(x, y)));
+                    mesh.indices.extend([i, i + 1, i + 2, i, i + 2, i + 3]);
+                }
+                continue;
+            }
             Shape::Ellipse => path.add_ellipse(
                 point(w / 2., h / 2.),
                 vector(w / 2., h / 2.),
@@ -117,6 +157,7 @@ impl GeometryCache {
                 .is_some_and(|(shape, size, _)| *shape == f.shape && *size == f.size)
             {
                 let local = tessellate(&[Figure {
+                    gradient: None,
                     transform: None,
                     pos: Point::default(),
                     rgb: 0,
@@ -150,6 +191,7 @@ fn local_mesh_reuse() {
     let mut cache = GeometryCache::default();
     let mut figures = vec![
         Figure {
+            gradient: None,
             transform: None,
             alpha: 255,
             shape: Shape::Ellipse,
@@ -162,6 +204,14 @@ fn local_mesh_reuse() {
     for n in 0..20 {
         figures[0].pos.x += 1;
         figures[1].rgb = n;
+        figures[1].gradient = (n % 3 != 0).then_some(vetorim_core::Gradient {
+            axis: if n % 2 == 0 {
+                vetorim_core::GradientAxis::Horizontal
+            } else {
+                vetorim_core::GradientAxis::Vertical
+            },
+            end: 0xeeaadd - n,
+        });
         figures[0].alpha = n as u8;
         figures[1].transform =
             vetorim_core::Affine::local(figures[1].pos, f64::from(n) * 3., -1.5, 0.75);
@@ -191,6 +241,7 @@ fn local_mesh_reuse() {
 fn mesh_geometry_and_order() {
     assert!(tessellate(&[]).unwrap().indices.is_empty());
     let figures = [Shape::Rect, Shape::Ellipse, Shape::Triangle].map(|shape| Figure {
+        gradient: None,
         transform: None,
         alpha: 255,
         pos: Point { x: -10, y: 5 },
@@ -200,7 +251,9 @@ fn mesh_geometry_and_order() {
             Shape::Rect => 1,
             Shape::Ellipse => 2,
             Shape::Triangle => 3,
-            Shape::Star | Shape::Diamond | Shape::Path(_) => unreachable!(),
+            Shape::Text(_) | Shape::Group | Shape::Star | Shape::Diamond | Shape::Path(_) => {
+                unreachable!()
+            }
         },
     });
     let mesh = tessellate(&figures).unwrap();
@@ -229,6 +282,7 @@ fn polygon_mesh_reuse() {
     let mut cache = GeometryCache::default();
     for (i, shape) in [Shape::Diamond, Shape::Star].into_iter().enumerate() {
         let mut f = Figure {
+            gradient: None,
             transform: None,
             alpha: 255,
             shape,
@@ -268,6 +322,7 @@ fn path_control_edit_invalidates_mesh() {
     )
     .unwrap();
     let mut fig = Figure {
+        gradient: None,
         transform: None,
         pos: Point::default(),
         size: Point { x: 200, y: 100 },

@@ -25,7 +25,7 @@ pub fn export(scene: &Scene, out: &Path) -> Result<(), String> {
 }
 
 fn prepare(scene: &Scene) -> Result<String, String> {
-    scene.validate()?;
+    let poses = scene.validated_poses()?;
     let data = serde_json::to_string(scene).map_err(|e| e.to_string())?;
     let mut contours =
         serde_json::json!({"star":Shape::Star.contour(),"diamond":Shape::Diamond.contour()});
@@ -34,7 +34,9 @@ fn prepare(scene: &Scene) -> Result<String, String> {
         .iter()
         .enumerate()
         .filter_map(|(index, o)| {
-            if let Shape::Path(path) = &o.shape {
+            if let Shape::Path(path) = &o.shape
+                && poses[index].is_empty()
+            {
                 Some((index, path.contour()))
             } else {
                 None
@@ -43,6 +45,30 @@ fn prepare(scene: &Scene) -> Result<String, String> {
         .collect();
     if !paths.is_empty() {
         contours["paths"] = serde_json::json!(paths);
+    }
+    let morphs: std::collections::BTreeMap<_, _> = poses
+        .iter()
+        .enumerate()
+        .filter(|(_, bank)| !bank.is_empty())
+        .map(|(i, bank)| (i, bank.iter().map(|p| p.contour()).collect::<Vec<_>>()))
+        .collect();
+    if !morphs.is_empty() {
+        contours["morphs"] = serde_json::json!(morphs);
+    }
+    let lettering: std::collections::BTreeMap<_, _> = scene
+        .objects
+        .iter()
+        .enumerate()
+        .filter_map(|(index, o)| {
+            if let Shape::Text(label) = &o.shape {
+                Some((index, label.spans().collect::<Vec<_>>()))
+            } else {
+                None
+            }
+        })
+        .collect();
+    if !lettering.is_empty() {
+        contours["lettering"] = serde_json::json!(lettering);
     }
     // Keep authored data outside the HTML parser. No source code is embedded.
     let js = format!(

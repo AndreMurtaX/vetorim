@@ -114,6 +114,22 @@ def check(work, browser=None, compare=False):
     node = shutil.which("node")
     if not node:
         raise RuntimeError("Node is required for the web replay checks")
+    for name, checks in (("capsule", 7), ("drop", 8)):
+        drawing = work / f"{name}.json"
+        artwork = ROOT / f"examples/{name}.svg"
+        controller = artwork.with_suffix(".vts")
+        execute(work, studio, "--import-svg", ROOT / "examples/empty.json", artwork, drawing)
+        execute(work, cli, "check", drawing, "--script", controller)
+        project = work / f"{name}.vproj"
+        release = work / f"{name}-release"
+        execute(work, studio, "--project", drawing, controller, project)
+        execute(work, cli, "export", project, release)
+        replay = artwork.with_suffix(".replay")
+        assert execute(work, player, "--replay", release / "project.vplay", replay).strip() == f"Replay passed: {checks} assertions"
+        web.check_node(Path(node), release / "Web", web.replay_rows(replay.read_text()), checks)
+        samples = artwork.with_name(f"{name}-pixels.replay")
+        web.check_node(Path(node), release / "Web", web.replay_rows(samples.read_text()), 9, pixels=True)
+        print(f"{name} SVG passed {checks} behavior and 9 simulated pixel checks")
     drawing = ROOT / "examples/harbor.json"
     controller = drawing.with_suffix(".vts")
     project = work / "harbor.vproj"
@@ -147,6 +163,230 @@ def check(work, browser=None, compare=False):
     samples = drawing.with_name("glass-pixels.replay")
     web.check_node(Path(node), release / "Web", web.replay_rows(samples.read_text()), 9, pixels=True)
     print("Glass opacity preserved, 9 input assertions and 9 simulated pixel samples passed")
+    drawing = ROOT / "examples/vane.json"
+    controller = drawing.with_suffix(".vts")
+    blocked = work / "blocked.recipe"
+    blocked.write_text("drag 420 300 440 300\nopacity 50\n")
+    partial = work / "partial.json"
+    result = subprocess.run([studio, "--edit", drawing, blocked, partial], cwd=work,
+                            capture_output=True, text=True, timeout=10)
+    assert result.returncode != 0 and "Recipe line 1" in result.stderr + result.stdout
+    assert not partial.exists()
+    project = work / "vane.vproj"
+    release = work / "vane-release"
+    execute(work, cli, "check", drawing, "--script", controller)
+    execute(work, studio, "--project", drawing, controller, project)
+    execute(work, cli, "export", project, release)
+    original = json.loads(drawing.read_bytes())["objects"]
+    compiled = json.loads((release / "project.vplay").read_bytes())["objects"]
+    assert [(o["id"],o["shape"]) for o in compiled] == [(o["id"],o["shape"]) for o in original]
+    assert [o["id"] for o in compiled if o["shape"]=="group"] == ["hub"]
+    for field in ("angle", "scale_x_percent", "scale_y_percent"):
+        assert compiled[1][field] == original[1][field]
+    replay = drawing.with_suffix(".replay")
+    assert execute(work, player, "--replay", release / "project.vplay", replay).strip() == "Replay passed: 13 assertions"
+    web.check_node(Path(node), release / "Web", web.replay_rows(replay.read_text()), 13)
+    samples = drawing.with_name("vane-pixels.replay")
+    web.check_node(Path(node), release / "Web", web.replay_rows(samples.read_text()), 6, pixels=True)
+    print("Vane transforms preserved, 13 input assertions and 6 simulated pixel samples passed")
+    drawing = ROOT / "examples/marquee.json"
+    controller = drawing.with_suffix(".vts")
+    project = work / "marquee.vproj"
+    release = work / "marquee-release"
+    execute(work, cli, "check", drawing, "--script", controller)
+    execute(work, studio, "--project", drawing, controller, project)
+    execute(work, cli, "export", project, release)
+    original = json.loads(drawing.read_bytes())["objects"]
+    compiled = json.loads((release / "project.vplay").read_bytes())["objects"]
+    assert [(o["id"],o["shape"]) for o in compiled] == [(o["id"],o["shape"]) for o in original]
+    assert [o["id"] for o in compiled if o["shape"]=="group"] == ["sign"]
+    assert compiled[2]["shape"] == {"text":"GO!"}
+    replay = drawing.with_suffix(".replay")
+    assert execute(work, player, "--replay", release / "project.vplay", replay).strip() == "Replay passed: 11 assertions"
+    web.check_node(Path(node), release / "Web", web.replay_rows(replay.read_text()), 11)
+    samples = drawing.with_name("marquee-pixels.replay")
+    web.check_node(Path(node), release / "Web", web.replay_rows(samples.read_text()), 9, pixels=True)
+    edits = work / "marquee.recipe"
+    edits.write_text('select-id caption\nedit-text "GO."\n')
+    revised = work / "revised.json"
+    execute(work, studio, "--edit", drawing, edits, revised)
+    changed = work / "changed-marquee.vproj"
+    edited = work / "edited-marquee"
+    execute(work, studio, "--project", revised, controller, changed)
+    execute(work, cli, "export", changed, edited)
+    original[2]["shape"] = {"text":"GO."}
+    assert json.loads(revised.read_bytes())["objects"] == original
+    assert json.loads((edited / "project.vplay").read_bytes())["objects"][2]["shape"] == {"text":"GO."}
+    assert execute(work, player, "--replay", edited / "project.vplay", replay).strip() == "Replay passed: 11 assertions"
+    web.check_node(Path(node), edited / "Web", web.replay_rows(replay.read_text()), 11)
+    updated_pixels = samples.read_text().replace("570 210 B4784C", "570 210 14283C")
+    web.check_node(Path(node), edited / "Web", web.replay_rows(updated_pixels), 9, pixels=True)
+    print("Marquee lettering preserved, 11 input assertions and 9 simulated pixel samples passed")
+    drawing = ROOT / "examples/pulse.json"
+    controller = drawing.with_suffix(".vts")
+    project = work / "pulse.vproj"
+    release = work / "pulse-release"
+    execute(work, cli, "check", drawing, "--script", controller)
+    execute(work, studio, "--project", drawing, controller, project)
+    execute(work, cli, "export", project, release)
+    original = json.loads(drawing.read_bytes())["objects"]
+    compiled = json.loads((release / "project.vplay").read_bytes())["objects"]
+    assert [(o["id"],o["shape"]) for o in compiled] == [(o["id"],o["shape"]) for o in original]
+    assert [o["id"] for o in compiled if o["shape"]=="group"] == ["beacon"]
+    for i in (0,2):
+        assert compiled[i]["motion"]["opacity_keys"] == original[i]["motion"]["opacity_keys"]
+    replay = drawing.with_suffix(".replay")
+    assert execute(work, player, "--replay", release / "project.vplay", replay).strip() == "Replay passed: 11 assertions"
+    web.check_node(Path(node), release / "Web", web.replay_rows(replay.read_text()), 11)
+    samples = drawing.with_name("pulse-pixels.replay")
+    web.check_node(Path(node), release / "Web", web.replay_rows(samples.read_text()), 16, pixels=True)
+    curve = work / "pulse.recipe"
+    curve.write_text("select-id signal\nopacity-key 500 60\n")
+    adjusted = work / "adjusted.json"
+    execute(work, studio, "--edit", drawing, curve, adjusted)
+    adjusted_project = work / "adjusted.vproj"
+    adjusted_release = work / "adjusted-release"
+    execute(work, studio, "--project", adjusted, controller, adjusted_project)
+    execute(work, cli, "export", adjusted_project, adjusted_release)
+    assert execute(work, player, "--replay", adjusted_release / "project.vplay", replay).strip() == "Replay passed: 11 assertions"
+    web.check_node(Path(node), adjusted_release / "Web", web.replay_rows(replay.read_text()), 11)
+    revised_samples = samples.read_text().replace("620 250 999999", "620 250 CCCCCC").replace("620 250 333333", "620 250 999999")
+    web.check_node(Path(node), adjusted_release / "Web", web.replay_rows(revised_samples), 16, pixels=True)
+    print("Pulse opacity keys preserved, 11 input assertions and 16 simulated pixel samples passed")
+    drawing = ROOT / "examples/rotor.json"
+    controller = drawing.with_suffix(".vts")
+    project = work / "rotor.vproj"
+    release = work / "rotor-release"
+    execute(work, cli, "check", drawing, "--script", controller)
+    execute(work, studio, "--project", drawing, controller, project)
+    execute(work, cli, "export", project, release)
+    original = json.loads(drawing.read_bytes())["objects"]
+    compiled = json.loads((release / "project.vplay").read_bytes())["objects"]
+    assert [(o["id"],o["shape"]) for o in compiled] == [(o["id"],o["shape"]) for o in original]
+    assert [o["id"] for o in compiled if o["shape"]=="group"] == ["hub"]
+    assert compiled[0]["motion"] == original[0]["motion"]
+    replay = drawing.with_suffix(".replay")
+    assert execute(work, player, "--replay", release / "project.vplay", replay).strip() == "Replay passed: 20 assertions"
+    web.check_node(Path(node), release / "Web", web.replay_rows(replay.read_text()), 20)
+    samples = drawing.with_name("rotor-pixels.replay")
+    web.check_node(Path(node), release / "Web", web.replay_rows(samples.read_text()), 11, pixels=True)
+    turn = work / "turn.recipe"
+    turn.write_text("select-id hub\nrotation-key 750 90\n")
+    turned = work / "turned.json"
+    execute(work, studio, "--edit", drawing, turn, turned)
+    turned_project = work / "turned.vproj"
+    turned_release = work / "turned-release"
+    execute(work, studio, "--project", turned, controller, turned_project)
+    execute(work, cli, "export", turned_project, turned_release)
+    original[0]["motion"]["rotation_keys"][1][1] = 90
+    assert json.loads(turned.read_bytes())["objects"] == original
+    updated = work / "turned.replay"
+    updated.write_text(replay.read_text().replace("advance 1000\nposition blade 480 230", "advance 1000\nposition blade 400 250").replace("455 261", "399 275"))
+    assert execute(work, player, "--replay", turned_release / "project.vplay", updated).strip() == "Replay passed: 20 assertions"
+    web.check_node(Path(node), turned_release / "Web", web.replay_rows(updated.read_text()), 20)
+    revised = samples.read_text().replace("520 240 FFFFFF","360 240 FFFFFF").replace("480 300 FFFFFF","360 300 FFFFFF")
+    web.check_node(Path(node), turned_release / "Web", web.replay_rows(revised), 11, pixels=True)
+    print("Rotor rotation keys preserved, 20 input assertions and 11 simulated pixel samples passed")
+    drawing = ROOT / "examples/swell.json"
+    controller = drawing.with_suffix(".vts")
+    project = work / "swell.vproj"
+    release = work / "swell-release"
+    execute(work, cli, "check", drawing, "--script", controller)
+    execute(work, studio, "--project", drawing, controller, project)
+    execute(work, cli, "export", project, release)
+    original = json.loads(drawing.read_bytes())["objects"]
+    compiled = json.loads((release / "project.vplay").read_bytes())["objects"]
+    assert [(o["id"],o["shape"]) for o in compiled] == [(o["id"],o["shape"]) for o in original]
+    assert [o["id"] for o in compiled if o["shape"]=="group"] == ["bay"]
+    assert compiled[2]["motion"] == original[2]["motion"]
+    replay = drawing.with_suffix(".replay")
+    assert execute(work, player, "--replay", release / "project.vplay", replay).strip() == "Replay passed: 12 assertions"
+    web.check_node(Path(node), release / "Web", web.replay_rows(replay.read_text()), 12)
+    samples = drawing.with_name("swell-pixels.replay")
+    web.check_node(Path(node), release / "Web", web.replay_rows(samples.read_text()), 11, pixels=True)
+    shape_edit = work / "swell.recipe"
+    shape_edit.write_text("select-id water\nshape-point 1 out 3000 6000\n")
+    edited_swell = work / "edited-swell.json"
+    execute(work, studio, "--edit", drawing, shape_edit, edited_swell)
+    updated_project = work / "edited-swell.vproj"
+    updated_release = work / "edited-swell-release"
+    execute(work, studio, "--project", edited_swell, controller, updated_project)
+    execute(work, cli, "export", updated_project, updated_release)
+    original[2]["motion"]["shape_target"][0][5] = 6000
+    assert json.loads(edited_swell.read_bytes())["objects"] == original
+    assert execute(work, player, "--replay", updated_release / "project.vplay", replay).strip() == "Replay passed: 12 assertions"
+    web.check_node(Path(node), updated_release / "Web", web.replay_rows(replay.read_text()), 12)
+    revised = samples.read_text().replace("pixel 450 435 54DCD8", "pixel 450 385 54DCD8")
+    web.check_node(Path(node), updated_release / "Web", web.replay_rows(revised), 11, pixels=True)
+    print("Swell shape tween preserved, 12 input assertions and 11 simulated pixel samples passed")
+    drawing = ROOT / "examples/lamps.json"
+    controller = drawing.with_suffix(".vts")
+    project = work / "lamps.vproj"
+    release = work / "lamps-release"
+    execute(work, cli, "check", drawing, "--script", controller)
+    execute(work, studio, "--project", drawing, controller, project)
+    execute(work, cli, "export", project, release)
+    original = json.loads(drawing.read_bytes())["objects"]
+    compiled = json.loads((release / "project.vplay").read_bytes())["objects"]
+    assert [(o["id"],o["shape"]) for o in compiled] == [(o["id"],o["shape"]) for o in original]
+    assert [o["id"] for o in compiled if o["shape"]=="group"] == ["rack","dimmer","spare"]
+    replay = drawing.with_suffix(".replay")
+    assert execute(work, player, "--replay", release / "project.vplay", replay).strip() == "Replay passed: 18 assertions"
+    web.check_node(Path(node), release / "Web", web.replay_rows(replay.read_text()), 18)
+    samples = drawing.with_name("lamps-pixels.replay")
+    web.check_node(Path(node), release / "Web", web.replay_rows(samples.read_text()), 10, pixels=True)
+    print("Lamps groups preserved, 18 input assertions and 10 simulated pixel samples passed")
+    drawing = ROOT / "examples/prism.json"
+    controller = drawing.with_suffix(".vts")
+    project = work / "prism.vproj"
+    release = work / "prism-release"
+    execute(work, cli, "check", drawing, "--script", controller)
+    execute(work, studio, "--project", drawing, controller, project)
+    execute(work, cli, "export", project, release)
+    original = json.loads(drawing.read_bytes())["objects"]
+    compiled = json.loads((release / "project.vplay").read_bytes())["objects"]
+    assert [(o["id"],o["shape"]) for o in compiled] == [(o["id"],o["shape"]) for o in original]
+    assert [o["gradient"] for o in compiled] == [o["gradient"] for o in original]
+    replay = drawing.with_suffix(".replay")
+    assert execute(work, player, "--replay", release / "project.vplay", replay).strip() == "Replay passed: 6 assertions"
+    web.check_node(Path(node), release / "Web", web.replay_rows(replay.read_text()), 6)
+    samples = drawing.with_name("prism-pixels.replay")
+    web.check_node(Path(node), release / "Web", web.replay_rows(samples.read_text()), 9, pixels=True)
+    group = work / "group.recipe"
+    group.write_text("group duo tile bar\n")
+    grouped = work / "grouped.json"
+    execute(work, studio, "--edit", drawing, group, grouped)
+    execute(work, cli, "check", grouped, "--script", controller)
+    group_project = work / "duo.vproj"
+    group_release = work / "duo-release"
+    execute(work, studio, "--project", grouped, controller, group_project)
+    execute(work, cli, "export", group_project, group_release)
+    grouped_layers = json.loads((group_release / "project.vplay").read_bytes())["objects"]
+    assert [o.get("parent") for o in grouped_layers] == ["duo", "duo", None]
+    assert execute(work, player, "--replay", group_release / "project.vplay", replay).strip() == "Replay passed: 6 assertions"
+    web.check_node(Path(node), group_release / "Web", web.replay_rows(replay.read_text()), 6)
+    web.check_node(Path(node), group_release / "Web", web.replay_rows(samples.read_text()), 9, pixels=True)
+    group.write_text("select-id duo\nungroup\n")
+    restored = work / "restored.json"
+    execute(work, studio, "--edit", grouped, group, restored)
+    assert json.loads(restored.read_bytes()) == json.loads(drawing.read_bytes())
+    print("Prism grouped export and restored layers passed")
+    edits = work / "change-paint.recipe"
+    edits.write_text("select-id tile\ngradient vertical A028F0\nselect-id bar\ngradient off\n")
+    painted = work / "painted.json"
+    execute(work, studio, "--edit", drawing, edits, painted)
+    execute(work, cli, "check", painted, "--script", controller)
+    edited_project = work / "painted.vproj"
+    execute(work, studio, "--project", painted, controller, edited_project)
+    edited_release = work / "painted-release"
+    execute(work, cli, "export", edited_project, edited_release)
+    layers = json.loads((edited_release / "project.vplay").read_bytes())["objects"]
+    assert layers[0]["gradient"] == {"axis": "vertical", "end": "#A028F0"}
+    assert "gradient" not in layers[1] and layers[1]["opacity"] == 60
+    assert execute(work, player, "--replay", edited_release / "project.vplay", replay).strip() == "Replay passed: 6 assertions"
+    colors = web.replay_rows("pixel 550 150 2828F0\npixel 450 250 7828F0\npixel 140 250 900000\n")
+    web.check_node(Path(node), edited_release / "Web", colors, 3, pixels=True)
+    print("Prism gradients and edited export passed, including three edited Canvas samples")
     for script, count in [("inventory", 9), ("fractional", 8), ("carousel", 16), ("odometer", 13), ("steps", 12), ("vector-step", 11), ("stride", 20), ("palette-steps", 17), ("trail", 28), ("undo-steps", 27), ("acceleration", 27), ("speed-limit", 22), ("sun-clock", 30), ("shuttle", 20), ("launch-state", 19), ("local-steps", 20), ("scaled-steps", 19), ("path-sum", 19), ("local-position", 19), ("fade", 14), ("pivot", 22), ("twin-drift", 23), ("flight-crew", 20)]:
         original = (ROOT / "examples/flight.json").read_bytes()
         project = work / (script + ".vproj")

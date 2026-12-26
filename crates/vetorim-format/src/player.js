@@ -32,10 +32,15 @@ const publicCounters = [...new Set(layers.flatMap(o => (o.code?.counters ?? [])
     .filter(field => field.public).map(field => field.name)))].sort();
 let elapsed, paused, last;
 
-function path(o) {
+function path(o, pose) {
     const p = new Path2D();
     const {x: w, y: h} = o.size;
     if (o.shape === "rect") p.rect(0, 0, w, h);
+    else if (typeof o.shape === "object" && typeof o.shape.text === "string") {
+        for (const [l,t,r,b] of contours.lettering[layers.indexOf(o)]) {
+            p.rect(l*w,t*h,r*w-l*w,b*h-t*h);
+        }
+    }
     else if (o.shape === "ellipse") p.ellipse(w/2, h/2, w/2, h/2, 0, 0, 2*Math.PI);
     else {
         if (o.shape === "triangle") {
@@ -43,7 +48,7 @@ function path(o) {
             p.lineTo(0, h);
             p.lineTo(w, h);
         } else {
-            const points = typeof o.shape === "string" ? contours[o.shape] : contours.paths[layers.indexOf(o)];
+            const points = pose ?? (typeof o.shape === "string" ? contours[o.shape] : contours.paths[layers.indexOf(o)]);
             points.forEach(([x,y], i) => {
                 if (i === 0) p.moveTo(x*w, y*h);
                 else p.lineTo(x*w, y*h);
@@ -55,7 +60,10 @@ function path(o) {
 }
 
 for (const o of layers) {
-    o.path = path(o);
+    if (o.motion?.shape_target) {
+        o.poses = contours.morphs[layers.indexOf(o)].map(points => path(o, points));
+        o.path = o.poses[0];
+    } else o.path = o.shape === "group" ? null : path(o);
     if (!o.motion) continue;
     const m = o.motion;
     const zero = {x: 0, y: 0};
@@ -86,7 +94,7 @@ function sample(m) {
 function compose(o, parent, x, y) {
     if (!parent) return {};
     const [a,b,c,d,tx,ty] = parent;
-    const angle = o.rotation % 360;
+    const angle = (o.rotation % 360 + propertySample(o.motion, o.motion?.rotation_keys, 0, 1)) % 360;
     const radians = angle * (Math.PI / 180);
     const [sin,cos] = angle === 0 ? [0,1] : angle === 90 || angle === -270 ? [1,0]
         : Math.abs(angle) === 180 ? [0,-1] : angle === -90 || angle === 270 ? [-1,0]
@@ -110,12 +118,26 @@ function compose(o, parent, x, y) {
     return result;
 }
 
+function propertySample(m, keys, rest, unit) {
+    if (!keys) return rest/unit;
+    const time = m.time * 1000;
+    let left = 0, a = rest;
+    for (let i = 0; i <= keys.length; i++) {
+        const right = (i === keys.length ? 1000 : keys[i][0]) * m.period_ms;
+        const b = i === keys.length ? rest : keys[i][1];
+        if (time < right) return ((right-time)*a + (time-left)*b) / ((right-left)*unit);
+        left = right;
+        a = b;
+    }
+    return rest/unit;
+}
+
 function world(o) {
     if (o.world) return o.world;
     const parent = o.parent ? world(byId.get(o.parent)) : {matrix:[1,0,0,1,0,0],visible:true,enabled:true,alpha:1};
     const offset = o.motion ? sample(o.motion) : {x:0,y:0};
     const result = compose(o,parent.matrix,o.pos.x+offset.x+Math.round(o.shiftX),o.pos.y+offset.y+Math.round(o.shiftY));
-    result.alpha = parent.alpha*o.alpha;
+    result.alpha = parent.alpha * (o.alpha * propertySample(o.motion, o.motion?.opacity_keys, 100, 100));
     result.enabled = parent.enabled && !disabled.has(o.id);
     result.visible = parent.visible && !hidden.has(o.id) && !collected.has(o.id);
     o.world = result;
@@ -132,10 +154,23 @@ function draw() {
     for (const o of layers) o.world = null;
     for (const o of layers) {
         const {matrix,visible} = world(o);
-        if (!visible || !matrix) continue;
+        if (!visible || !matrix || !o.path) continue;
+        if (o.poses) {
+            const {time,period_ms} = o.motion;
+            const phase = Math.min(time,period_ms-time);
+            o.path = o.poses[Math.floor((phase*128 + Math.floor(period_ms/2))/period_ms)];
+        }
         ctx.setTransform(...matrix);
         ctx.globalAlpha = Math.round(o.world.alpha * 255) / 255;
-        ctx.fillStyle = o.color;
+        if (o.gradient) {
+            const horizontal = o.gradient.axis === "horizontal";
+            const fill = ctx.createLinearGradient(0, 0, horizontal ? o.size.x : 0, horizontal ? 0 : o.size.y);
+            fill.addColorStop(0, o.color);
+            fill.addColorStop(1, o.gradient.end);
+            ctx.fillStyle = fill;
+        } else {
+            ctx.fillStyle = o.color;
+        }
         ctx.fill(o.path);
     }
     ctx.globalAlpha = 1;
@@ -163,8 +198,9 @@ function restart() {
     numbers.clear();
     counters.clear();
     for (const o of layers) {
-        o.rotation = 0;
-        o.scalex = o.scaley = 1;
+        o.rotation = o.angle ?? 0;
+        o.scalex = (o.scale_x_percent ?? 100) / 100;
+        o.scaley = (o.scale_y_percent ?? 100) / 100;
         o.alpha = (o.opacity ?? 100) / 100;
         o.shiftX = o.shiftY = 0;
         for (const field of o.code?.texts ?? []) texts.set(field.name, field.initial);
@@ -250,7 +286,7 @@ function condition(branch) {
             const [, first, second] = term.split(":");
             const a = byId.get(first), b = byId.get(second);
             const p = world(a), q = world(b);
-            return p.visible && q.visible && !!p.matrix && !!q.matrix &&
+            return !!a.path && !!b.path && p.visible && q.visible && !!p.matrix && !!q.matrix &&
                 Math.max(p.left,q.left) < Math.min(p.right,q.right) &&
                 Math.max(p.top,q.top) < Math.min(p.bottom,q.bottom);
         }
@@ -512,7 +548,7 @@ function clickStage(x,y) {
     if (paused || finished()) return;
     for (let i=layers.length-1; i>=0; --i) {
         let o = layers[i];
-        if (!o.world.visible || !o.world.matrix) continue;
+        if (!o.path || !o.world.visible || !o.world.matrix) continue;
         const [a,b,c,d,tx,ty] = o.world.matrix;
         const dx = x-tx, dy = y-ty;
         if (!ctx.isPointInPath(o.path,(d*dx-c*dy)/o.world.det,(a*dy-b*dx)/o.world.det)) continue;

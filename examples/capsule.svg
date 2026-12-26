@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="540" viewBox="0 0 900 540">
+  <circle id="moon" cx="660" cy="136" r="64" fill="#FFE3A2"/>
+  <ellipse id="shadow" cx="440" cy="444" rx="114" ry="16" fill="#000000" opacity="0.6"/>
+  <polygon id="fins" points="340,380 380,270 500,270 540,380 440,342" fill="#F26450"/>
+  <rect id="engine" x="404" y="344" width="72" height="36" fill="#55BED6"/>
+  <polygon id="hull" points="440,94 500,204 500,352 380,352 380,204" fill="#F5F1DC"/>
+  <circle id="windowRim" cx="440" cy="234" r="40" fill="#182439"/>
+  <circle id="porthole" cx="440" cy="234" r="32" fill="#55BED6"/>
+  <ellipse id="glow" cx="431" cy="222" rx="10" ry="6" fill="#FFFFFF" fill-opacity="0.8"/>
+</svg>

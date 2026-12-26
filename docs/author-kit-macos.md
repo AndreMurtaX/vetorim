@@ -91,7 +91,7 @@ Open Tidepost-Web/index.html and click the sun, lighthouse lamp and ferry window
 Open Sunvault-Web/index.html or Flight-Web/index.html with the adjacent CSS and JS files in place. In Sunvault, toggle the circle and triangle, press the green arrow and click the uncovered star. In Flight, click the balloon to pause its travel or the sun to reset it. Edit the JSON and VTS files under examples. The bundled games and pages are snapshots. Rebuild to fresh paths using the commands in docs/vetorim-script.md with this folder's tools.
 
 
-Use Terminal in the folder containing this guide. The kit targets the architecture of the local Rust toolchain and Python process. Native macOS testing is pending. There are no interactive windows, Metal captures, signed application packages or universal binaries in this preview.
+Use Terminal in the folder containing this guide. The kit targets the architecture of the local Rust toolchain and Python process. The VS114 source passed headless checks on Apple Silicon. Native verification of this packaged kit is pending. There are no interactive windows, Metal captures, signed application packages or universal binaries in this preview.
 
 ## Replay the seven scenes
 

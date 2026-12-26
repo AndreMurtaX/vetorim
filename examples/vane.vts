@@ -1,0 +1,23 @@
+public class Vane {
+    public var hub:Sprite;
+    public var heading:int = 0;
+    public var stretch:int = 0;
+    public var mirror:int = 0;
+
+    public function Vane() {
+        hub.addEventListener(MouseEvent.CLICK, turn);
+        hub.bindKey(Keyboard.RIGHT);
+    }
+
+    private function turn(event:MouseEvent):void {
+        var angle:Number = hub.rotation;
+        var sx:Number = hub.scaleX;
+        var sy:Number = hub.scaleY;
+        heading = Math.round(angle);
+        stretch = Math.round(sx * 100);
+        mirror = Math.round(sy * 100);
+        hub.rotation = 0;
+        hub.scaleX = 1;
+        hub.scaleY = 1;
+    }
+}

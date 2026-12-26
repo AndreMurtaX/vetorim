@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "background": "#071522",
+  "objects": [
+    {"id":"panel","shape":"rect","pos":{"x":100,"y":100},"size":{"x":650,"y":300},"color":"#14283C"},
+    {"id":"rack","shape":"group","pos":{"x":200,"y":180},"size":{"x":300,"y":120},"color":"#FFFF00","opacity":80},
+    {"id":"amber","parent":"rack","shape":"rect","pos":{"x":0,"y":0},"size":{"x":80,"y":120},"color":"#DC8C50"},
+    {"id":"dimmer","parent":"rack","shape":"group","pos":{"x":220,"y":0},"size":{"x":80,"y":120},"color":"#FFFFFF","opacity":50},
+    {"id":"cyan","parent":"dimmer","shape":"ellipse","pos":{"x":0,"y":0},"size":{"x":80,"y":120},"color":"#78F0FA"},
+    {"id":"spare","shape":"group","pos":{"x":160,"y":150},"size":{"x":520,"y":220},"color":"#FF00FF"}
+  ]
+}

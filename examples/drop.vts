@@ -1,0 +1,14 @@
+public class Drop {
+    public var drop:Sprite;
+    public var falls:int = 0;
+
+    public function Drop() {
+        drop.addEventListener(MouseEvent.CLICK, fall);
+        drop.bindKey(Keyboard.RIGHT);
+    }
+
+    private function fall(event:MouseEvent):void {
+        drop.y += 30;
+        falls++;
+    }
+}

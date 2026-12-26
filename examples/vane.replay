@@ -1,0 +1,18 @@
+position blade 400 230
+click 470 240
+counter heading 0
+click 420 300
+counter heading 90
+counter stretch 150
+counter mirror -50
+position blade 420 200
+click 470 240
+counter heading 0
+counter stretch 100
+counter mirror 100
+restart
+position blade 400 230
+press right
+counter heading 90
+counter mirror -50
+position blade 420 200

@@ -1,0 +1,35 @@
+public class Pulse {
+    public var beacon:MovieClip;
+    public var back:Sprite;
+    public var home:Sprite;
+    public var level:int = 0;
+    public var changes:int = 0;
+
+    public function Pulse() {
+        beacon.addEventListener(MouseEvent.CLICK, hold);
+        back.addEventListener(MouseEvent.CLICK, rewind);
+        back.bindKey(Keyboard.RIGHT);
+        home.addEventListener(MouseEvent.CLICK, restore);
+        home.bindKey(Keyboard.LEFT);
+    }
+
+    private function hold(event:MouseEvent):void {
+        var base:Number = beacon.alpha;
+        level = Math.round(base * 100);
+        beacon.pause();
+        beacon.alpha = 0.4;
+        changes++;
+    }
+
+    private function rewind(event:MouseEvent):void {
+        beacon.reverse();
+        beacon.play();
+        changes++;
+    }
+
+    private function restore(event:MouseEvent):void {
+        beacon.reset();
+        beacon.alpha = 0.8;
+        changes++;
+    }
+}

@@ -1,0 +1,21 @@
+public class Marquee {
+    public var panel:Sprite;
+    public var sign:Sprite;
+    public var caption:Sprite;
+    public var letters:int = 0;
+    public var gaps:int = 0;
+
+    public function Marquee() {
+        caption.addEventListener(MouseEvent.CLICK, slide);
+        panel.addEventListener(MouseEvent.CLICK, miss);
+    }
+
+    private function slide(event:MouseEvent):void {
+        sign.x += 40;
+        letters++;
+    }
+
+    private function miss(event:MouseEvent):void {
+        gaps++;
+    }
+}

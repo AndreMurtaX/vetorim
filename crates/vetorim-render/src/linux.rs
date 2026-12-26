@@ -112,6 +112,7 @@ fn shortcut(sym: u32, shift: bool, ctrl: bool) -> Option<Input> {
         0xff09 => 9,
         0xff0d | 0xff8d if !shift => 13,
         0xff1b => 27,
+        0xff57 => 35,
         0xff50 => 36,
         0xff51..=0xff54 => sym - 0xff51 + 37,
         0xff55 => 33,
@@ -143,14 +144,11 @@ fn shortcut(sym: u32, shift: bool, ctrl: bool) -> Option<Input> {
         use vetorim_core::Arrow::*;
         return Some(Input::Arrow([Left, Up, Right, Down][(k - 37) as usize]));
     }
-    Some(
-        if shift && matches!(k,8|9|33|34|37..=40|52..=57|66..=69|71|74..=76|78|80|81|83|84|86|87|89)
-        {
-            Input::ShiftKey(k)
-        } else {
-            Input::Key(k)
-        },
-    )
+    Some(if shift && matches!(k,8|9|33|34|37..=40|52..=57|65..=90) {
+        Input::ShiftKey(k)
+    } else {
+        Input::Key(k)
+    })
 }
 
 #[derive(Default)]
@@ -666,6 +664,7 @@ mod tests {
                     selected: (frames == 2).then_some(0),
                     status: "Player test".into(),
                     figures: vec![vetorim_vector::Figure {
+                        gradient: None,
                         transform: None,
                         alpha: 255,
                         shape: vetorim_core::Shape::Rect,
@@ -783,6 +782,11 @@ mod tests {
         assert_eq!(shortcut(0xff08, true, false), Some(Input::ShiftKey(8)));
         assert_eq!(shortcut(0xff08, false, false), Some(Input::Key(8)));
         assert_eq!(shortcut(0xff08, true, true), None);
+        assert_eq!(studio_shortcut(120, 1), Some(Input::ShiftKey(88)));
+        assert_eq!(studio_shortcut(122, 1), Some(Input::ShiftKey(90)));
+        assert_eq!(studio_shortcut(114, 1), Some(Input::ShiftKey(82)));
+        assert_eq!(studio_shortcut(97, 1), Some(Input::ShiftKey(65)));
+        assert_eq!(studio_shortcut(102, 1), Some(Input::ShiftKey(70)));
         assert_eq!(studio_shortcut(121, 1), Some(Input::ShiftKey(89)));
         assert_eq!(studio_shortcut(121, 4), Some(Input::Redo));
         assert_eq!(studio_shortcut(103, 4), Some(Input::AllTargets));

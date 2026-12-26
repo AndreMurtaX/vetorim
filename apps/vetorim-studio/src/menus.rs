@@ -53,6 +53,8 @@ pub const STUDIO: Menus = &[
                 "Insert component...",
                 vetorim_render::Input::InsertComponent,
             ),
+            #[cfg(windows)]
+            ("Import SVG...", vetorim_render::Input::ImportSvg),
             ("Insert playback panel", vetorim_render::Input::InsertPanel),
             (
                 "Create playback controller",
@@ -72,6 +74,9 @@ pub const STUDIO: Menus = &[
             ("Rename layer...\tF2", Key(113)),
             ("Select next layer\tTab", Key(9)),
             ("Select previous layer\tShift+Tab", ShiftKey(9)),
+            ("Transform layer...\tShift+F", ShiftKey(70)),
+            ("Group layers...\tShift+M", ShiftKey(77)),
+            ("Ungroup\tShift+U", ShiftKey(85)),
             ("Select parent\tShift+P", ShiftKey(80)),
             ("Select frontmost child\tShift+C", ShiftKey(67)),
             ("Select next sibling\tShift+N", ShiftKey(78)),
@@ -99,11 +104,19 @@ pub const STUDIO: Menus = &[
             ("Triangle\t3", Key(51)),
             ("Diamond\tX", Key(88)),
             ("Star\tV", Key(86)),
+            #[cfg(windows)]
+            ("Add text...", vetorim_render::Input::AddText),
+            #[cfg(windows)]
+            ("Edit text...", vetorim_render::Input::EditText),
             ("Pen tool or close path\tZ", Key(90)),
+            ("Edit shape target...\tShift+Z", ShiftKey(90)),
             ("Edit path points\tY", Key(89)),
             ("Decrease opacity\t[", Key(219)),
             ("Increase opacity\t]", Key(221)),
             ("Choose fill...\tI", Key(73)),
+            ("Choose gradient end...\tShift+I", ShiftKey(73)),
+            ("Switch gradient axis\tShift+H", ShiftKey(72)),
+            ("Restore solid fill\tShift+O", ShiftKey(79)),
             ("Choose background...\tO", Key(79)),
             ("Cycle background\tH", Key(72)),
             ("Cycle color\tC", Key(67)),
@@ -118,6 +131,9 @@ pub const STUDIO: Menus = &[
     (
         "&Motion",
         &[
+            ("Track overview...\tShift+X", ShiftKey(88)),
+            ("Rotation keys...\tShift+R", ShiftKey(82)),
+            ("Opacity keys...\tShift+A", ShiftKey(65)),
             ("Animate or toggle autoplay\tA", Key(65)),
             ("Toggle smooth or linear motion\tM", Key(77)),
             ("Previous destination\tJ", Key(74)),
@@ -222,6 +238,67 @@ fn choose_colors() {
 }
 
 #[test]
+fn gradient_controls() {
+    use super::{GradientAxis, Scene, Studio};
+    let source = Scene::parse(include_bytes!("../../../examples/glass.json")).unwrap();
+    let mut s = Studio::new(source.clone()).unwrap();
+    let command = |label| {
+        STUDIO
+            .iter()
+            .flat_map(|(_, items)| items.iter())
+            .find(|(name, _)| *name == label)
+            .unwrap()
+            .1
+    };
+    let end = command("Choose gradient end...\tShift+I");
+    let axis = command("Switch gradient axis\tShift+H");
+    let solid = command("Restore solid fill\tShift+O");
+    assert_eq!(
+        (end, axis, solid),
+        (ShiftKey(73), ShiftKey(72), ShiftKey(79))
+    );
+    s.selected = Some(0);
+    s.picker = |rgb| {
+        assert_eq!(rgb, 0xffffff);
+        Ok(None)
+    };
+    s.handle(&end).unwrap();
+    assert!(s.handle(&axis).is_err());
+    s.handle(&solid).unwrap();
+    assert!(s.undo.is_empty() && s.source == source);
+    s.picker = |_| Ok(Some(0x224466));
+    s.handle(&end).unwrap();
+    assert_eq!(
+        s.engine.frame()[0].gradient.unwrap().axis,
+        GradientAxis::Horizontal
+    );
+    s.handle(&axis).unwrap();
+    s.picker = |rgb| {
+        assert_eq!(rgb, 0x224466);
+        Ok(Some(0x334455))
+    };
+    s.handle(&end).unwrap();
+    let edited = s.source.clone();
+    assert_eq!(
+        s.engine.frame()[0].gradient.unwrap().axis,
+        GradientAxis::Vertical
+    );
+    assert_eq!(s.engine.frame()[0].gradient.unwrap().end, 0x334455);
+    assert_eq!(s.engine.frame()[0].alpha, 153);
+    assert!(edited.objects[1] == source.objects[1]);
+    assert_eq!(s.undo.len(), 3);
+    s.handle(&solid).unwrap();
+    assert!(s.source == source);
+    s.handle(&Undo).unwrap();
+    assert!(s.source == edited);
+    s.picker = |_| panic!("unexpected preview dialog");
+    s.update(&[Key(32), end, axis, solid, Key(32)], 0);
+    assert!(s.source == edited && !s.preview);
+    s.handle(&Redo).unwrap();
+    assert!(s.source == source);
+}
+
+#[test]
 fn playback_shortcuts() {
     let (_, items) = STUDIO
         .iter()
@@ -262,6 +339,10 @@ fn menu_authoring() {
         Studio::new(Scene::parse(include_bytes!("../../../examples/empty.json")).unwrap()).unwrap();
     assert_eq!(item("Save paused or final frame..."), Input::Capture);
     assert_eq!(item("Export frame as SVG..."), Input::ShiftKey(86));
+    assert_eq!(item("Track overview..."), ShiftKey(88));
+    assert_eq!(item("Rotation keys..."), ShiftKey(82));
+    assert_eq!(item("Opacity keys..."), ShiftKey(65));
+    assert_eq!(item("Transform layer..."), ShiftKey(70));
     assert_eq!(item("New project"), Input::New);
     assert_eq!(item("Open source..."), Input::Open);
     assert_eq!(item("Export for web"), Key(117));
@@ -404,7 +485,11 @@ fn layer_page(studio: &super::Studio) -> vetorim_render::LayerPage {
             .skip(start)
             .take(LAYER_ROWS)
             .map(|&(i, depth)| LayerRow {
-                id: studio.source.objects[i].id.clone(),
+                id: if studio.grouping.as_ref().is_some_and(|d| d.marked(i)) {
+                    format!("+ {}", studio.source.objects[i].id)
+                } else {
+                    studio.source.objects[i].id.clone()
+                },
                 index: i,
                 depth,
                 selected: studio.selected == Some(i),
@@ -420,9 +505,81 @@ fn layer_page(studio: &super::Studio) -> vetorim_render::LayerPage {
 pub(super) fn workspace(studio: &super::Studio) -> vetorim_render::CommandBar {
     use super::Shape;
     let mut bar = command_bar(studio.preview, studio.paused);
-    if studio.vertices.is_some() {
-        bar.mode = "Points";
-        bar.hint = "Drag a point or use arrows.";
+    if studio.overview.is_some() {
+        bar.mode = "Tracks";
+        bar.hint = "Click or drag to sample a local cycle.";
+        bar.buttons = [
+            ("Start", Key(36)),
+            ("Earlier", vetorim_render::Input::Arrow(Arrow::Left)),
+            ("Later", vetorim_render::Input::Arrow(Arrow::Right)),
+            ("Prev key", ShiftKey(9)),
+            ("50%", Key(50)),
+            ("Next key", Key(9)),
+            ("Last", Key(35)),
+            ("Close", Key(27)),
+        ];
+        return bar;
+    }
+    if let Some(draft) = &studio.curve_edit {
+        let rotation = draft.curve == super::opacity::Curve::Rotation;
+        bar.mode = if rotation { "Rotation" } else { "Opacity" };
+        bar.hint = "Click the graph to add. Drag a key to move.";
+        bar.buttons = [
+            ("Apply", Key(13)),
+            ("Next", Key(9)),
+            ("Earlier", vetorim_render::Input::Arrow(Arrow::Left)),
+            ("Later", vetorim_render::Input::Arrow(Arrow::Right)),
+            (
+                if rotation { "-1 deg" } else { "Fade" },
+                vetorim_render::Input::Arrow(Arrow::Down),
+            ),
+            (
+                if rotation { "+1 deg" } else { "Raise" },
+                vetorim_render::Input::Arrow(Arrow::Up),
+            ),
+            ("Delete", Key(46)),
+            ("Cancel", Key(27)),
+        ];
+        return bar;
+    }
+    if studio.transforming.is_some() {
+        bar.mode = "Transform";
+        bar.hint = "Drag a handle or adjust with arrows.";
+        bar.buttons = [
+            ("Apply", Key(13)),
+            ("Turn", Key(49)),
+            ("Scale X", Key(50)),
+            ("Scale Y", Key(51)),
+            ("Flip X", Key(88)),
+            ("Flip Y", Key(89)),
+            ("Reset", Key(82)),
+            ("Cancel", Key(27)),
+        ];
+        return bar;
+    }
+    if studio.grouping.is_some() {
+        bar.mode = "Group";
+        bar.hint = "Choose layers. Space toggles membership.";
+        bar.layers = Some(layer_page(studio));
+        bar.buttons = [
+            ("Apply", Key(13)),
+            ("Toggle", Key(32)),
+            ("Prev", ShiftKey(9)),
+            ("Next", Key(9)),
+            ("Parent", ShiftKey(80)),
+            ("Child", ShiftKey(67)),
+            ("Sibling", ShiftKey(78)),
+            ("Cancel", Key(27)),
+        ];
+        return bar;
+    }
+    if let Some(edit) = &studio.vertices {
+        bar.mode = if edit.target { "Target" } else { "Points" };
+        bar.hint = if edit.target {
+            "Drag points. Del removes the tween."
+        } else {
+            "Drag a point or use arrows."
+        };
         bar.buttons = [
             ("Apply", Key(13)),
             ("Next", Key(9)),
@@ -474,6 +631,8 @@ pub(super) fn workspace(studio: &super::Studio) -> vetorim_render::CommandBar {
                 Shape::Triangle => "Triangle",
                 Shape::Diamond => "Diamond",
                 Shape::Path(_) => "Path",
+                Shape::Group => "Group",
+                Shape::Text(_) => "Text",
             },
             color: u32::from_str_radix(o.color.trim_start_matches('#'), 16).unwrap_or_default(),
             position: o.pos,
