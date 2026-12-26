@@ -1,0 +1,53 @@
+public class PathSum {
+    public var sun:Sprite;
+    public var basket:MovieClip;
+    public var envelope:MovieClip;
+    private var offsets:Array<int> = [4, -1, 2];
+    private var lifts:Array<Number> = Array.withCapacity(3);
+    public var dx:int = 0;
+    public var dy:int = 0;
+    public var count:int = 0;
+    public var removed:int = 0;
+
+    public function PathSum() {
+        sun.addEventListener(MouseEvent.CLICK, move);
+        sun.bindKey(Keyboard.RIGHT);
+        basket.addEventListener(MouseEvent.CLICK, drain);
+        basket.bindKey(Keyboard.LEFT);
+        envelope.addEventListener(MouseEvent.CLICK, record);
+        envelope.bindKey(Keyboard.UP);
+    }
+
+    private function add(step:int):void {
+        dx += step;
+    }
+
+    private function move(event:MouseEvent):void {
+        dx = 0;
+        for (var i:int = 0; i < offsets.length; i++) {
+            add(offsets[i]);
+            offsets[i]++;
+        }
+        var height:Number = 0;
+        for (var i:int = 0; i < lifts.length; i++) {
+            var delta:Number = lifts[i] * 2;
+            height += delta;
+        }
+        dy = Math.round(height);
+        envelope.moveBy(dx, dy);
+    }
+
+    private function drain(event:MouseEvent):void {
+        removed = 0;
+        for (var k:int = 0; k < lifts.length; k++) {
+            lifts.pop();
+            removed++;
+        }
+        count = lifts.length;
+    }
+
+    private function record(event:MouseEvent):void {
+        lifts.push(0.75);
+        count = lifts.length;
+    }
+}

@@ -1,0 +1,14 @@
+click 185 173
+advance 800
+pixel 185 173 FFF0D1
+pixel 185 315 FFE0A8
+click 185 315
+counter clicks 2
+press right
+advance 4100
+pixel 649 233 FFF0D1
+press left
+counter clicks 4
+click 740 110
+pixel 185 173 FFF0D1
+position sun 655 45

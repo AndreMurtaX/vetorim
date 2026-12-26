@@ -1,0 +1,46 @@
+counter landings 0
+press up
+counter landings 0
+advance 4100
+position panel 629 142
+press up
+counter landings 0
+press right
+position panel 676 142
+press down
+visible panel false
+press up
+counter landings 0
+press down
+visible panel true
+press up
+visible sun false
+counter landings 1
+advance 1000
+position panel 676 142
+press up
+counter landings 1
+restart
+visible sun true
+counter landings 0
+press right
+press right
+press right
+press right
+press right
+press right
+press right
+press right
+press right
+press right
+position panel 635 82
+press up
+counter landings 0
+press right
+position panel 682 82
+click 780 110
+counter landings 1
+visible sun false
+restart
+position panel 165 82
+counter landings 0

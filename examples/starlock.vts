@@ -1,0 +1,81 @@
+public class Starlock {
+    public var north:Sprite;
+    public var south:Sprite;
+    public var west:Sprite;
+    public var east:Sprite;
+    public var ship:Sprite;
+    public var goal:Sprite;
+    public var prize:Sprite;
+    public var lock:Sprite;
+    private var column:int = 0;
+    private var row:int = 3;
+
+    public function Starlock() {
+        north.addEventListener(MouseEvent.CLICK, goNorth);
+        north.bindKey(Keyboard.UP);
+        south.addEventListener(MouseEvent.CLICK, goSouth);
+        south.bindKey(Keyboard.DOWN);
+        east.addEventListener(MouseEvent.CLICK, goEast);
+        east.bindKey(Keyboard.RIGHT);
+        west.addEventListener(MouseEvent.CLICK, goWest);
+        west.bindKey(Keyboard.LEFT);
+        lock.addEventListener(MouseEvent.CLICK, unlock);
+        prize.addEventListener(MouseEvent.CLICK, claim);
+    }
+
+    // Each guard excludes the board edge and cells leading into a mine.
+    private function goNorth(event:MouseEvent):void {
+        if (row > 0
+            && !(column === 0 && row === 2)
+            && !(column === 2 && row === 3)
+            && !(column === 2 && row === 2)
+            && !(column === 4 && row === 3)) {
+            ship.moveBy(0, -100);
+            row--;
+        }
+    }
+
+    private function goSouth(event:MouseEvent):void {
+        if (row < 3
+            && !(column === 1 && row === 2)
+            && !(column === 0 && row === 0)
+            && !(column === 2 && row === 1)
+            && !(column === 2 && row === 0)
+            && !(column === 4 && row === 1)) {
+            ship.moveBy(0, 100);
+            row++;
+        }
+    }
+
+    private function goEast(event:MouseEvent):void {
+        if (column < 4
+            && !(column === 0 && row === 3)
+            && !(column === 1 && row === 2)
+            && !(column === 1 && row === 1)
+            && !(column === 3 && row === 2)) {
+            ship.moveBy(100, 0);
+            column++;
+        }
+    }
+
+    private function goWest(event:MouseEvent):void {
+        if (column > 0
+            && !(column === 2 && row === 3)
+            && !(column === 1 && row === 1)
+            && !(column === 3 && row === 2)
+            && !(column === 3 && row === 1)) {
+            ship.moveBy(-100, 0);
+            column--;
+        }
+    }
+
+    private function unlock(event:MouseEvent):void {
+        if (ship.hitTestObject(goal)) {
+            lock.visible = false;
+        }
+    }
+
+    private function claim(event:MouseEvent):void {
+        prize.collect();
+    }
+}

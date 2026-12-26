@@ -1,0 +1,12 @@
+pixel 100 100 14283C
+pixel 300 200 8C6448
+pixel 560 270 504642
+click 300 200
+pixel 300 200 14283C
+pixel 560 270 14283C
+restart
+pixel 300 200 8C6448
+pixel 560 270 504642
+press right
+pixel 300 200 14283C
+pixel 560 270 14283C

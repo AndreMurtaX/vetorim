@@ -1,0 +1,14 @@
+# Ground the balloon and buy two tickets.
+click 185 173
+pixel 185 173 FFF0D1
+click 740 110
+counter tickets 1
+click 740 110
+counter tickets 2
+click 185 173
+counter tickets 0
+advance 4100
+pixel 649 233 FFF0D1
+pixel 740 110 FFDE93
+restart
+pixel 185 173 FFF0D1

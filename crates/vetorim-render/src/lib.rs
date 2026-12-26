@@ -1,24 +1,150 @@
+#[cfg(any(windows, target_os = "linux", test))]
+struct FrameClock {
+    last: std::time::Instant,
+    suspended: bool,
+}
+
+#[cfg(any(windows, target_os = "linux", test))]
+impl FrameClock {
+    fn new(last: std::time::Instant) -> Self {
+        Self {
+            last,
+            suspended: false,
+        }
+    }
+
+    // Discard both boundaries. Even if a whole interruption fits between two
+    // frames, the host can signal it without changing the user's pause state.
+    fn tick(&mut self, now: std::time::Instant, suspended: bool, interrupted: bool) -> u64 {
+        let was_suspended = std::mem::replace(&mut self.suspended, suspended);
+        if suspended || was_suspended || interrupted {
+            self.last = now;
+            return 0;
+        }
+        let ms = (now - self.last).as_millis() as u64;
+        self.last += std::time::Duration::from_millis(ms);
+        ms
+    }
+}
+
+#[test]
+fn desktop_clock_preserves_visible_time_only() {
+    use std::time::{Duration, Instant};
+    let start = Instant::now();
+    let mut clock = FrameClock::new(start);
+    let mut step = |us, hidden, interrupted| {
+        clock.tick(start + Duration::from_micros(us), hidden, interrupted)
+    };
+    assert_eq!(step(16500, false, false), 16);
+    assert_eq!(step(33000, false, false), 17);
+    assert_eq!(step(50000, true, false), 0);
+    assert_eq!(step(10_000_000, true, false), 0);
+    assert_eq!(step(20_000_000, false, false), 0);
+    assert_eq!(step(20_016_000, false, false), 16);
+    assert_eq!(step(30_000_000, false, true), 0);
+    assert_eq!(step(30_020_000, false, false), 20);
+}
+
 pub mod bitmap;
+#[cfg(any(windows, test))]
+mod software;
+pub mod svg;
 use vetorim_core::Point;
-use vetorim_vector::Figure;
+pub use vetorim_vector::Figure;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Input {
     Down(Point),
+    ShiftDown(Point),
     Target(Point),
     TargetDrag(Point),
     Drag(Point),
     Up,
     New,
     Open,
+    #[cfg(windows)]
+    SaveComponent,
+    #[cfg(windows)]
+    InsertComponent,
+    InsertPanel,
+    BindPanel,
+    #[cfg(windows)]
+    OpenProject,
+    #[cfg(windows)]
+    NewTemplate(&'static str),
+    #[cfg(windows)]
+    AttachController,
+    #[cfg(windows)]
+    DetachController,
     Capture,
+    AllTargets,
     Undo,
     Redo,
     Key(u32),
     Arrow(vetorim_core::Arrow),
     Resize(vetorim_core::Arrow),
     ShiftKey(u32),
+    SeekTenth(u8),
+    SeekPermille(u16),
+    InspectDestination(usize),
+    SelectLayer(usize),
+    TimeMarker {
+        index: usize,
+        position: Option<u16>,
+    },
 }
 pub type Menus = &'static [(&'static str, &'static [(&'static str, Input)])];
+/// Positions are thousandths of the preview range. Each marker keeps its source index.
+#[derive(Default)]
+pub struct PreviewTimeline {
+    pub position: u16,
+    pub destinations: Vec<(usize, u16)>,
+}
+
+/// Editable local coordinates and Studio actions, independent of the scene format.
+#[derive(Clone, PartialEq, Eq)]
+pub struct Properties {
+    pub index: usize,
+    pub id: String,
+    pub parent: Option<String>,
+    pub shape: &'static str,
+    pub color: u32,
+    pub position: Point,
+    pub size: Point,
+    /// X, Y, width and height pairs, followed by fill and rename.
+    pub actions: [Input; 10],
+}
+
+mod keyframes;
+pub use keyframes::Keyframes;
+
+pub const LAYER_ROWS: usize = 6;
+#[derive(Clone, PartialEq, Eq)]
+pub struct LayerRow {
+    pub index: usize,
+    pub id: String,
+    pub depth: usize,
+    pub selected: bool,
+}
+#[derive(Clone, PartialEq, Eq, Default)]
+pub struct LayerPage {
+    pub rows: Vec<LayerRow>,
+    pub page: usize,
+    pub count: usize,
+    pub previous: Option<usize>,
+    pub next: Option<usize>,
+}
+
+/// Studio supplies labels and actions. The renderer owns screen geometry.
+#[derive(Clone, PartialEq, Eq)]
+pub struct CommandBar {
+    pub properties: Option<Properties>,
+    pub layers: Option<LayerPage>,
+    pub keyframes: Option<Keyframes>,
+    pub hint: &'static str,
+    pub mode: &'static str,
+    pub buttons: [(&'static str, Input); 8],
+}
+
 pub struct Frame {
     pub dirty: bool,
     pub active_point: Option<Point>,
@@ -35,7 +161,44 @@ mod guides;
 #[cfg(any(target_os = "linux", test))]
 mod linux;
 #[cfg(windows)]
-pub use desktop::{choose_color, choose_output, choose_source, run_with_menus};
+mod rename;
+#[cfg(windows)]
+mod script_editor;
+#[cfg(all(windows, feature = "menu-test"))]
+pub use desktop::dispatch_file_item;
+#[cfg(windows)]
+pub use desktop::{
+    choose_color, choose_component, choose_controller, choose_layer_id, choose_output,
+    choose_source, edit_script, edit_script_at, edit_script_checked, run_with_destinations,
+    run_with_menus, run_with_timeline, run_with_workspace,
+};
+#[cfg(all(windows, feature = "menu-test"))]
+pub use script_editor::exercise_draft;
+#[cfg(not(windows))]
+pub fn run_with_workspace(
+    title: &str,
+    menus: Menus,
+    mut update: impl FnMut(&[Input], u64) -> (Frame, Option<PreviewTimeline>, CommandBar),
+) -> Result<(), String> {
+    run_with_menus(title, menus, |inputs, ms| update(inputs, ms).0)
+}
+#[cfg(not(windows))]
+pub fn run_with_destinations(
+    title: &str,
+    menus: Menus,
+    mut update: impl FnMut(&[Input], u64) -> (Frame, Option<PreviewTimeline>),
+) -> Result<(), String> {
+    run_with_menus(title, menus, |inputs, ms| update(inputs, ms).0)
+}
+
+#[cfg(not(windows))]
+pub fn run_with_timeline(
+    title: &str,
+    menus: Menus,
+    mut update: impl FnMut(&[Input], u64) -> (Frame, Option<u16>),
+) -> Result<(), String> {
+    run_with_menus(title, menus, |inputs, ms| update(inputs, ms).0)
+}
 #[cfg(not(windows))]
 pub fn choose_source() -> Result<Option<std::path::PathBuf>, String> {
     Err("The open dialog requires Windows".into())
@@ -62,7 +225,7 @@ pub fn run_with_menus(
     _: Menus,
     _: impl FnMut(&[Input], u64) -> Frame,
 ) -> Result<(), String> {
-    Err("The graphical preview requires Windows".into())
+    Err("Graphical preview is unavailable on this host. Use Studio --edit or Player --replay and --svg.".into())
 }
 #[cfg(any(windows, target_os = "linux"))]
 pub mod gpu;

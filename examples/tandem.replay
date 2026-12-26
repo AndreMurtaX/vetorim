@@ -1,0 +1,24 @@
+position envelope 100 82
+position blue_envelope 564 142
+position blue_badge 638 358
+# Pause blue via its panel. Only red travels to the overlap.
+click 649 233
+advance 4100
+position envelope 564 142
+position blue_envelope 564 142
+# The overlapping red panel gets the click. Resume blue with Right.
+click 649 233
+press right
+advance 4100
+position envelope 564 142
+position blue_envelope 100 82
+position blue_stripe 138 82
+press left
+advance 4100
+position envelope 100 82
+position blue_envelope 564 142
+restart
+advance 2050
+position envelope 332 112
+position blue_envelope 332 112
+position blue_panel 397 112

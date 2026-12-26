@@ -1,0 +1,32 @@
+press right
+counter last 2
+position envelope 102 81
+press right
+counter last 3
+position envelope 105 80
+press right
+counter last 5
+position envelope 110 79
+press right
+counter cursor 4
+counter last 5
+position envelope 110 79
+press left
+counter last 5
+press left
+counter last 5
+press right
+counter last 6
+position envelope 116 78
+restart
+press left
+counter cursor -1
+press right
+position envelope 100 82
+counter cursor 0
+press right
+counter last 2
+position envelope 102 81
+restart
+counter last 0
+position envelope 100 82

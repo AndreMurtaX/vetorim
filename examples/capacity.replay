@@ -1,0 +1,20 @@
+click 185 173
+counter passengers 0
+counter seats 2
+click 185 310
+click 185 310
+click 185 310
+counter passengers 2
+click 740 110
+counter seats 3
+click 185 173
+advance 4100
+position envelope 100 82
+click 185 310
+counter passengers 3
+click 185 173
+advance 4100
+position envelope 564 142
+restart
+counter passengers 0
+counter seats 2

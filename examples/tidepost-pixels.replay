@@ -1,0 +1,15 @@
+pixel 50 50 FA9B78
+pixel 742 86 FFF3BE
+pixel 745 201 FFFAC6
+pixel 740 371 FFC575
+pixel 131 350 254A64
+click 745 201
+pixel 745 201 253151
+pixel 740 371 32788A
+click 742 86
+pixel 50 50 19294F
+pixel 702 96 B3E5EB
+pixel 745 201 FFFAC6
+advance 8000
+pixel 596 350 254A64
+pixel 740 371 FFC575

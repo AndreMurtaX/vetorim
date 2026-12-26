@@ -1,0 +1,10 @@
+press right
+pixel 260 190 843F32
+pixel 315 182 B0DEEB
+click 260 190
+pixel 260 190 B0DEEB
+pixel 315 182 843F32
+press up
+pixel 315 182 B0DEEB
+restart
+pixel 160 322 843F32

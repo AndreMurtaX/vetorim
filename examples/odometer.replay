@@ -1,0 +1,23 @@
+click 740 110
+counter nearest 0
+counter lower 0
+counter upper 1
+click 740 110
+counter nearest 1
+counter lower 0
+click 740 110
+click 740 110
+counter lower 1
+counter upper 1
+restart
+click 185 315
+click 185 315
+counter nearest 0
+counter lower -1
+counter upper 0
+click 185 315
+counter nearest -1
+restart
+click 740 110
+counter nearest 0
+counter upper 1

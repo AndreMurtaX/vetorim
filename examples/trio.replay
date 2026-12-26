@@ -1,0 +1,31 @@
+score 0 2
+click 180 270
+press left
+score 1 2
+won false
+advance 2000
+press right
+won true
+remaining 1000
+score 2 2
+position pearl 390 320
+press up
+click 450 380
+advance 4000
+remaining 1000
+position pearl 390 320
+timeout false
+restart
+score 0 2
+press up
+advance 3000
+press right
+timeout true
+won false
+score 1 2
+restart
+press right
+click 450 160
+won true
+score 2 2
+position amber 120 210

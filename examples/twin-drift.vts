@@ -1,0 +1,45 @@
+class Motion {
+    public var distance:Number = 0;
+    public var steps:int = 0;
+}
+
+class Drift extends Motion {
+    public var speed:Number = 1.25;
+}
+
+public class TwinDrift {
+    public var sun:Sprite;
+    public var basket:MovieClip;
+    private var east:Drift = new Drift();
+    private var west:Drift = new Drift();
+    public var eastSteps:int = 0;
+    public var westSteps:int = 0;
+    public var eastQuarter:int = 0;
+    public var westQuarter:int = 0;
+
+    public function TwinDrift() {
+        sun.addEventListener(MouseEvent.CLICK, advanceEast);
+        sun.bindKey(Keyboard.RIGHT);
+        basket.addEventListener(MouseEvent.CLICK, advanceWest);
+        basket.bindKey(Keyboard.LEFT);
+    }
+
+    private function advanceEast(event:MouseEvent):void {
+        east.steps++;
+        east.distance += this.east.speed;
+        east.speed += 0.5;
+        event.currentTarget.x = 675 + east.distance;
+        eastSteps = east.steps;
+        eastQuarter = Math.round(east.distance * 4);
+        westSteps = west.steps;
+    }
+
+    private function advanceWest(event:MouseEvent):void {
+        this.west.steps++;
+        west.distance += west.speed;
+        basket.x = 50 - west.distance;
+        westSteps = this.west.steps;
+        westQuarter = Math.round(west.distance * 4);
+        eastSteps = east.steps;
+    }
+}

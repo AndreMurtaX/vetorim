@@ -1,18 +1,30 @@
 # Desktop verification
 
-Windows is the current product target. Native macOS, Debian and Ubuntu runs are deferred until the shared graphics path is ready. Studio recipes, the CLI and headless Player provide an earlier smoke test when needed.
+Windows is the current product target. Native macOS, Debian and Ubuntu runs remain pending. Studio recipes, the CLI and headless Player provide an earlier smoke test when needed.
+
+## Native verification report
+
+From a source checkout with a populated Cargo cache, run `python3 -B tests/native.py target/native-run.json` on Debian, Ubuntu or macOS. Use Python 3.10 or later on Linux. On Windows x64 use `python -B tests/native.py --graphics target/windows-run.json`. Choose a fresh filename every time. The dashboard uses target/native.json for progress. The runner checks the OS architecture and both Rust host triples before running native tests and the 27 desktop replays offline. The N8 runner expects 268 assertions. It builds Starlock and Controls from Studio recipes, uses Studio --project to pair their drawings with typed controllers in temporary .vproj folders in VS41 and reopens them through the CLI. Bytecode and all three web files must match explicit scene and script exports. ControlsInput replays inherited button states separately. File comparison does not demonstrate browser rendering. On Linux, add --graphics only with X11 or XWayland and Vulkan. Omit this flag on macOS.
+
+The report records the OS version, Linux distribution where applicable, Rust release, host, quick test count and exact per-project assertion counts. The input fingerprint hashes the sorted source inventory under apps, crates, examples and tests plus Cargo.toml and Cargo.lock. Each entry contributes its ASCII relative name, a NUL byte and its binary SHA-256 digest. File bytes include line endings. The check compares inputs before and after the run. It excludes documentation, local drafts and build outputs. Compare reports only for matching input fingerprints.
+
+A null graphics field means no graphics evidence. Otherwise inspect each package's device types and backends. CPU rendering can validate pixels without proving hardware acceleration. Visible interaction stays unverified. Reports are local observations, not signed attestations. A failing run can leave a partial file if writing fails. Check the exit code before using a report.
 
 ## Evidence recorded on 2026-12-25
 
 | Platform | Rust target | Workspace check | Native execution | Window |
 | --- | --- | --- | --- | --- |
-| Windows x64 | x86_64-pc-windows-msvc | Passed | Fresh exports passed 14 Fireflies, 10 Balloon, 9 Orbit, 8 Duet, 5 Catch, 4 Signal, 3 Restart, 4 Detour, 6 Tempo, 8 Launch, 6 Rename, 6 Relay, 9 Compass, 18 Rush, 6 Skiff, 6 Beacon, 10 Pace and 10 Rewind assertions | GPU and GDI pixel and hidden-window tests passed |
+| Windows x64 | x86_64-pc-windows-msvc | Passed | Fresh exports passed 14 Fireflies, 10 Balloon, 9 Orbit, 8 Duet, 5 Catch, 4 Signal, 3 Restart, 4 Detour, 6 Tempo, 5 Reroute, 6 Flyby, 8 Launch, 6 Rename, 6 Relay, 9 Compass, 18 Rush, 17 Trio, 14 Crosswind, 13 Tandem, 6 Skiff, 6 Fleet, 6 Beacon, 10 Pace, 10 Rewind, 29 Starlock, 18 Controls and 18 ControlsInput assertions | GPU and GDI pixel and hidden-window tests passed |
 | macOS Apple Silicon | aarch64-apple-darwin | Passed from Windows | Pending | Unavailable |
 | macOS Intel | x86_64-apple-darwin | Passed from Windows | Pending | Unavailable |
 | Debian x86-64 | x86_64-unknown-linux-gnu | Shared GNU target passed from Windows | Pending | Experimental Studio and Player, unverified |
 | Ubuntu x86-64 | x86_64-unknown-linux-gnu | Shared GNU target passed from Windows | Pending | Experimental Studio and Player, unverified |
 
 The cross-check command was `cargo check --locked --offline --workspace --all-targets --target TARGET` with Rust 1.99.1. It checks the Rust sources for the chosen target. It does not link, run or exercise the graphical backend. The GNU target is one check shared by both distributions. WebAssembly is separate and unverified.
+
+## macOS command-line preview
+
+From the source root on macOS, use Python 3 and a native Rust toolchain with a system linker and populated Cargo cache. Match the Python process architecture to the Rust host (arm64 with aarch64-apple-darwin or x86_64 with x86_64-apple-darwin). Run `python3 -B tests/preview.py target/MacKit` with a fresh destination and executable temporary storage. Omit --graphics. The runner checks editable scenes, logical replays and SVG gallery output for Rush, Pace, Skiff, Fleet, Trio, Crosswind and Tandem. Follow the [Terminal walkthrough](author-kit-macos.md). To check relocation and refusal to replace an existing folder, run `cargo build --locked --offline --workspace` and then `python3 -B tests/bundle.py` from the source root. The kit is a local development build. No native Mac run has been verified.
 
 ## Native graphics runner
 
@@ -35,6 +47,10 @@ cargo test --locked -p vetorim-player rendered_projects -- --ignored --nocapture
 Replays without pixel assertions do not initialize wgpu. The experimental Linux desktop host uses X11 or XWayland for presentation. It requires an active DISPLAY, XKB detectable repeat, the fixed X11 font, a Vulkan adapter and a 24-bit TrueColor root visual with little-endian 32-bit BGRX storage. A Wayland-only session without XWayland is unsupported. Studio uses pointer input and keyboard shortcuts without native menus or file and color dialogs. The first keysym in the base keyboard group determines shortcuts. Use a layout with ASCII letters and digits on the unshifted row. The fixed-width status strip shows up to 120 ASCII characters and substitutes separators for other characters.
 
 Run `cargo test --locked -p vetorim-render hidden_studio_window -- --ignored --nocapture` with X11, Vulkan and 2, Escape and F12 available in the base keyboard group. This optional four-frame test sends an edit and close together, rejects Ctrl+Shift+F12 and Alt+Shift+F12, cancels and then explicitly discards a simulated change. It writes no project files.
+
+For a Linux color check, open a blank project and press 2 to add an ellipse. Enter I then 002ABF and Enter. Enter O then 0123DE and Enter. Verify the center and background against the inline RGB export pixel test.
+
+For a Linux modifier check, open Orbit in Studio, select the probe and press J. On X11 keyboards with AltGr mapped to Mod5, AltGr+Shift+Backspace must leave the path untouched. Shift+Backspace alone removes the chosen point. Undo restores it. Conventional Caps Lock and Num Lock should allow the same edit. Studio ignores shortcuts while Mod1, Mod3, Mod4 or Mod5 is active.
 
 For manual verification run `./target/debug/vetorim-studio examples/empty.json` from a writable checkout. Press 2, G and A. Move the ellipse by left-dragging and its destination by right-dragging. Press Space, click the moving target, restart with R, then return to editing with Space. Request close and press Esc to keep the project. Press E for a numbered .vplay export and S for a numbered .json draft. Confirm a clean close, then reopen both outputs separately. On a disposable edit only, test Shift+F12 at the unsaved changes prompt. A repeated close request alone must never discard edits. Shift+F12 ignores the conventional Caps Lock and Num Lock toggles (Lock and Mod2). Additional modifiers or pressed mouse buttons block discard.
 
@@ -64,11 +80,11 @@ Orbit checks ten pixels across nested motion, a click and restart. Fireflies che
 
 ## Studio frame capture
 
-The Windows graphics suite requires `tests::capture_stage`. It selects a temporary destination through an injected choice and renders a paused preview after ten 100 ms steps. It checks the resulting bitmap at the expected object position, its former location and a vertically reflected location. This exercises offscreen wgpu output independently of the native file dialog.
+The graphics suite requires `tests::capture_stage` on Windows and Linux. Windows injects a temporary destination. Linux dispatches the capture command in a temporary working folder. The test renders a paused preview after ten 100 ms steps. It checks the resulting bitmap at the expected object position, its former location and a vertically reflected location. This exercises offscreen wgpu output independently of the native file dialog.
 
 ## Studio and Player parity
 
-Run `cargo test --locked --offline -p vetorim-studio preview_replay` and `python -B tests/desktop.py` with cached dependencies. The first runs 18 Rush , 10 Pace and 10 Rewind assertions against Studio preview after applying the recipes. The second tests the same scripts against fresh CLI exports in Player. Studio also checks editing state after preview. Replay commands advance the clock explicitly. Separate input tests exercise nonzero frame intervals on pause, resume, restart and deadline boundaries. This checks logical playback. It does not measure visible presentation or physical input latency.
+Run `cargo test --locked --offline -p vetorim-studio preview_replay` and `python -B tests/desktop.py` with cached dependencies. The first command exercises Studio preview, including 18 Rush, 10 Pace and 10 Rewind assertions after applying the recipes. The second runs Player against fresh CLI exports. Its 268 checks include 29 Starlock, 18 Controls and 18 ControlsInput assertions. The VS40 Studio suite also runs 18 Controls motion, 18 Controls input and 94 Scoreboard checks. These use the same replay files as Player. They check the preview frame at each assertion and verify editing state after leaving preview. The 94 Scoreboard checks are separate from the 268 Player checks in the native report. Studio also checks editing state after preview. Replay commands advance the clock explicitly. Separate input tests exercise nonzero frame intervals on pause, resume, restart and deadline boundaries. This checks logical playback. It does not measure visible presentation or physical input latency.
 
 ## Experimental Linux authoring kit
 
@@ -76,9 +92,9 @@ On x86-64 Debian or Ubuntu, use a native x86_64-unknown-linux-gnu Rust toolchain
 
 ## Windows authoring kit
 
-From the workspace root, run `python -B tests/preview.py target/AuthorKit` with a fresh destination and a populated Cargo cache. The runner builds offline and copies only explicitly named files. It reconstructs Rush and Pace from packaged inputs, edits a separate copy of each source and runs both edited exports and standalone launchers from an unrelated working directory. It checks the retrieval corpus and exact file inventory. A failure may leave a partial folder. Use another fresh destination for retries. See [the kit guide](author-kit.md).
+From the workspace root, run `python -B tests/preview.py target/AuthorKit` with a fresh destination and a populated Cargo cache. The runner builds offline and copies only explicitly named files. It reconstructs Rush, Pace, Skiff, Fleet, Trio, Crosswind and Tandem from packaged inputs, edits a separate copy of each source and runs both edited exports and standalone launchers from an unrelated working directory. Each gallery image must match the reviewed SVG bytes. A separate Azure edit renames the blue balloon and verifies all five direct links, its action, the remaining source fields and 13 replay checks. A separate Lilac edit must change only the mint sail, preserve the six Fleet assertions and work through a full-stage cover. Inspect geometry and colors before revising a digest in tests/preview.py. The runner checks the retrieval corpus and exact file inventory. A failure may leave a partial folder. Use another fresh destination for retries. See [the kit guide](author-kit.md).
 
-To include offscreen graphics checks run `python -B tests/preview.py --graphics target/KitWithGraphics` with a fresh destination. Both copied launchers must report an adapter and pass their exact assertion counts. Rush checks 22 pixels and four game states. Pace checks seven pixels. The same run checks new BMP captures against freshly compiled Rush and Rewind scenes, including their headers, color channels, row order, input changes and refusal to overwrite. An intentionally wrong color in a temporary replay must produce the expected mismatch. This does not verify visible presentation. The default kit build skips adapter initialization.
+To include offscreen graphics checks run `python -B tests/preview.py --graphics target/KitWithGraphics` with a fresh destination. All seven copied launchers must report an adapter and pass their exact assertion counts. Tandem checks ten pixels and rejects a blue panel at the red crossing. Rush checks 22 pixels and four game states. Pace and Skiff each check seven pixels. Crosswind checks twelve pixels, three game states and a deliberate arrow mismatch. The kit also verifies automatic bindings on Rush by independently enumerating all 60 choices. Trio checks nine pixels and two game states. It rejects a replay that expects the uncollected star to vanish after victory. Fleet checks eight pixels and rejects a swapped sail color after a click. The same run checks new BMP captures against freshly compiled Rush and Rewind scenes, including their headers, color channels, row order, input changes and refusal to overwrite. An intentionally wrong color in a temporary replay must produce the expected mismatch. This does not verify visible presentation. The default kit build skips adapter initialization.
 
 ## Isolated source snapshot
 
@@ -90,7 +106,7 @@ On Windows x64 with Rust, the MSVC linker, Python 3.9 or later, a populated Carg
 
 For a native headless check on Debian, Ubuntu or macOS use `python3 -B tests/clean.py` with a native Rust toolchain, system linker, populated Cargo cache and writable temporary filesystem that permits execution. The runner copies the mode of each newly built executable and checks execution access before and after relocation. Ordinary examples remain data files. These hosts still need native verification. This check does not require a graphics adapter or display.
 
-The native desktop runner compares the Rush source and export inspection reports and checks its six targets and six-second limit. The authoring kit compares the Rush and Pace reports.
+The native desktop runner compares the Rush source and export inspection reports and checks its six targets and six-second limit. The authoring kit compares the Rush, Pace, Skiff, Fleet, Trio, Crosswind and Tandem reports.
 
 The script compares five bundled exports byte for byte with freshly compiled JSON, allowing checkout line endings and surrounding JSON whitespace, runs Studio recipes for Catch and Signal, reopens and recolors each, and checks the original source. The CLI builds new exports. Each playback folder contains only the copied Player executable, a scene and its test replay. The test also verifies failure with a missing scene. Temporary files are discarded after the run.
 
@@ -104,7 +120,7 @@ After the default workspace build run `python -B tests/bundle.py`. This test cre
 
 ## Native smoke test
 
-From the root of a clean checkout with Rust, a native linker, Python 3.9 or later and access to the locked crates, run `python3 -B tests/desktop.py` on Unix or `python -B tests/desktop.py` on Windows. The script prints the platform and compiler, targets the compiler host explicitly, builds the workspace, checks Fireflies, compiles a fresh game in a temporary folder and runs the actual Player. It expects failures for missing input, a missing replay and an attempted overwrite. It also drives Studio from an empty scene through Catch and Signal recipes, reopens and edits the projects, checks that existing sources remain intact, compiles both and verifies five and four playback assertions respectively. One edit replaces the Signal pause action with reset followed by play. Another changes the middle destination of Orbit with detour.recipe and checks all three stops and the return in the exported scene. Tempo assigns relative motion durations to Orbit and checks all destinations, pause, return and restart. Invalid recipe commands must leave no output. It never publishes the report. Run `cargo test --locked --workspace --lib --bins --tests` separately for the broader suite.
+From the root of a clean checkout with Rust, a native linker, Python 3.9 or later and access to the locked crates, run `python3 -B tests/desktop.py` on Unix or `python -B tests/desktop.py` on Windows. The script prints the platform and compiler, targets the compiler host explicitly, builds the workspace, checks Fireflies, compiles a fresh game in a temporary folder and runs the actual Player. It expects failures for missing input, a missing replay and an attempted overwrite. It also drives Studio from an empty scene through Catch and Signal recipes, reopens and edits the projects, checks that existing sources remain intact, compiles both and verifies five and four playback assertions respectively. One edit replaces the Signal pause action with reset followed by play. Another changes the middle destination of Orbit with detour.recipe and checks all three stops and the return in the exported scene. Reroute moves the second destination ahead of the first and removes the third. The runner checks the complete source against the expected edit and replays five positions. Tempo assigns relative motion durations to Orbit and checks all destinations, pause, return and restart. Invalid recipe commands must leave no output. It never publishes the report. Run `cargo test --locked --workspace --lib --bins --tests` separately for the broader suite.
 
 To reproduce gameplay without Python, use the following command.
 
@@ -151,3 +167,9 @@ For each platform, record OS version, architecture, graphics adapter, backend, r
 ## Local verification activity
 
 Run Status.cmd on Windows or `python3 -B tests/status.py --watch` on Linux. The panel refreshes every five seconds. Each row shows the latest reported step and its local timestamp. RUNNING LOCALLY requires a running report and a busy task lock. An abandoned report has no confirmed active worker. A passed result describes that run only. Editing, reviews and chat activity are outside the panel's scope. Run `python -B tests/test_activity.py` to probe lock handling in a temporary folder.
+
+## Windows template verification
+
+Run `cargo test --locked --offline -p vetorim-studio native_template_workflow` for hidden native dispatch, controller reload, interaction, F7 copy, reopen and F11 export. Then run `python -B tests/templates.py` after a debug workspace build for native and Node replays. Manual pointer interaction, menu appearance, browser rendering and accessibility require separate checks.
+
+Run `cargo test --locked --offline -p vetorim-studio native_script_correction` on Windows with the VS54 sources to exercise the F4 dialog for both embedded templates. The test drives controls during dialog initialization. It bypasses active window ownership and does not measure visible layout, focus changes between applications or manual pointer interaction.

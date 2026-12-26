@@ -1,0 +1,30 @@
+press right
+counter visits 1
+advance 40
+position sun 679 45
+counter turns 0
+counter crossings 2
+press right
+counter visits 1
+advance 20
+position sun 681 45
+counter turns 1
+advance 20
+position sun 679 45
+counter crossings 3
+advance 40
+position sun 675 45
+counter turns 2
+press right
+counter visits 2
+counter samples 2
+advance 120
+counter turns 4
+counter crossings 8
+position sun 675 45
+restart
+counter samples 0
+counter turns 0
+advance 60
+position sun 681 45
+counter turns 1

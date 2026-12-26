@@ -1,0 +1,54 @@
+public class Pivot {
+    public var sun:Sprite;
+    public var envelope:MovieClip;
+    public var basket:MovieClip;
+    private var factors:Array<Number> = [1.5];
+    private var cursor:int = 1;
+    private var zero:Number = 0;
+    public var heading:int = 0;
+    public var stretch:int = 0;
+    public var sign:int = 0;
+    public var hits:int = 0;
+    public var contacts:int = 0;
+
+    public function Pivot() {
+        envelope.addEventListener(MouseEvent.CLICK, turn);
+        envelope.bindKey(Keyboard.RIGHT);
+        basket.addEventListener(MouseEvent.CLICK, reflect);
+        basket.bindKey(Keyboard.LEFT);
+        sun.addEventListener(MouseEvent.CLICK, check);
+        sun.bindKey(Keyboard.UP);
+    }
+
+    private function turn(event:MouseEvent):void {
+        envelope.pause();
+        basket.pause();
+        envelope.x = 500;
+        envelope.y = 100;
+        sun.x = 310;
+        sun.y = 200;
+        event.currentTarget.rotation += 90;
+        envelope.scaleX = factors[0];
+        var angle:Number = event.currentTarget.rotation;
+        var factor:Number = this.envelope.scaleX;
+        heading = Math.round(angle);
+        stretch = Math.round(factor * 100);
+    }
+
+    private function reflect(event:MouseEvent):void {
+        envelope.scaleX *= 1024;
+        envelope.scaleY /= zero;
+        envelope.rotation = factors[cursor];
+        hits++;
+        event.currentTarget.scaleY *= -1;
+        var factor:Number = basket.scaleY;
+        sign = Math.round(factor);
+    }
+
+    private function check(event:MouseEvent):void {
+        if (sun.hitTestObject(basket)) {
+            contacts++;
+            basket.scaleX = 0;
+        }
+    }
+}

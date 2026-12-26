@@ -1,0 +1,17 @@
+click 740 110
+click 740 110
+counter points 15
+click 185 315
+counter saved 15
+click 185 173
+advance 4100
+pixel 185 173 FFF0D1
+click 185 173
+click 185 173
+click 185 173
+counter points 15
+advance 4100
+pixel 649 233 FFF0D1
+restart
+pixel 185 173 FFF0D1
+pixel 740 110 FFDE93

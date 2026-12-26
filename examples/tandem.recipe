@@ -1,0 +1,16 @@
+# Start with balloon.json. The root controls its own descendants.
+select-id envelope
+key left
+duplicate-tree blue_
+place 564 142
+destination 185 173
+key right
+fill 274D99
+# Reach the covered stripe behind the ivory panel.
+select 649 233
+select-next 649 233
+fill 55BBDD
+select-id blue_panel
+fill D4F6FC
+select-id envelope
+front-tree

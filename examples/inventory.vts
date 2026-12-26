@@ -1,0 +1,29 @@
+public class Inventory {
+    public var sun:Sprite;
+    public var basket:MovieClip;
+    private const GOLD:int = 1;
+    private var items:Array<int> = [1, 2 * 3];
+    public var score:int = 0;
+
+    public function Inventory() {
+        sun.addEventListener(MouseEvent.CLICK, earn);
+        basket.addEventListener(MouseEvent.CLICK, spend);
+    }
+
+    private function upgrade():void {
+        items[GOLD] += this.items[0];
+        items[0]++;
+    }
+
+    private function earn(event:MouseEvent):void {
+        upgrade();
+        score = items[GOLD];
+    }
+
+    private function spend(event:MouseEvent):void {
+        if (items[GOLD] >= items.length) {
+            items[GOLD] -= items.length;
+            score = items[GOLD];
+        }
+    }
+}

@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 
 #[cfg(windows)]
 const PLAYER: &str = "Play.exe";
-#[cfg(target_os = "linux")]
+#[cfg(unix)]
 const PLAYER: &str = "Play";
 const PROJECT: &str = "project.vplay";
 
@@ -16,7 +16,7 @@ fn bundled(exe: &Path) -> bool {
         {
             name.eq_ignore_ascii_case(PLAYER)
         }
-        #[cfg(target_os = "linux")]
+        #[cfg(unix)]
         {
             name == PLAYER
         }
@@ -57,7 +57,7 @@ pub fn create(input: &Path, destination: &Path) -> Result<(), String> {
         project.sync_all()?;
         let mut options = File::options();
         options.create_new(true).write(true);
-        #[cfg(target_os = "linux")]
+        #[cfg(unix)]
         {
             use std::os::unix::fs::OpenOptionsExt;
             options.mode(0o755);
@@ -67,7 +67,7 @@ pub fn create(input: &Path, destination: &Path) -> Result<(), String> {
             return Err(io::Error::other("Incomplete Player copy"));
         }
         output.sync_all()?;
-        #[cfg(target_os = "linux")]
+        #[cfg(unix)]
         {
             use std::os::unix::fs::PermissionsExt;
             if output.metadata()?.permissions().mode() & 0o100 == 0 {
@@ -96,7 +96,7 @@ fn default_selection() {
     assert!(bundled(Path::new(PLAYER)));
     #[cfg(windows)]
     assert!(bundled(Path::new("PLAY.EXE")));
-    #[cfg(target_os = "linux")]
+    #[cfg(unix)]
     for name in ["play", "PLAY", "Play.exe", "vetorim-player"] {
         assert!(!bundled(Path::new(name)));
     }

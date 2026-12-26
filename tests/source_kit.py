@@ -18,15 +18,17 @@ from preview import DATA
 
 def names():
     paths = set(inventory())
-    paths.update(("AGENTS.md", "README.md", "vetorim.md", ".gitignore", "Fireflies.cmd",
-                  "Player.cmd", "Studio.cmd", "Status.cmd", "START.md"))
+    paths.update(("tests/gallery.html", "tests/web_host.js", "tests/web_report.js", "tests/web_report_test.cjs", "tests/test_web_report.py"))
+    paths.update(("tests/FlightStudio.cmd", "tests/GridStudio.cmd", "tests/ScoreboardStudio.cmd", "tests/ControlsStudio.cmd"))
+    paths.update(("AGENTS.md", "BrowserCheck.cmd", "README.md", "vetorim.md", ".gitignore", "Fireflies.cmd", "FlightStudio.cmd",
+                  "StarlockStudio.cmd", "TidepostStudio.cmd", "Player.cmd", "Studio.cmd", "Status.cmd", "START.md"))
     paths.update(f"docs/{name}.md" for name in (
-        "architecture", "arquitetura", "continuidade", "development", "platforms",
-        "author-kit", "author-kit-linux"))
+        "architecture", "vetorim-script", "arquitetura", "continuidade", "development", "platforms",
+        "author-kit", "author-kit-linux", "author-kit-macos"))
     paths.update(("docs/rag/guide.md", "docs/rag/search.py", "docs/rag/vetorim-v1.jsonl"))
     paths.update(f"tests/{name}.py" for name in (
-        "activity", "test_activity", "bundle", "clean", "desktop", "graphics", "preview", "retrieval", "source_kit",
-        "status", "test_graphics", "test_source_kit", "validate", "verify"))
+        "activity", "test_activity", "bundle", "clean", "desktop", "graphics", "gallery", "check_gallery", "preview", "retrieval", "source_kit",
+        "status", "templates", "native", "test_native", "test_graphics", "test_source_kit", "validate", "verify", "web"))
     for extension, items in DATA.items():
         paths.update(f"examples/{item}.{extension}" for item in items.split())
     return sorted(paths)
@@ -84,7 +86,7 @@ def extract_checked(payload, files, directory):
                 raise ValueError(f"Extraction mismatch: {name}")
 
 
-def build(output, progress=lambda step: None):
+def build(output, progress=lambda step: None, *, templates=False):
     progress("Checking destination")
     if output.suffix.lower() != ".zip" or ":" in output.name or output.exists() or output.is_symlink():
         raise ValueError("Choose a fresh .zip path")
@@ -103,6 +105,12 @@ def build(output, progress=lambda step: None):
         progress("Validating extracted workspace offline")
         subprocess.run([sys.executable, "-B", "tests/validate.py"], cwd=checkout,
                        env=env, check=True, timeout=240)
+        if templates:
+            for script, step in (("templates", "Checking embedded projects and signed movement"),
+                                 ("desktop", "Running desktop replays from the extraction")):
+                progress(step)
+                subprocess.run([sys.executable, "-B", f"tests/{script}.py"], cwd=checkout,
+                               env=env, check=True, timeout=240)
     progress("Writing and verifying ZIP")
     with output.open("xb") as stream:
         stream.write(payload)
@@ -115,7 +123,9 @@ def build(output, progress=lambda step: None):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output", type=Path)
+    parser.add_argument("--templates", action="store_true",
+                        help="Also run template and desktop replays with Node and GPU access")
     args = parser.parse_args()
     with activity("source-kit") as update:
-        build(args.output, update)
+        build(args.output, update, templates=args.templates)
         update("Archive verified")

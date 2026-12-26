@@ -1,0 +1,18 @@
+click 185 173
+click 185 310
+click 185 310
+click 185 310
+counter passengers 2
+click 740 110
+counter seats 3
+click 185 173
+advance 4100
+pixel 185 173 FFF0D1
+pixel 185 315 FFE0A8
+click 185 310
+counter passengers 3
+click 185 173
+advance 4100
+pixel 649 233 FFF0D1
+restart
+pixel 185 173 FFF0D1

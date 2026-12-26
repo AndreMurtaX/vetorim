@@ -1,0 +1,34 @@
+public class SpeedLimit {
+    public var sun:Sprite;
+    public var basket:MovieClip;
+    public var envelope:MovieClip;
+    private const LIMIT:Number = Math.max(1, Math.abs(-3.5));
+    private var speed:Number = -6.25;
+    private var history:Array<Number> = Array.withCapacity(2);
+    public var magnitude:int = 0;
+    public var count:int = 0;
+
+    public function SpeedLimit() {
+        sun.addEventListener(MouseEvent.CLICK, step);
+        sun.bindKey(Keyboard.RIGHT);
+        basket.addEventListener(MouseEvent.CLICK, brake);
+        basket.bindKey(Keyboard.LEFT);
+    }
+
+    private function step(event:MouseEvent):void {
+        speed = Math.min(LIMIT, Math.max(-LIMIT, speed));
+        history.push(Math.abs(speed));
+        count = history.length;
+        magnitude = Math.ceil(Math.abs(speed));
+        envelope.moveBy(Math.round(speed), Math.floor(Math.min(2, history[0])));
+        speed += 5.25;
+    }
+
+    private function brake(event:MouseEvent):void {
+        speed = Math.max(-2, -history[1]);
+        history.fill(Math.min(1, history[1]));
+        envelope.moveBy(Math.round(speed), Math.ceil(Math.abs(history[1])));
+        magnitude = Math.ceil(Math.abs(speed));
+        count = history.length;
+    }
+}

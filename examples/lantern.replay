@@ -1,0 +1,32 @@
+# Hide a balloon whose badge is locally visible.
+click 740 110
+visible envelope false
+visible badge false
+advance 4100
+position envelope 100 82
+# The badge remains enabled, so revealing resumes flight.
+click 740 110
+visible badge true
+advance 4100
+position envelope 564 142
+# Turn off the permit and cycle the sun. Flight stays paused.
+click 649 233
+visible badge false
+click 740 110
+visible envelope false
+click 740 110
+visible envelope true
+visible badge false
+advance 4100
+position envelope 564 142
+# Restore the permit and cycle the sun again.
+click 649 233
+visible badge true
+click 740 110
+click 740 110
+advance 4100
+position envelope 100 82
+restart
+visible badge true
+advance 4100
+position envelope 564 142

@@ -1,0 +1,41 @@
+press left
+counter removed -1
+counter height -1
+press right
+counter count 1
+counter oldest 3
+position envelope 103 83
+press up
+position envelope 103 83
+press right
+press right
+position envelope 108 86
+counter count 2
+press left
+counter removed 5
+counter height 3
+counter count 1
+counter oldest 3
+position envelope 103 83
+press up
+position envelope 103 83
+press left
+counter removed 3
+counter height 1
+counter count 0
+counter oldest -1
+position envelope 100 82
+press left
+counter removed 3
+counter height 1
+position envelope 100 82
+restart
+counter removed -1
+press right
+press right
+press up
+position envelope 114 89
+press left
+counter removed 6
+counter height 3
+position envelope 108 86

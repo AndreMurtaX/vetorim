@@ -1,0 +1,70 @@
+public class Trail {
+    public var sun:Sprite;
+    public var basket:MovieClip;
+    public var envelope:MovieClip;
+    public var peak0:Sprite;
+    private var steps:Array<int> = Array.withCapacity(3);
+    private var lifts:Array<Number> = Array.withCapacity(1 + 2);
+    private var cursor:int = 0;
+    private var dx:int = 1;
+    private var dy:Number = -0.5;
+    public var count:int = 0;
+    public var heightCount:int = 0;
+    public var first:int = 0;
+    public var rise:int = 0;
+
+    public function Trail() {
+        sun.addEventListener(MouseEvent.CLICK, append);
+        sun.bindKey(Keyboard.RIGHT);
+        basket.addEventListener(MouseEvent.CLICK, shorten);
+        basket.bindKey(Keyboard.LEFT);
+        envelope.addEventListener(MouseEvent.CLICK, turn);
+        envelope.bindKey(Keyboard.UP);
+        peak0.addEventListener(MouseEvent.CLICK, erase);
+        peak0.bindKey(Keyboard.DOWN);
+    }
+
+    private function sample():void {
+        count = this.steps.length;
+        heightCount = lifts.length;
+        first = steps[cursor];
+        rise = Math.round(lifts[cursor]);
+        envelope.moveBy(steps[cursor], Math.round(lifts[cursor]));
+    }
+
+    private function append(event:MouseEvent):void {
+        steps.push(dx);
+        lifts.push(dy);
+        dx++;
+        dy += 1.25;
+        sample();
+    }
+
+    private function shorten(event:MouseEvent):void {
+        steps.pop();
+        lifts.pop();
+        first = -99;
+        rise = -99;
+        sample();
+    }
+
+    private function turn(event:MouseEvent):void {
+        if (steps.length < steps.capacity) {
+            steps.reverse();
+            lifts.reverse();
+            sample();
+        } else {
+            steps.fill(7);
+            lifts.fill(-1.75);
+            sample();
+        }
+    }
+
+    private function erase(event:MouseEvent):void {
+        this.steps.clear();
+        lifts.clear();
+        first = -99;
+        rise = -99;
+        sample();
+    }
+}

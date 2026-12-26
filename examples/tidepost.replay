@@ -1,0 +1,51 @@
+# Click through the lantern glass and turn off its reflection.
+visible sun true
+visible light true
+click 745 201
+visible light false
+# Dusk lights the tower even after a manual override.
+click 742 86
+visible day false
+visible sun false
+visible moon true
+visible light true
+position ferry 64 423
+position cabin 114 322
+advance 1000
+position ferry 82 423
+position cabin 132 314
+position window0 143 328
+# A cabin window bubbles the event to the ferry.
+click 150 340
+advance 3000
+position ferry 82 423
+position cabin 132 314
+click 150 340
+advance 7000
+position ferry 529 423
+position cabin 579 322
+position window0 590 336
+# Global pause blocks both the sky and tower controls.
+space
+click 742 86
+click 745 201
+advance 1000
+visible day false
+visible light true
+position cabin 579 322
+space
+click 745 201
+visible light false
+click 742 86
+visible day true
+visible sun true
+visible light false
+advance 8000
+position ferry 64 423
+position cabin 114 322
+click 742 86
+visible day false
+restart
+visible day true
+visible light true
+position window0 125 336

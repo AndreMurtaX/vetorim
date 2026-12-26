@@ -1,13 +1,15 @@
 # Vetorim | Development log
 
-Maintainer action — optional Cargo fetch for macOS Metal dependencies. Other development continues.  
+Maintainer action — None required. VS67 browser evidence remains independent.  
 Desktop priority — Windows first, then native macOS, Debian and Ubuntu checks. Mobile deferred.  
-Current work — Synchronize the reviewed desktop sources with GitHub at the maintainer’s request.  
-Last approval — S15, independent workspace, source ZIP and authoring kit activity.
-Latest approved Windows kit — target/VetorimPreview-S15/START.md.  
-Functional review — APPROVED. Integrity review — APPROVED.  
-Latest workspace verification — 131 quick tests and 98 assertions from thirteen retrieved workflows, build, formatting, Clippy, package graph and retrieval corpus passed.  
-Public baseline — [c839fd7](https://github.com/AndreMurtaX/vetorim/commit/c839fd7add75f70ba0bfa71594791be4aa740f7c). This is the initial baseline. Consult GitHub for the current revision.
+Current work — VS99 linear gradient rendering.  
+Next — Verify local gradients across rendering paths before adding Studio gradient controls. VS67 remains independent.  
+Last approval — VS98 authored layer opacity.  
+Workspace Studio — target/debug/vetorim-studio.exe. The portable VS66 copy predates VS68 and later language work.
+Latest approved Windows kit — target/VetorimPreview-P44/START.md.  
+VS98 functional review — APPROVED. Integrity review — APPROVED. VS67 acceptance pending.  
+Latest workspace verification — 358 quick tests and 348 assertions from 23 retrieved workflows, build, formatting, Clippy, package graph and retrieval corpus passed.  
+Public baseline — [5441a62](https://github.com/AndreMurtaX/vetorim/commit/5441a62041fa06d9a044d9b1284fb56a747bf3c9). Later changes are local.
 
 ## Protocol
 
@@ -430,3 +432,1249 @@ During isolated source checks the original workspace dashboard displayed only th
 Initial functional review APPROVED. Integrity REJECTED raw filesystem errors in the dashboard and both reviewers identified a Windows-only Studio filename. Use a fixed English diagnostic and select the native executable suffix. Cover simulated errors and both paths before repeating both reviews.
 
 Repeat functional and integrity reviews APPROVED the corrected dashboard. Five dashboard tests and two archive tests passed. Each task was observed running independently. Workspace and fresh offline extraction passed all six checks with 131 quick tests and 98 assertions across 13 examples. The 70-file Windows kit passed 56 logical assertions, 29 pixels and four game checks on RTX 3080 Vulkan, two BMP checks and the wrong-color rejection. The local 132-file source ZIP matched a second snapshot before this entry. SHA-256 46cf7bd3c3a0350cb72436ac4bedc94ec3a6028bedd9a7325cb6c084667bc9f1. Reports are local only. Native Linux and macOS execution remains pending.
+
+The maintainer requested a one-time GitHub synchronization. Verified 132 source files in the desktop clone, pushed main without force and confirmed 5441a62 and the English README on GitHub. No builds or recovery files were included.
+
+### T9 — Inspect a preview at a chosen time
+
+Ctrl+0 through Ctrl+9 in Studio preview restart and pause the whole scene at 0–90 percent of the round deadline, otherwise the selected motion period or the longest period if the selection has no track. Round down to whole milliseconds. Without a duration leave the scene untouched. Recompute from the initial state without replaying input. Show the chosen time. Preserve editing, history, saved data and Player behavior. Check weighted motion against a fresh engine, a finished game, pause and resume, missing duration, input modifiers and repeated keys. Run focused tests, workspace validation and desktop cross-checks.
+
+Both initial reviews REJECTED the missing exact elapsed time when a recovery warning replaced the paused game status. Share the paused game clock between normal and warning output. Require the warning, score, pause state and 4500 ms together after Ctrl+9, plus exact milliseconds in an untimed game.
+
+Repeat functional and integrity reviews APPROVED. The six workspace checks passed with 134 quick tests and 98 retrieved assertions. Cargo checked both Darwin architectures and x86-64 GNU/Linux from Windows. The 70-file T9 Windows kit passed 56 logical assertions, 29 pixel checks and four game checks on RTX 3080 Vulkan, both BMP cases and the wrong-color negative control. Native Linux and macOS execution and live keyboard input remain unverified.
+
+An isolated Metal dependency probe seeded with the reviewed lockfile resolved versions but still lacks objc 0.2.7 offline. The main manifests and lockfile are unchanged.
+
+### L4 — Numbered Linux Studio captures
+
+Enable Ctrl+B on the experimental Linux Studio host for paused or finished previews using the existing wgpu offscreen path. Offer the first free frame-1.bmp through frame-9999.bmp in the working folder without overwriting existing entries. Ignore modified or repeated input, preserve Windows file selection and keep Player independent. Test key mapping, seek then capture, collisions, exhaustion, failure before writing and unchanged scene state. Run focused tests, full workspace checks, Linux Clippy, desktop cross-checks and the Windows graphics suite. Native Linux remains unverified.
+
+Both reviewers REJECTED Linux capture with extra modifier bits. The functional reviewer also found capture results outside the 120-character status strip. Require Control with only optional Lock and Mod2. Test extra Shift, Mod1, Mod3, Mod4, Mod5 and button bits. Put feedback first. The first visibility regression still clipped the milliseconds unit on a limit error. Move exact time ahead of the score and require the whole time, score, pause state and result within 120 characters.
+
+Repeat functional and integrity reviews APPROVED. Five focused Rust tests and three graphics runner tests passed. All six workspace checks passed with 137 quick tests, plus three desktop target checks and Linux Clippy. The Windows graphics runner passed 25 renderer, 11 Player and 84 Studio tests including opt-in cases on RTX 3080 Vulkan. These counts overlap the quick suite. The Windows checks used hidden windows and offscreen output. Native Linux execution is pending. T9 and L4 remain local.
+
+### V9 — Portable vector snapshots
+
+The local VirtualBox inventory returned E_ACCESSDENIED. No guest was opened. Provide a desktop Player command to inspect the final stage of a replay as a static, standalone SVG without requiring a graphics adapter for logical scripts. Preserve the 900 by 540 viewport, opaque background, all five shape geometries, order, nested motion and collected-object visibility. Emit only fixed markup and numeric geometry or colors. Use shared contours. Accept only a new .svg destination. Reject wrong paths, failed assertions and existing files without replacing data. Keep BMP, Player execution, compiler isolation and the package graph intact. Check generated XML independently on fresh game and animation exports, run focused tests, workspace validation and desktop cross-checks. This is a static image, separate from V06 interactive web playback.
+
+Both independent reviews APPROVED. Corrected a test fixture that used literal backslash-n separators after the replay parser rejected its first line. The Rust shape test, Windows desktop tests including independent XML checks, six workspace checks with 138 quick tests and 98 retrieved assertions, and three cross-checks passed. The 70-file Windows V9 kit passed logical replay, GPU pixel and BMP checks on RTX 3080 Vulkan. The packaged executables produced Skiff, Rush and Pace snapshots under target/Frames-V9. XML parsing confirmed 13, six and six stage elements including the background. Browser rendering and native non-Windows runs remain unverified.
+
+### P16 — Self-contained desktop gallery
+
+Include Skiff alongside Rush and Pace in the native authoring kit with editable JSON, matching export, independent launcher and working replay. Provide three static SVG samples and reproducible logical replay inputs. Require the copied tools to regenerate them without GPU access from an unrelated working folder. Check stage geometry, object paint order, exact visible layers, collected targets, valid XML and exclusive creation. Include an invalid sample regression. Retain Rush and Pace and exercise the packaged Skiff pixel replay when graphics are requested. Verify inventory, retrieval, guides and a source snapshot. No automatic publication.
+
+Both independent reviews APPROVED. The Windows kit contains 80 files. All three projects passed 68 logical assertions across edited exports and bundled runs, 36 pixel checks and four game checks on RTX 3080 Vulkan. Both BMP cases and the wrong-color negative control passed. XML and exact gallery bytes matched. Substitute drawings were rejected. Workspace and isolated extraction passed all six checks with 138 quick tests and 98 assertions from 13 retrieved workflows. The 136-file source ZIP matched an independent snapshot before this entry. SHA-256 03de0ac50333ef9159d14bc24dcf28f33c5b0ded01de618865b8fdab7e1173e2. Native Linux and macOS remain pending. The gallery is static. Browser presentation remains unverified. No publication.
+
+### M1 — Headless macOS desktop kit
+
+Prepare a native command-line kit for Apple Silicon and Intel macOS using the existing Rust Studio recipe, CLI, Player replay and SVG paths. Reuse the exclusive Unix Play bundle with adjacent project.vplay, working independently of the current directory. Keep the native graphics switch unavailable on macOS and reject it before building or creating a destination. Require matching host OS and CPU, a dedicated English guide, inventory and RAG, all three example projects and gallery checks. Exercise layout rejection, source snapshot inclusion, Windows regression and locked offline Cargo checks for both Darwin targets and GNU/Linux. Do not claim native execution, GUI, Metal, universal binaries or release signing.
+
+M1 functional and integrity reviews APPROVED. Windows passed six workspace checks and 138 quick tests, relocated bundle checks, two source inventory tests and the 80-file kit. Both Darwin checks and Clippy passed, plus the GNU/Linux check. The 137-file source snapshot contains the macOS guide. Adapting its CLI steps to Windows yielded matching SVG bytes and six Skiff and 18 Rush assertions. Native macOS execution and Metal remain unverified.
+
+### D1 — Triangle hit geometry
+
+The rendered triangle apex uses integer half width. The normalized picking equation instead centers odd widths between pixels. Require mathematical hits on the same closed triangle as the renderer, including the apex and sloped sides. Preserve even-width geometry and expose the underlying layer outside. Check one-unit, odd, even, translated and extreme coordinates without overflow. Include a real nested game click and verify that the intended layer collects. Preserve shape formats, rendering, layer order and existing workflows. Run focused tests, workspace checks and desktop cross-checks.
+
+Reproduced the defect before editing the picking function. Both triangle_hits and triangle_nested_click selected the rear rectangle on the top vertex of a five-unit triangle. Use widened coordinate differences and bounded integer comparisons for the two edges.
+
+D1 functional and integrity reviews APPROVED. Both focused regressions now pass. Six workspace checks passed with 140 quick tests and 98 assertions across 13 retrieved workflows. All three desktop cross-checks passed. The source format and renderer are unchanged. Refresh the existing reviewed kit and source outputs under fresh names, require all three graphics replays, gallery checks, isolated offline validation and a byte-identical second source snapshot.
+
+The refreshed 80-file D1 kit passed all three launcher and gallery checks, 68 logical assertions, 36 pixel checks and four game checks on RTX 3080 Vulkan, both BMP cases and the wrong-pixel negative control. The 137-file target/Vetorim-Desktop-D1.zip passed isolated offline validation including 140 quick tests and all 98 retrieval assertions. Its bytes matched an independent snapshot before this entry. SHA-256 a928cc7727ce3b752e17a289b9857bee0e24378b81007098db7166dae5c0cfd6. An isolated writable Cargo cache confirmed that static.crates.io DNS resolution still prevents fetching missing Metal dependencies. The experimental macOS kit requires no Metal packages.
+
+## A6 — Duplicate a layer hierarchy
+
+Acceptance before implementation. Shift+D and Edit duplicate the selected subtree on Windows and Linux. Recipes accept duplicate-tree PREFIX. Append in paint order regardless of parent order, offset only the root like D, preserve external links and timing, remap internal parents and exact script targets, clear copied arrow bindings and select the new root. Keep ordinary D unchanged. Check one undo/redo, preview isolation and atomic rejection of missing selection, invalid names, collisions and overflow. Exercise a real exported scene, run quick validation, cross-check desktop targets and require both reviews.
+
+The initial compiler refactor also touched single-layer duplication and failed to compile. Restored that path. The edge test expected a downward shift even though the parent placed the root against the stage bottom. Corrected the expectation and checked local and world positions. Both A6 reviews APPROVED. Six checks passed with 143 quick tests and 98 retrieval assertions. The native Windows suite passed 148 logical assertions including six from Fleet. Both macOS targets and Linux passed cross-checks and Linux Clippy passed. The new 82-file Windows kit passed three launcher, SVG and GPU workflows, two BMP checks and the incorrect pixel control on RTX 3080 Vulkan. Linux input still needs a native run.
+
+## R6 — Self-contained Fleet retrieval and visible export
+
+Require a single searchable Fleet record containing the exact Skiff and Fleet edits in sequence from empty.json, with explicit provenance and no dependency on a previously generated project. Execute its six Player assertions from retrieved text, keep the thirteen prior examples passing, verify both sail colors and positions on GPU after independent input with a negative control, and include the workflow in desktop kits. Verify the package graph and seek two independent verdicts.
+
+Both R6 reviews APPROVED. Removed a repeated paragraph in the macOS instructions found during review. Six checks passed with 143 quick tests, 35 records and 104 assertions across 14 retrieved workflows. A separate run from the Windows kit produced byte-identical Fleet JSON, VPLAY and SVG from the merged recipe compared with the two separate Studio sessions. The 89-file kit passed 80 logical assertions, four pinned gallery images, 44 pixel samples and four game checks using RTX 3080 Vulkan, both BMP cases and deliberate Rush and Fleet color mismatches. The Fleet gallery digest was derived from the verified Skiff drawing plus four expected shapes at the paused positions. Native Linux and macOS execution and WebAssembly remain pending. No publication.
+
+## A7 — Select relatives in nested scenes
+
+Before implementation. From a selected layer use Shift+P for its parent, Shift+C for its frontmost direct child and Shift+N to cycle siblings toward the back with wraparound, including top-level layers. Provide Windows Edit commands, Linux shortcut mappings and matching select-parent, select-child and select-sibling recipe lines. Keep P, C, N and Ctrl+N intact. Ignore navigation in preview. Missing relatives must leave selection and history intact, report an error and reject invalid recipes without writing. Exercise interleaved order, covered and offstage layers, canceled modes, active stops, undo and redo, and an actual edit to a selected relative after reopening Fleet. Check Windows, cross-target compilation, RAG and both reviews.
+
+Both A7 reviews APPROVED. Six checks passed with 145 quick tests and 104 retrieval assertions. Windows native headless tests passed 148 replay assertions. The Fleet recipe changed exactly two expected colors and its invalid variant created no file. A separate three-layer recipe selected both fully covered layers without modifying their cover. Both macOS targets and Linux passed compilation checks and Linux Clippy passed. Native macOS and Linux input remain unverified.
+
+## P17 — Navigate a packaged Fleet scene
+
+Before implementation. Add a short kit exercise to select covered relatives and recolor the mint sail through Studio. Require the copy of Studio to apply the documented recipe using Fleet.json, preserve every other property and original file, compile it with the packaged CLI and verify the new color and independent motion with the packaged Player. Keep all four prior launchers and gallery digests, GPU checks and negative controls. Require both reviews.
+
+Both P17 reviews APPROVED. Windows verified 90 files, four standalone launchers, four pinned gallery images, 86 logical assertions including six from Lilac, 44 GPU pixel checks and four game assertions on RTX 3080 Vulkan, two BMP cases and both deliberate color errors. The Lilac edit preserved the original Fleet and changed only the intended sail, including under an opaque full-stage layer. Its SVG differed by one fill. Both reviewers noted that Lilac starts and ends on the same sail. Intermediate selections are tested separately by A7, including the two-color native recipe. All six workspace checks passed with 145 quick tests and 104 retrieved assertions. Earlier kits and the D1 source archive remain separate snapshots. Native Linux and macOS verification and the web host remain pending. No publication.
+
+## T10 — Edit the order of a motion path
+
+Before implementation. Shift+J and Shift+L move the active destination one place earlier or later without wrap. Shift+Backspace removes it, preserving at least one destination. Default to the last when no explicit stop is active. Keep each incoming weight with its destination, retain the closing weight and total period, and select the moved destination or the nearest successor after removal. Preserve unmodified Backspace and J/L. Expose Motion menu and Windows/Linux keys plus 1-based move-stop N earlier|later and remove-stop N recipes. Check first, middle, last, weighted, equal, preview, history and rejected boundaries. Require a real exported replay with exact positions, source preservation, RAG, quick checks, desktop cross-checks and both reviews.
+
+Both T10 reviews APPROVED. Six checks passed with 148 quick tests and 109 assertions across 15 retrieved workflows. The native headless suite passed 153 replay assertions including five probe positions in Reroute and a full source comparison. Both macOS targets, Linux and Linux Clippy passed cross-checks. The new 92-file Windows kit passed all four launcher and gallery cases, Lilac, both captures, 44 pixel samples, four game checks and both color controls. The integrity review identified a Linux input risk. Mod3 and Mod5 could accompany Shift+Backspace and still remove a destination.
+
+## L5 — Linux Studio modifier filtering
+
+Before implementation. Reproduce the extra-modifier issue in portable X11 tests. Reject Studio commands when any of Mod1, Mod3, Mod4 or Mod5 is present, including combined masks. Preserve conventional Caps Lock and Num Lock, supported Shift and Ctrl commands, ordinary pointer state, strict capture rules, close prompt and Player behavior. Validate the complete core modifier range for representative destructive, editing and capture commands. Run short checks, Linux cross-checks and two reviews.
+
+The portable test initially received ShiftKey(8) for mask 33 (Shift with Mod3). After filtering before Studio command dispatch, all 256 core modifier combinations passed. Six workspace checks passed with 149 quick tests and 109 retrieved assertions. Linux all-target Clippy passed. Both L5 reviews APPROVED. Actual X11 keyboard behavior still needs native verification. The Windows T10 kit also passed a separate five-position Reroute replay using its own Studio, CLI and Player. Its bundled guide predates the Linux-only modifier note. No publication.
+
+## T11 — Insert a destination before an existing stop
+
+Before implementation. Shift+K in Studio edit mode and the Windows Motion menu arm a right drag before the selected stop (last by default). Support Linux key mapping. Keep K append intact. Insert exactly once per gesture including before the first destination. Follow the new stop through the drag and record one undo. Preserve all original offsets, timing weights, period, scripts and parent links. Give the new leg weight 1. Check cancellation, preview isolation, history, selection changes and 16-stop limits. Add insert-stop N X Y for exact stage centers with 1-based N. Reject invalid numbers and unreachable centers without output. Validate nested positions, a weighted export and RAG replay, workspace checks, desktop cross-checks and two reviews.
+
+Both T11 reviews APPROVED. Six checks passed with 152 quick tests and 115 assertions from 16 retrieved examples. Windows native tests passed 159 replay assertions, including six Flyby positions. The full source comparison preserved the original file, and the invalid insertion wrote no output. The 94-file Windows kit passed all four launcher and gallery cases, Lilac, 44 GPU pixels, four game checks, two captures and two intentional color mismatches. Both macOS targets and Linux passed cross-checks and Linux Clippy passed. Native execution outside Windows and the web host remain pending. Refresh the local source archive in a fresh location and verify a clean offline build, exact inventory and a second byte-identical snapshot.
+
+The packaged T11 Studio, CLI and Player independently passed Flyby and sampled the yellow probe at (700, 103) on RTX 3080 Vulkan at 1600 ms. The 146-file local source archive target/Vetorim-Desktop-T11.zip passed isolated offline validation using the local Cargo cache including all 152 quick tests and 115 RAG assertions. Its bytes matched a second source snapshot before this entry. SHA-256 a2a13f147b615b1d7c1f19b02de81baaf5089ba83dc88adf6dd986296e1c2c75. No publication.
+
+## T12 — Inspect destination timing from the editor
+
+Before implementation. In edit mode, Shift+B or the Windows Playback menu opens a paused preview at the active destination of the selected autoplay track, defaulting to its last destination. Compute the cumulative share including the return in the denominator. Round to the nearest integer millisecond with half ties up. Reject times rounded to a loop edge, at or beyond a game deadline, missing motion and disabled autoplay without entering preview. Use the actual engine so ancestors and other tracks advance together. Ignore Shift+B during preview and preserve B, Ctrl+B, source, undo and redo. Verify weighted and equal timing, extreme periods, paused input, nested world positions, Windows/Linux key mapping, quick checks, cross-checks and two reviews.
+
+Both T12 reviews APPROVED. Six workspace checks passed with 156 quick tests and 115 assertions across 16 retrieved workflows. The separate Studio capture test verified the weighted Orbit probe at (450, 78) in a paused 800 ms BMP on RTX 3080 Vulkan. All three desktop cross-checks and Linux Clippy passed. The 94-file Windows kit passed four launcher and gallery cases, 86 logical assertions, 44 pixel checks, four game checks, two BMP cases and both intentional color mismatches. The previous T11 source ZIP predates this feature. Native Linux and macOS execution and web playback remain unverified. No publication.
+
+## T13 — Browse destinations during paused inspection
+
+Before implementation. From a Shift+B inspection, J/L or the existing Motion commands must jump backward/forward through the selected track with wraparound, rebuild the initial autoplay scene at each weighted arrival and remain paused. Show the stop number and elapsed time. Space must return to editing with the inspected handle selected, ready for a right drag. Ordinary previews keep their existing behavior. Stepping, resuming, restarting, inspecting from zero or seeking by tenths ends destination browsing. Reject unreachable stops without moving the preview or the return handle. Check ignored clicks and edits, nested and weighted timing, single-stop tracks, deadlines, history and document changes, quick checks, desktop cross-checks and both reviews.
+
+Both initial T13 reviews REJECTED. A recovery write failure replaced the normal preview status and hid the inspected stop number. Reproduced with a dirty Orbit scene. The warning showed PAUSED and 3200 ms without Stop 3. Preserve the number together with elapsed time and save guidance, test both directions and its removal on step, then repeat both reviews. The first target/VetorimPreview-T13 build predates this correction and is superseded.
+
+Both repeat reviews APPROVED after the warning fix. Dirty Orbit now retains Stop 3, Stop 1 and Stop 3 again with their respective timestamps while browsing under a recovery failure. Stepping removes the label. Six workspace checks passed with 161 quick tests and 115 assertions from 16 workflows. All three cross-checks and Linux Clippy passed. Studio BMP samples confirmed the probe at 800 and 2400 ms on RTX 3080 Vulkan. The corrected 94-file T13b Windows kit passed four launcher and gallery cases, 86 logical assertions, 44 GPU samples, four game checks, two captures and both negative controls. Native macOS, Linux and web verification remain pending. No publication.
+
+## G4 — Collection goals
+
+Before implementation. Allow a game to require any N distinct collectibles out of M. Add optional collection_goal to source and exports, bounded to 1 through the current collectible count. Older scenes keep all-target behavior and omit the field. A fixed goal remains fixed across additions. Refuse invalid source and compiled data and edits that leave too few targets. Score shows collected versus required. Win freezes motion and input with remaining targets visible. Timeout still wins at the deadline. Restart resets progress. Test timed and untimed games, clicks, arrows, repeated activation, history and rejection. Expose Shift+G and the Action menu, goal N and goal all recipes, and the optional field in CLI inspection while preserving total collectible counts and existing reports. Exercise a new game through Studio, CLI, Player and retrieval, plus short checks, cross-checks and independent reviews.
+
+Both initial reviews REJECTED. Explicit null selected the all-target default instead of failing. Reproduced with omitted_goal_is_distinct_from_null. Deserialize present values as unsigned integers, reserve the default for omitted fields and include null among the source and export rejection cases. Repeat all checks and reviews.
+
+Both repeated G4 reviews APPROVED after explicit null rejection. Six workspace checks passed with 164 quick tests and 132 assertions across 17 retrieved workflows. Native Windows ran 176 replay assertions including 17 for Trio, compared source and export reports, and rejected null, zero, excessive, negative, fractional and string goals. All three desktop cross-checks and Linux Clippy passed. An experimental GPU replay checked nine pixels and two game states on RTX 3080 Vulkan.
+
+## P18 — Play Trio in the desktop kit
+
+Before implementation. Add the editable Trio source, compiled game and standalone launcher. Use the packaged tools to verify both edited and original replays. Require a gallery snapshot showing the single remaining star after victory and verify its geometry independently. Sample initial, winning, frozen and restarted colors on the GPU. Reject a deliberately wrong expectation that the remaining star disappeared. Keep all existing kit and retrieval checks passing, document launch and editing on each desktop host and require both reviews.
+
+Both P18 reviews APPROVED. The Windows kit verified 103 files, five launchers and gallery images, 120 logical assertions, 53 pixel samples and six game checks on RTX 3080 Vulkan. Both BMP checks passed and all three deliberate pixel errors were rejected. The expected Trio image used a single 120 by 120 mint star translated to (390, 320) with independently scaled vertices. A separate packaged edit changed only collection_goal to 3, preserved Trio.json and passed four checks for victory on the third star. All six workspace checks passed. Native Linux and macOS execution and a web host remain pending. No publication.
+
+## G5 — Inspect game rules and keyboard coverage
+
+Before implementation. Show goal mode, required and available counts, exact deadline and collectible arrows in Studio with Shift+T and the Windows Action menu. Compute the minimum required pointer collections from distinct direct collectible bindings. Exclude animation controls. Offer Ctrl+G to restore all targets in one undoable edit. Preserve T, G, Shift+G, preview, scene data and history on inspection or redundant reset. Ignore unsupported modifiers. Include the same keyboard coverage in CLI inspect for games only, with parity for source and export. Verify Trio, Rush, no targets, binding changes, fixed versus dynamic goals, disabled timer, preview, history, bounded status length, both desktop key maps, quick checks, native tests, cross-checks and two reviews.
+
+Both initial G5 reviews REJECTED. Reproduced a Windows Ctrl+Alt+G state yielding AllTargets in the key dispatch test. Reject Alt, either side of Alt including AltGr and either Windows key before mapping shortcuts. Verify both new commands with extra modifiers and plain Ctrl+G and Shift+T. The initial G5 kit predates this correction.
+
+Both repeat G5 reviews APPROVED. The simulated Windows key states now reject both commands with Alt or Windows keys. Physical AltGr remains unverified. The native Windows suite checked 176 replay assertions and matching source and export coverage for Trio and Rush. Six checks passed on the correction with 168 quick tests and 132 retrieval assertions. All three cross-checks and Linux Clippy passed. The 29 renderer tests passed including hidden windows and fallback. The corrected 103-file G5b kit passed all five launchers and galleries, 120 logical assertions, 53 GPU samples and six game checks on RTX 3080 Vulkan, two BMP cases and three negative controls. Linux, macOS and web execution remain pending. No publication.
+
+## G6 — Automatic arrow assignment
+
+Before implementation. Studio Shift+W, the Windows Action menu and the auto-keys recipe command assign free arrows to unbound collectibles. Preserve every existing binding, including non-collection actions. Maximize the number of new bindings even with a fixed goal, then minimize the total squared stage distance from each target center at rest to the corresponding edge midpoint. Use stable layer and direction order for ties. Check a greedy counterexample, nested, overlapping and offstage targets, partial coverage, no-op history and redo, preview isolation, ordinary W and modifier guards. Report updated rules. Verify a game with a real keyboard-only win through Studio, CLI, Player and retrieval. Run quick checks, desktop cross-checks and both reviews.
+
+Both G6 reviews APPROVED. Six checks passed with 171 quick tests and 146 assertions across 18 retrieved workflows. The Windows suite passed 190 replay assertions including 14 from Crosswind. All three cross-target checks and Linux Clippy passed. Independent enumeration of all 60 options for Rush confirmed minimum distance. The original Right binding remained unchanged and only three free arrows were added, reducing required clicks from five to two.
+
+## P19 — Keyboard-only Crosswind kit
+
+Before implementation. Package editable source, export, standalone game and a pinned gallery snapshot at the midpoint of the inward leg. Verify arrow mapping from rendered target disappearance and remaining colors, victory and restart, plus deliberate wrong-key rejection. Test auto-keys on packaged Rush against all 60 possibilities, preserving the source and existing bindings. Keep previous kit checks, update docs and retrieval, run workspace checks and require both reviews.
+
+Both P19 reviews APPROVED. The 112-file Windows kit passed six launcher and gallery cases, 148 logical assertions, 65 GPU samples and nine game checks on RTX 3080 Vulkan, two BMP cases and four negative controls. The Crosswind SVG matched independently calculated positions and vertices at 800 ms. The packaged Rush assignment matched the optimum over all 60 options and preserved unrelated fields and source bytes. All six workspace checks passed. Refresh the source archive under a new name. Require the new bindings module, both new games, clean offline extraction, full validation and exact byte comparison before recording the digest. Native Linux and macOS execution and web support remain pending. No publication.
+
+The 155-file local source archive target/Vetorim-Desktop-P19.zip includes the bindings module and both new game workflows. It passed isolated offline validation with the local Cargo cache including 171 quick tests and 146 retrieved assertions. A second snapshot matched its exact bytes before this entry. SHA-256 080b13b2bcc4961eee7d7e71bc9a11a6f60db4db4405f2469d7912b46a244ac1. No publication.
+
+## V10 — Studio vector frame export
+
+Acceptance before implementation. Shift+V and the Windows File menu save the paused or finished stage as static SVG, including world motion and current visibility, without GPU readback. Preserve plain V and Ctrl+B. Require exclusive new files, safe cancellation and extension checks, independent Linux numbering, unchanged history, recovery, score and inspection. Test rejected edit and running captures, paused orbit, victory, collisions, keyboards and menu routing. Run focused tests, workspace checks, cross-checks and independent reviews.
+
+V10 functional review APPROVED. Integrity review APPROVED. Paused Orbit geometry, collected object omission, extension handling, cancellation, exclusive creation, numbering, edit and running rejection, key and menu tests passed. Workspace validation passed in 23.4 seconds with 172 quick tests and 146 retrieved assertions. Explicit Windows GPU capture regression passed. Both Darwin targets and GNU Linux cross-checked, including Linux Clippy. Windows file selection was simulated. Native Linux pending. P19 predates this shortcut.
+
+## A8 — Group stacking
+
+Acceptance before implementation. Shift+Page Up or Shift+Page Down moves a selected layer and all descendants to the front or back as one stable block. Keep each partition in paint order even when a child precedes its parent. Preserve selection by identity, world positions, external scripts and keys. Keep single-layer Page Up and Page Down behavior. Include menu and recipe commands, reject missing selection and leave preview unchanged. Check overlapping hits, undo, redo, no-op history, native mappings and retrieved instructions. Run focused tests, full checks and both reviews.
+
+A8 functional review APPROVED. Integrity review APPROVED. The two Fleet variants under target/stack-1pce3vyz each passed six Player checks. Verified the exact source permutations, original input bytes and SVG sail order in both directions. The workspace passed 174 quick tests and 146 retrieved assertions in 24.2 seconds plus both Darwin and GNU Linux cross-checks and Linux Clippy. Native Linux input remains pending.
+
+## Retrieval — Exact compound commands
+
+Observation before changes. Searching front-tree or back-tree ranks Fleet duplication above the relevant parent guide because the tokenizer drops hyphens. Require exact hyphenated and shortcut matches to rank above partial matches, preserving case insensitivity, ties, ordinary queries, the top-three bound, schema and reviewed sources. Check front-tree, back-tree, duplicate-tree, auto-keys, Shift+V, Shift+W and Ctrl+B, unknowns, accidental substrings, workflow retrieval and the full local suite.
+
+Initial functional and integrity reviews REJECTED. The ASCII compound expression falsely promoted partial commands touching Unicode letters. Switched to complete Unicode word segments with NFC normalization and protected combining marks. Added regressions for both edges, non-Latin letters, decomposed marks, numeric suffixes and ranking against Fleet.
+
+Re-review functional APPROVED and integrity APPROVED. The six workspace checks passed in 15.7 seconds, including 174 quick tests and 146 retrieved assertions. Checked 102,076 prefix and suffix cases over alphanumeric characters and marks in the Unicode Basic Multilingual Plane. All passed. Rankings for 55 ordinary titles and IDs matched the previous scoring function on the current corpus. The P19 kit and source archive predate these changes. Use the workspace build for the new features.
+
+## A9 — Select and drag through overlapping layers
+
+Before implementation. Shift+left click in Studio edit mode cycles hits at the pointer from front to back with wraparound. Start at the front when selection is absent or outside the hit set. Allow dragging the reached layer in one undoable gesture. Preserve paint order, plain clicks, action and parent assignment, preview and Player behavior. Use stage-space shape tests including nested geometry. Ignore collected layers. Add select-next X Y in recipes with an error for no hit. Verify selection without edits, history, drag, wrap, gaps, misses, bindings, native input mappings, exported Player replay, docs, retrieval, full checks and two reviews.
+
+A9 functional APPROVED. Integrity APPROVED. The initial retrieval subprocess failed during overlapping local checks. Cause unconfirmed. The isolated rerun passed 146 assertions, and a sequential workspace rerun passed all six checks in 16 seconds. 178 quick tests passed, plus all 30 renderer tests with graphics enabled. Both Darwin targets, GNU Linux and Linux Clippy passed cross-checks. In target/covered-8j282y2h only the stripe changed, Balloon passed ten assertions, three Vulkan samples passed on the RTX 3080 and a missed selection produced no file. Pointer events simulated. Native Linux pending.
+
+## P20 — Tandem authoring kit
+
+Acceptance before edits. Use Balloon as a base, duplicate a hierarchy, recolor a covered stripe with select-next, reverse the second route and stack the original in front. Demonstrate independent click and arrow controls, inherited motion, overlap, restart and a deliberately wrong color rejection. Deliver editable sources, a pinned gallery SVG, bundled Player, recipe, logical and pixel replays, English guides and retrieved workflow. Verify unchanged base, edit and bundle parity, all seven launchers, GPU checks, source inventory, full workspace and two reviews.
+
+The first Tandem gallery test used linear positions at 1025 ms. It failed at x=168 instead of 216. The inherited smooth cosine moves each balloon by 68 × 9 pixels at one eighth of the period. Corrected both expected coordinates and inspected all 16 balloon elements before pinning the SVG. The 13 position checks and ten GPU samples passed. Source inventory includes all four new inputs. The unchanged scenery and original objects were compared against Balloon, with only the intended Left binding added to the red group.
+
+P20 functional APPROVED. Integrity APPROVED. Workspace checks passed in 20.4 seconds with 179 quick tests, 40 retrieval records and 159 assertions from 19 workflows. Fresh Windows exports passed 203 logical assertions. Both Darwin targets and GNU Linux cross-checked, Linux Clippy passed. The local Windows debug kit target/VetorimPreview-P20 passed in 27.2 seconds with 121 files, seven launchers, 75 Vulkan pixel samples and nine state assertions on NVIDIA GeForce RTX 3080, two BMP captures and five deliberate mismatches. A separate copy omitting front-tree failed both logical line 13 and pixel line 8 as intended. Tandem.vplay and Tandem/project.vplay SHA-256 5af487f977c11e1ef7c04604ca99acad840183431fb183452a44d7b5ebebbc87. All 159 source inputs enumerated. The last separately packaged source ZIP remains P19. Visible interactions and native Linux and macOS runs pending. No publication.
+
+## D2 — Desktop playback during minimization
+
+Observed before implementation. Windows already skips painting an iconic window but still updates time. The X11 loop keeps rendering after unmap. Both continue when focus changes. Freeze elapsed time and skip idle updates and drawing while minimized (X11 UnmapNotify). Discard transition intervals, including a rapid hide and restore, without changing explicit pause or restart state. Keep visible unfocused playback running. Preserve input batches and close prompts. Exclude Windows menu, dialog and interactive move time, including canceled close. Preserve fractional milliseconds on ordinary frames. Verify deterministic clock transitions, hidden Windows regressions, timed game behavior, cross-checks and full workspace. Native minimize and restore gestures require separate evidence.
+
+D2 functional APPROVED. Integrity APPROVED. All six checks passed in 27.9 seconds, including 180 quick tests and 159 retrieved assertions. All 31 renderer tests including hidden Windows dialogs and window notifications, fallback and GPU regressions passed. Simulated minimize and move notifications and a zero-time Player update with one millisecond remaining. Both Darwin targets, GNU Linux and Linux Clippy passed cross-checks. Actual window gestures and native Linux execution remain unverified.
+
+## A10 — Rename a layer in Windows Studio
+
+Acceptance before implementation. F2 and the Windows menu open an owned modal editor initialized with the selected ID. Edit mode only. Cancel leaves the document untouched. Reject invalid, duplicate and oversized names without truncation, including pasted text. A valid change updates parent links, click targets and self-collection programs with one undo step. Keep selection, keys, motion, save/export capability and recipe compatibility. Check native controls with automated accept and cancel, shortcut guards, no-op, undo and redo, unchanged preview, serialized limits, full workspace and cross-checks. Keep user IDs unchanged unless explicitly edited.
+
+A10 functional APPROVED. Integrity APPROVED. Fixed a missing Default implementation for the large response buffer by replacing the cell explicitly and switched template packing to as_chunks after Clippy feedback. The native Windows control test verified prefill, cancel, lengths 64 and 65 and multiline input. Four Studio rename tests passed, including the 2 MB failure, recovery, history and exported arrow playback. Workspace checks passed in 29 seconds with 183 quick tests and 159 retrieved assertions, plus 32 renderer tests with graphics, Darwin and Linux cross-checks and Linux Clippy. Automated control messages were used. A physical paste and visible dialog walkthrough remain unverified.
+
+## P21 — Refreshed desktop kit and source archive
+
+Acceptance before packaging. Include D2 and A10, the seven P20 projects and updated Windows walkthrough. Exercise a renamed Tandem hierarchy through the copied tools. Compare exact changes, verify both original and renamed replay behavior, and reject duplicate IDs without output. Run the full graphics kit, validate the source ZIP from an isolated offline checkout and compare its bytes with a second snapshot before logging outcomes. No publication.
+
+P21 functional APPROVED. Integrity APPROVED. All seven Windows launchers, their edited variants and gallery images passed in the 121-file debug kit. Azure passed 13 replay assertions, exact source comparison and duplicate rejection, with the original bytes intact. The graphics run passed 75 pixel samples and nine state checks on NVIDIA GeForce RTX 3080 Vulkan, two BMP checks and five negative cases. Kit verification took 34.4 seconds. The 160-file source archive target/Vetorim-Desktop-P21.zip passed isolated offline validation in 72.5 seconds using the local Cargo cache, including 183 quick tests and 159 checks in 19 retrieved workflows. SHA-256 79256103c8ed81b294c04928cdd4d0c1a27b9987f55a8b5c78b9b363c2cb2e97. A second snapshot matched its bytes before this outcome entry. Both reviewers verified the archive. No publication. Physical F2 typing, clipboard paste and minimize gestures, native macOS and Linux execution and web playback remain unverified.
+
+## L5 — Open local projects in experimental Linux Studio
+
+Before editing. Ctrl+O on a clean edit session lists regular visible JSON files directly in the launch directory, in deterministic order. Show an unambiguous name and navigation hints within the 120-character X11 strip. Support arrows, Enter, Esc and wraparound. No directory changes, symlink traversal or external tools. Prevent unrelated edits during selection and ignore trailing inputs on open, rejection or cancellation. Preserve dirty and recovered scenes, history and recovery associations on failure. Recheck the file at confirmation. Reuse existing open validation and recovery switching on success. Test selection and input isolation, missed or invalid files, clean and dirty states, X11 controls, recovery and a full local validation plus cross-checks. Native X11 input remains pending.
+
+First functional and integrity reviews REJECTED. Absolute paths could follow a substituted parent symlink even with O_NOFOLLOW on the file. The chooser now enumerates the process working directory and opens its direct relative entries. It compares the launch path before listing, before confirmation and after reading. Isolated the browser tests in a child process, added a changed-path regression and a Linux-only replacement symlink case.
+
+L5 re-review functional APPROVED. Integrity APPROVED. All six checks passed in 21.6 seconds with 187 quick tests and 159 retrieved assertions. Both Darwin targets and GNU Linux cross-checked. Linux Clippy passed. Simulated chooser and X11 modifier tests passed on Windows, including cancellation, invalid and missing files, changed directory, undo history, stale input isolation and recovery. Linux-specific symlink tests compiled but await native execution. The Linux-only libc declaration reuses the locked version without adding any packages.
+
+## L6 — Exact colors in experimental Linux Studio
+
+Acceptance before edits. Offer a keyboard RGB editor using the X11 status strip for I (selected fill) and O (stage background). Show the current color and six-digit input. Enter applies a complete valid value once, Esc cancels, Backspace corrects input. Prevent truncated values and unintended edits from commands, mouse and trailing input batches. Preserve preview, selection, redo and history on cancellation, rejection or no change. Keep Ctrl+O and ordinary Windows dialogs working. Verify stage and layer colors, source and export, Player pixels, controls, full workspace and cross-checks.
+
+The first L6 guide update repeated Ctrl+O in the color section and ranked it above the file chooser. The existing retrieval check caught it. Removed the unrelated mention from the indexed color section and added an independent RGB query check. A separate Windows pipe encoding failure was reproduced for non-ANSI search results. Pending a dedicated fix.
+
+L6 functional APPROVED. Integrity APPROVED. Workspace passed in 26.4 seconds with 188 quick tests and 159 retrieved assertions. Both Darwin targets and GNU Linux cross-checked, including Linux Clippy. Three runner checks passed. Windows graphics checks passed with 33 renderer, 11 Player and 125 Studio tests on RTX 3080 Vulkan, including exported center and background colors. Simulated inline editing on Windows does not establish native Linux support.
+
+## Retrieval — UTF-8 pipes and JSON query output
+
+Before editing. Windows search output redirected into a pipeline failed on the right arrow character with the cp1252 codec. The status log also showed corrupted punctuation. Require valid UTF-8 from redirected search and status commands, stable text formatting and an optional --json query returning the same ordered records as the library API including source, version and text. No matches must return an empty array. Reject a missing JSON query and conflicting --json/--jsonl options. Preserve full JSONL generation, interactive use, workflow order and kit compatibility. Exercise forced cp1252 and ASCII subprocess pipes and full checks.
+
+UTF-8 and JSON search functional APPROVED. Integrity APPROVED. All six workspace checks passed in 21 seconds. Verified forced cp1252 and ASCII pipes, exact text and ordered records, invalid arguments, empty results and status output. PowerShell ConvertFrom-Json returned Tandem first for overlapping balloons. In a temporary relocated kit layout the JSON query returned the expected Tandem record and the regenerated JSONL matched byte-for-byte. The source inventory now lists 161 files. P21 predates L5, L6 and JSON query output. Native Linux and macOS and web execution remain pending. No publication.
+
+## D3 — Native desktop verification reports
+
+WSL and VirtualBox inventory returned E_ACCESSDENIED. The Docker desktop Linux endpoint was absent. No guest ran and no settings were changed. Before implementation, require a single offline command to verify native OS, architecture and Rust host agreement, run quick native tests and all 24 desktop workflows with exact replay counts, record a reproducible source fingerprint and optionally require native graphics evidence. Distinguish headless, offscreen and untested visible interactions. Keep local output exclusive, show dashboard activity, reject missing checks and changed inputs without a passing report. Test mismatches, report collisions, truncated output, changing inputs and a real Windows report. No paths or machine names in reports. Include the scripts in source kits and update retrieval and guides.
+
+D3 functional and integrity REJECTED initially. Windows machine detection returned an empty string so native Windows checks now use IsWow64Process2. Both reviewers found that activity could overwrite the requested dashboard path. The functional review also found partial and filtered summaries passed. Added CLI preflight and tests for all reserved reports, 16 complete suite summaries and no filtered tests. Both reviewers APPROVED the correction. Windows x64 target/windows-d3b.json matched its inputs, 188 tests, 203 assertions over 24 workflows and three discrete Vulkan checks in 22.7 seconds. All six workspace checks passed. Visible interaction and non-Windows execution remain unverified.
+
+## VS1 — Separate behavior from scene design
+
+The maintainer prioritizes a formal ActionScript 3 inspired language over packaging. Before editing, require a documented grammar, type and linking rules, an external UTF-8 .vts class with typed scene fields, constructor listeners, typed methods and calls controlling other objects. Author a behavior-free scene in Studio format, check and build it with a separate script, replay through the unchanged Player and prove independent replacement of behavior. Require useful source diagnostics, bounded compilation, rejection of unresolved or mistyped names, duplicate bindings, invalid handlers, mixed inline behavior and output collisions. Preserve V05, existing exports and CLI syntax. Include tests, architecture and RAG. Distinguish proposed media and GUI contracts from implemented capabilities.
+
+VS1 initially REJECTED by both reviewers because an incomplete --script option could create a legacy output file. Added early option checks and isolated regression coverage. Functional APPROVED and integrity APPROVED after correction. Workspace passed all six checks in 21.2 seconds. 192 quick tests, 13 Flight assertions and one independent behavior replacement assertion passed with byte-identical visual source. The maintainer requested ECMA-262 5.1 semantics with strong types and a browser target. The language contract distinguishes current support from future expression semantics. Studio script attachment, richer control flow, media and widgets remain pending.
+
+## W1 — Browser export
+
+Before editing, require an offline HTML/CSS/JavaScript export of a validated program from scripted input, existing source or .vplay. Keep files local and exclusive. Do not evaluate arbitrary script source or depend on a server. Test Flight and Fireflies with the existing replay assertions, including positions, event routing, pause, collection, victory and restart. Check rejected input and collisions, keyboard input, weighted tracks and timeout where feasible. Check actual browser execution when available. Document V06 tradeoffs, evidence and limitations. Preserve the native path and package graph.
+
+W1 functional APPROVED and integrity APPROVED for offline export and logic. All six workspace checks passed in 149.8 seconds, including 192 quick tests and the retrieved workflows. tests/web.py with Node 22 checked 80 assertions across Flight, Fireflies, Orbit, Rush, Pace, Tempo and Rewind including clicks, key bindings, pause, timing, collection, restart and nested movement. Invalid binding and directory collision tests passed. The Node host simulates path hits and events. No pixel or layout verdict is inferred. Chrome headless failed to launch Crashpad and Edge timed out after 15 seconds. The embedded browser restricted file URLs. No security settings changed. Browser verification pages are available locally under target/web-w1/index.html. Playable exports are under target/Flight-Web and target/Fireflies-Web. No publication. Next priorities are typed expressions and persistent behavior, linking scripts to Studio preview and verifying real browser rendering. GUI controls and audiovisual components remain proposed.
+
+## VS2 — Studio script preview
+
+Before implementation, require explicit script attachment at startup, a bounded UTF-8 controller snapshot, typed linking against current visual IDs on every preview entry including destination inspection and on export. Keep editor JSON, recovery and history separate from code. Reject missing, incompatible and mixed behavior without starting a misleading preview or writing a broken export. Preserve preview transport, allow clean exit, clear attachments on document replacement, and keep legacy workflows and CLI output equivalent. Test Flight clicks and nested movement, edit and relink errors, output and input isolation, argument handling and ordinary workspaces. Update docs and retrieval.
+
+VS2 first functional review approved, integrity REJECTED. Left after a failed preview could edit the scene and clear the diagnostic. Discarded remaining input in that batch for failed linked Space and Shift+B entries. The regression checks both keys followed by Left and Undo. Both reviewers APPROVED the fix. Three targeted controller tests passed. All six checks passed in 21.1 seconds, including 195 quick tests. Studio snapshots one controller per launch. Visual JSON must validate independently in Studio. No live script editor or visible window verification yet.
+
+## VS3 — Branch on a typed MovieClip property
+
+Before editing, add an if/else handler reading a MovieClip.playing Boolean once at dispatch. Permit distinct nonempty call lists in either arm with a combined limit of 16. Reject untyped conditions, Sprite receivers, empty branches, collection in branches and malformed or unresolved compiled conditions, including unreachable targets. Preserve old serialization, validate before playback, keep the compiler out of Player and inspect both arms in CLI. Verify changing state across clicks, restart and parent routing in a new scripted example on Studio, native Player and Node. Keep JS source execution disabled. Update grammar, examples and RAG.
+
+VS3 both reviews initially REJECTED. Derived Serde struct decoding also accepted positional arrays. Required named maps at program, branch and both instruction list boundaries, with malformed array regressions. Both reviewers APPROVED the correction. All six checks passed in 33 seconds with 199 quick tests. The new Mooring controller shares Flight visuals. Studio tested parent clicks, both arms and restart. Native Player passed 8 Mooring assertions and Node passed 88 logic assertions across eight projects, including Mooring. Local outputs are target/mooring-vs3.vplay and target/Mooring-Web/index.html. Cross-checks passed for both Darwin targets and Linux x64 before and after decoder hardening. Non-Windows native execution and actual browser display remain unverified. The language still lacks mutable user state and general arithmetic. Prioritize controller state and iteration within Studio. No publication.
+
+## VS4 — Boolean controller state
+
+Before editing, support up to 32 typed private Boolean fields with explicit literal initializers, true/false assignments, self-negation and a Boolean field as an if/else predicate. Keep one condition evaluation per event and the combined 16-statement budget. Share state across handlers within one playback only. Restore initializers on restart and fresh preview. Never save live values into visual JSON, compiled exports or other sessions. Reject conflicting, missing, malformed and over-limit bytecode declarations and type errors. Preserve older programs, inline syntax and V05. Exercise a two-listener animation in Studio, Player and the Node web host, both initial values, pause, restart and independent instances. Update inspect, documentation and retrieval.
+
+VS4 functional APPROVED and integrity initially REJECTED. Malformed bytecode could declare a reserved identifier such as true. Compiler and bytecode now share one identifier check. Regression tests cover matching reserved targets and declarations. Both reviewers APPROVED the fix. All six checks passed in 34.2 seconds, including 202 quick tests. Clearance exercised 12 native assertions and the Node host passed 100 assertions across nine exports. Studio verified independent sessions and export isolation. Inspect reported the false initializer, nine instructions and three listeners. Local outputs are target/clearance-vs4.vplay and target/Clearance-Web/index.html. Browser rendering remains unverified.
+
+## VS5 — Reload and preview the attached controller
+
+Before implementation, make F5 read the originally attached script again and launch a fresh preview of the current drawing, from either preview or editing. Accept new text only after bounded reading, successful linking and engine creation. Missing files, bad UTF-8, syntax or binding errors must leave the previous snapshot, visual and runtime state, selection, history and saved data intact. Show a useful error, discard queued inputs on failure and ensure successful starts begin at zero. Keep Space and export on the last accepted snapshot. Do not reload automatically. Avoid blocking on special files on Linux. Add Windows menu and tests for shortcuts, script replacement, invalid reloads and unsaved changes. Update docs and retrieval.
+
+VS5 both reviewers REJECTED twice. Recovery status could hide a reload error, then the combined message could hide a modal color editor. Prioritized the active prompt and restored both diagnostics on cancellation. Both reviewers APPROVED after the correction. Six controller tests passed, including the focused transaction regression with both I and O. All six checks passed in 27.2 seconds with 203 quick tests. Windows menu and shortcuts and Linux key mapping have automated coverage. Visible keyboard operation remains unverified.
+
+## Continuity — Distinguish live local work from project records
+
+The maintainer wants development to continue without repeated prompts. The active goal already carries the acceptance conditions and two independent reviews. Preserve one execution path. Before editing, require a read-only Status.cmd summary of confirmed local workers and a separate team handoff indicating whether a response is needed and what comes next. Do not infer agent activity from timestamps or stale reports. Test concurrent workers, empty, finished, corrupted and interrupted reports. Preserve existing detailed output and document the limits of dashboard visibility.
+
+Continuity functional APPROVED and integrity APPROVED. Six dashboard tests passed, including simultaneous workers, misleading step labels, abrupt exit and invalid reports. Observed an idle panel, a live validation lock during architecture checks, then an idle panel after completion. All six workspace checks passed in 17.9 seconds. The current goal manages continuation. No extra scheduled writer or background service was created. A dashboard without confirmed jobs cannot establish whether an agent is editing, reviewing or paused.
+
+## VS6 — Compound Boolean conditions
+
+Before editing, add !, &&, || and grouping to if predicates on declared Boolean flags and MovieClip.playing. Require precedence in that order and left-to-right short circuit. Retain the previous wire format for simple tests, bound expressions to 31 nodes and syntax nesting to 12, and validate all operands even in skipped paths. Reject split operators, malformed bytecode, missing names, invalid types and duplicate condition kinds. Test a shared controller in Studio, native Player and JavaScript with a common replay, prove short circuit using host reads, update inspect, language and RAG. Keep V05 and existing handler budgets.
+
+VS6 functional APPROVED and integrity APPROVED. All six checks passed in 24 seconds, including 206 quick tests. The VM probe skipped two track reads and consumed the full condition. Studio distinguished parenthesized and ordinary precedence, CLI inspect reported the expected prefix terms, and Safety passed 8 native assertions. The JavaScript host passed 108 assertions across ten projects. Native output and the offline page are target/safety-vs6.vplay and target/Safety-Web/index.html. Browser display remains unverified.
+
+## G7 — Sunvault
+
+Before editing, build an original playable game in Studio from empty JSON with an external typed controller. Require three visual switches with distinct shapes, visible selection feedback, a visible clue, a submit control and a moving gate with nested ornament over a collectible. The wrong combination cannot reveal the prize. Verify all eight choices, restart, paused input, repeat play, exact score, win and replay after reopening. Keep scripts separate. Check Studio preview, native Player, exported JS logic, offline graphics pixels when available, and a saved cosmetic revision. Include source, recipe, replay and RAG instructions. Avoid new packages.
+
+G7 functional APPROVED and integrity APPROVED. Studio rejected an offstage ridge origin in the initial recipe. Moving the origin inside the stage allowed exact regeneration of the 65-object drawing. All eight combinations passed. The Windows bundle passed 20 assertions, including after a Studio gate color edit and rebuild in a separate directory. Vulkan on RTX 3080 passed eight pixel checks and one victory assertion. Node passed 128 assertions across eleven exports. All six workspace checks passed in 24.7 seconds. Both Darwin targets and GNU/Linux passed cross-checks. Try target/Sunvault/Play.exe or target/Sunvault-Web/index.html. Interactive window and browser rendering remain unverified.
+
+## VS7 — Controller menu
+
+Before editing, let Windows authors attach, replace and detach a .vts file from the File menu without restarting Studio. Require successful linking before replacement, preserve the old path and behavior on cancellation, read failure, wrong extension or bad script. Restrict changes to idle edit mode, discard queued edits and preserve artwork, undo, dirty state and recovery. Verify preview, export compilation, F5 and detachment with injected selection, check Windows file filtering and run quick and cross-target checks. Document the session-only attachment.
+
+VS7 functional APPROVED and integrity APPROVED. Seven controller tests and the filter test passed. The six workspace checks passed in 34.8 seconds. Both Darwin targets and GNU/Linux passed cross-checks. The Windows menu test used simulated file selection. No interactive picker or non-Windows native run was performed.
+
+## P22 — Scripted desktop kit
+
+Before editing, include editable Flight and Sunvault drawings and their separate controllers, a language guide, replayable native bundles and offline HTML/CSS/JS pages in a new local kit. Verify both using copied tools in a separate directory, exact scene regeneration for Sunvault, native assertions, graphics checks where available, file inventory and unchanged sources. Preserve earlier kits. Check the workspace and the web logic host. No public release.
+
+P22 functional APPROVED and integrity APPROVED. The new Windows kit verified 149 files in 47.3 seconds. All nine launchers passed native and RTX 3080 Vulkan checks. Flight and Sunvault passed 13 and 20 assertions respectively through Player, their bundled launchers and the copied JavaScript files in the simulated Node host. The full JavaScript suite passed 128 assertions. All six workspace checks passed in 21.9 seconds. START.md directs kit users to substitute the root executables and fresh destinations for workspace paths in the language guide. Interactive browser display remains unverified.
+
+## VS8 — Signed integer counters
+
+Before editing, support up to 32 private int fields initialized by signed decimal i32 literals, postfix ++ and -- statements, zero assignment and == or >= literal comparisons inside Boolean conditions. Use explicit wrapping at signed limits in VM and JS. Reject coercion, shadowing, missing or conflicting declarations, malformed bytecode, invalid operators and out-of-range literals. Keep old programs readable, existing instruction and term limits and V05. Test shared state, restart, boundaries, skipped reads, Studio preview, native replay and web logic with a Flight controller. Update inspect, language docs, source inventory and RAG. Run focused and workspace checks.
+
+VS8 functional APPROVED and integrity APPROVED. A precedence check initially confused a comparison after AND with direct negation. Separate binding powers and a regression test cover that case. The malformed JSON test needed a wider Rust literal to reach the decoder. All six checks passed in 34 seconds with 212 quick tests. All three cross-target checks passed. Tickets passed six assertions in native replay, the Windows bundle and the JS host. The Node suite passed 134 assertions plus both signed boundaries. CLI inspect showed the initial value and comparison terms. Local outputs are target/Tickets/Play.exe and target/Tickets-Web/index.html. Use current tools for VS8, as P22 predates counters.
+
+## VS9 — Watch controller fields in Studio
+
+Before editing, let an author cycle through live private Boolean and int values during preview and return to the normal status line. Require deterministic order, no state mutation, ordinary playback while watching, paused and restart accuracy, reset on leaving preview or successful reload and diagnostics on failed reload. Preserve visual saves, runtime exports, undo and existing edit shortcuts. Expose no script write access or live values in serialized data. Check Windows menu and keyboard routing and Linux compilation. Add short Studio tests and update language and RAG documentation.
+
+VS9 first review functional REJECTED, integrity APPROVED. Despite 213 passing tests, a persistent recovery warning hid all watched values. Share the typed value formatter between normal and recovery status. Keep save guidance and paused state visible and give a failed reload priority. Add a dirty drawing regression with an active counter, paused preview and unsuccessful F5.
+
+VS9 repeat review functional APPROVED and integrity APPROVED. All three recovery warning tests passed, including the live counter and failed reload regression. The six workspace checks passed in 25 seconds with 214 quick tests. Cross-checks passed for GNU/Linux and both Darwin targets. Long names may clip status text on the experimental Linux surface. The workspace Studio supports Y during preview. P22 predates VS8 and VS9. No interactive window or browser rendering was verified in this increment.
+
+## VS10 — Replay script assertions
+
+Before editing, support read-only counter and flag assertions in native replay and the exported web test harness. Require exact case and canonical decimal i32 or lowercase Boolean text. Reject missing or mistyped fields, invalid values, extra tokens and wrong expectations with physical line numbers including blank and comment lines. Verify changes, pause and restart in Tickets and Clearance, signed boundaries in both targets, preserve old replay features and V05, and keep test-only code out of published pages. Update docs and RAG.
+
+VS10 first review functional REJECTED and integrity REJECTED. The harness rewrote the token CHECK_PIXELS inside injected replay data. Both reviewers identified a false pass on a malformed Boolean. Apply configuration before data insertion through a single helper. Check preservation of names and values for both modes, and reject that literal on line four in native and Node tests.
+
+VS10 repeat review functional APPROVED and integrity APPROVED. The six checks passed in 25.7 seconds with 215 quick tests. Three cross-target checks passed. Both Player and Node passed 16 Tickets and 21 Clearance assertions. Node passed 153 checks across twelve exports, two signed boundary scenarios and 15 invalid field probes. No browser rendering claim.
+
+## W2 — Export web applications directly from Studio
+
+Before editing, share the existing exporter through vetorim-format to preserve V07 without a Studio dependency on CLI. Move its module and assets together. Add File menu and F6 web export to a fresh numbered web-N folder under the Studio draft directory. Compile the unsaved drawing with the last accepted controller snapshot or inline actions. Never write live state, overwrite existing output, mark the drawing saved or change undo history. Reject invalid links before folder creation. Verify Windows menu/keyboard and modifier routing, Linux cross-checks, unchanged CLI output, both script and inline export, collisions, invalid links and JS replay. Update source inventory, docs and RAG. Browser rendering remains separate.
+
+W2 first review functional REJECTED and integrity REJECTED. F6 discarded a queued mouse release, leaving a drag outside undo and blocking subsequent attachment. Preserve release events while suppressing unrelated edits after export. Exercise object and destination drags during successful and failed exports. Require a single undo entry, restored artwork and working Windows controller attachment.
+
+W2 repeat functional APPROVED and integrity APPROVED. Two targeted Studio export tests passed. The shared exporter produced byte-identical HTML, CSS and JS against a pre-move Tickets baseline. All 153 JS assertions and negative probes passed. Six workspace checks passed in 25 seconds with 217 quick tests. Both Darwin checks, GNU/Linux check and Linux Clippy passed. Windows input was simulated. Browser rendering is pending.
+
+## P23 — Desktop kit with current authoring tools
+
+Before editing, package the current Windows editor and tools into a new kit. Include Tickets with Flight artwork, its own controller, native launcher and offline web application. Test direct and bundled replay with 16 assertions, signed field and GPU pixel checks, both controller types through the copied tools, and all three packaged web applications via the local JavaScript host. Preserve P22. Verify the explicit source inventory after W2 with a fresh ZIP extraction and offline workspace checks. Include a standalone guide with kit-local instructions and update RAG.
+
+P23 functional APPROVED and integrity APPROVED. Built a new 158-file Windows kit in 54.1 seconds. P22 remains unchanged. All ten launchers passed offscreen graphics checks on RTX 3080 Vulkan. Tickets passed 16 native replay assertions and four pixel plus three counter checks. Clearance passed 21 via copied tools. The packaged Flight, Tickets and Sunvault JavaScript passed 13, 16 and 20 assertions with Node. The six workspace checks passed in 24.2 seconds. target/Vetorim-Desktop-P23.zip contains 189 source files and passed offline extraction, build and validation in 101.8 seconds, including 217 quick tests, 54 retrieval records and 159 assertions from 19 workflows. SHA-256 34c94bf264afa597691a8049de025e2b2c5669390eb001d2d155fb53b55e6ec2. The archive predates this verdict entry. Manual interactive display, browser rendering and native non-Windows verification remain pending.
+
+## VS11 — Scripted visibility
+
+Before editing, support Sprite and MovieClip assignments of true, false and self-negation to .visible. Toggle the local flag, preserve each child's choice while hidden by a parent, and compute effective visibility independently of paint order. Hidden subtrees must not draw, intercept clicks or receive arrow bindings. Keep clocks running and position queries available. Restart restores visibility. Preserve existing collection semantics, document and export state, bytecode budgets and V05. Reject unknown targets, invalid types and unsupported assignments. Check a shared Eclipse example in Studio, native Player and exported JS, including visible assertions, GPU pixels, hidden motion and restart. Exercise covered hits, reverse parent order, keyboard behavior, old projects, source inventory, docs and RAG.
+
+VS11 functional APPROVED and integrity APPROVED. The six workspace checks passed in 30.4 seconds with 221 quick tests. Both Darwin checks and GNU/Linux passed. Eclipse passed 22 assertions with both native launch paths and the JS host. The RTX 3080 Vulkan run passed eight pixel assertions and generated target/eclipse-flight.bmp. The full JS suite passed 175 assertions across thirteen projects, twelve overlap assertions, both signed boundaries and 18 rejection probes. The Windows bundle is target/Eclipse/Play.exe. The offline export is target/Eclipse-Web/index.html. P23 predates VS11. Browser rendering remains unverified.
+
+## VS12 — Test local visibility in a condition
+
+Before editing, allow MovieClip and Sprite .visible as Boolean terms, including grouped and negated conditions. Read the local flag rather than the effective display mask so a hidden parent does not erase the child's choice. Keep replay visible effective. Reject undeclared or missing targets in both source and bytecode even when short-circuited. Preserve term limits and prior bytecode. Verify skipped host reads, hidden ancestry, ancestor reveal, restart and parity in Studio, Player and JS. Add an editable example with no duplicate drawing and update grammar, architecture and RAG.
+
+VS12 functional APPROVED and integrity APPROVED. Studio preview, parser and VM tests passed. The native Player, copied Windows launcher and exported JavaScript each passed 14 Lantern assertions. The JS suite passed 189 assertions across fourteen projects plus the overlap, boundary and rejection probes. The six workspace checks passed in 24.3 seconds with 223 quick tests. All three cross-target checks passed. Local outputs are target/Lantern/Play.exe and target/Lantern-Web/index.html. Use target/debug/vetorim-studio.exe for the new controllers. P23 predates VS11 and VS12. Browser rendering and native non-Windows verification remain open.
+
+## A11 — Tidepost interactive animation
+
+Before editing, build a coastal scene from empty.json with a Studio recipe, a separate typed controller, two switchable skies, a moving ferry with an independently animated child and a switchable lighthouse. Keep scenery and logic separate. Verify regeneration, child hit routing, day/night restoration, nested motion, pause, restart, and source preservation through an edited copy. Test Studio preview, Player and JS using shared replay assertions. Check native GPU pixels in both modes and inspect captures. Include examples in both inventories and update the guide and RAG. Keep the previous kits intact.
+
+A11 functional APPROVED and integrity APPROVED. Studio regenerated the 95 objects byte for byte and passed 30 preview assertions. A temporary copy with only the hull recolored passed all 30 Player and JS checks. Fixed a cabin gap noticed during visual inspection. Inspected both final captures. Twelve RTX 3080 Vulkan pixels passed. P24 verified 174 files with eleven launchers, offscreen graphics and four web directories. The JS suite passed 219 assertions across fifteen projects in Node. All six checks passed in 29.1 seconds and three cross-target checks passed. Browser rendering remains pending.
+
+## VS13 — Portable project input
+
+Before editing, accept a named .vproj directory containing scene.json and controller.vts in Studio and CLI check, build, inspect and web. Resolve both against the project, reject missing, linked or non-file members, invalid bindings and conflicting --script overrides. Leave existing file inputs and recovery identity intact. Verify by copying and moving a scripted project, comparing native and JS outputs with explicit inputs, opening Studio through its loader and checking that failed operations produce no exports. Update documentation and retrieval. Creating the directory from Studio is a subsequent increment.
+
+VS13 first review functional REJECTED and integrity APPROVED. A regular file can have multiple hard links. Added link counts on Unix and Windows and negative build and web checks for each member. Repeat both reviews.
+
+VS13 second review functional APPROVED and integrity APPROVED. Windows denied physical link creation. Both injected member checks passed. The workspace run failed in inline_rgb_controls while creating the temporary directory. The timestamp alone could collide across parallel tests within one process. Add an atomic sequence and an eight-thread allocation test, rerun checks and review.
+
+VS13 final functional APPROVED and integrity APPROVED. Moved project matched explicit bytecode, inspection and all three web files. The local target/Harbor.vproj passed 30 Player assertions. JS suite passed 219 across fifteen projects. All three cross-target checks passed. A retrieval run failed once without a reproduced cause. Both isolated retrieval and all six checks passed on rerun, 227 quick tests in the suite and 19.5 seconds total. Physical link creation remains restricted. P24 predates project loading.
+
+## VS14 — Save editable project copies
+
+Before editing, allow Studio F7 and the File menu to create a fresh numbered .vproj from the current drawing and loaded script even after external edits. Preserve the original script, source, history, dirty flag, current attachment and preview. Reject missing or incompatible controllers before creating a directory. Skip occupied paths. Verify reopening reproduces compiled output, key modifiers and failure behavior, and update architecture, guide and retrieval.
+
+VS14 functional APPROVED and integrity APPROVED. An initial test replaced the drawing while retaining an invalid selection. The regression now uses a real layer rename. F7 preserved preview, history and external edits, skipped occupied names and reopened with identical compiled output. The six checks passed in 32.4 seconds and all three cross-target checks passed. Incomplete copies may remain after I/O failures. P24 predates F7.
+
+## VS15 — Open scripted project from Windows File menu
+
+Before editing, add an explicit File command for selecting scene.json in a .vproj directory. Keep ordinary JSON opening drawing-only. Validate both inputs before switching recovery or replacing the active project. Exercise cancellation, incorrect selection, incompatible controller, unsaved or preview protection, event queue isolation, reopening an F7 copy and existing JSON behavior with an injected picker. Update menu tests, guide and retrieval. No automatic script discovery for ordinary files.
+
+VS15 functional APPROVED and integrity APPROVED. The injected picker test passed, including a copy created with F7, a malformed script and ordinary drawing-only opening. The six workspace checks passed in 33.7 seconds with 229 quick tests. The three cross-target checks passed. Interactive dialogs remain unverified.
+
+## P25 — Editable scripted kit
+
+Before editing, include standalone Sunvault, Tidepost, Flight and Tickets .vproj source directories alongside their launchers and web pages. Compare each project build and all web files with explicit inputs. Verify copied sources stay unchanged. Run the graphics kit, Node replays on the four packaged sites, workspace checks and exact inventory. Preserve P24. Update guides and retrieval.
+
+P25 initial functional REJECTED and integrity APPROVED. The Windows walkthrough omitted leaving preview after F7 before opening the next project. Added the Space step in the guide and its packaged START.md. Checked 182 paths and verified the other 181 file hashes stayed unchanged.
+
+P25 final functional APPROVED and integrity APPROVED. Verified 182 Windows kit files in 57.5 seconds. All eleven launchers passed offscreen graphics on RTX 3080 Vulkan. Four portable sources matched the explicit builds, including the three web files per project. Copies of the packaged sites passed 30 Tidepost, 20 Sunvault, 13 Flight and 16 Tickets assertions in Node. Six workspace checks passed in 19.4 seconds with 59 retrieval records and 229 quick tests. P24 retains 174 files. Real browser display, native non-Windows execution and interactive dialog checks are pending.
+
+## VS16 — Generate a typed controller from a layer
+
+Before editing, support F8 and a File menu command on a selected unlinked drawing, plus Studio --starter scene.json layer new.vproj for automation. Generate a validated editable pair with a typed click counter, toggling the selected track for a MovieClip. Keep source, history, dirty state and prior files intact. Attach the generated script in the active editor. Reject invalid identifiers, missing layers, inline behavior, active controllers or missing selection without writes. Test name collisions, modifier handling, preview, F5 reload, reopening, Player and exported JS replays for static and moving objects. Update guides, architecture and RAG.
+
+VS16 initial functional REJECTED and integrity REJECTED. Recovery warnings obscured both F8 results. Preserve the path or diagnostic next to the recovery reminder. Verify both while the drawing is dirty.
+
+VS16 final functional APPROVED and integrity APPROVED. Dirty recovery regressions passed. Generated sun and envelope controllers passed four and six checks in both Player and Node, alongside 219 existing JS checks. The workspace passed six checks in 25.7 seconds with 231 quick tests and 60 retrieval records. Three cross-target checks passed. target/Balloon-VS16.vproj is a generated example. P25 predates F8.
+
+## VS17 — Typed comparison operators
+
+Before editing, add <, <=, >, !=, === and !== on int fields and signed decimal literals. Retain == and >= with no coercion. Lower to existing validated terms, including safe maximum and minimum boundary behavior. Exercise all operators around negative, zero and extreme values, malformed operators, type errors, precedence, condition limits, and matching execution on Studio, Player and JS. Keep prior exports compatible. Update the grammar, architecture and retrieval examples.
+
+VS17 initial functional REJECTED and integrity REJECTED. Removed the obsolete single-term rule in the guide and added the tested 31 versus 32 term example.
+
+VS17 final functional APPROVED and integrity APPROVED. Checked 392 signed comparisons, invalid operators, compiled limits and four Studio conditions. Player and JS each passed eight boundary assertions. Six workspace checks passed in 27.0 seconds, including 233 quick tests and 61 records. All three cross-target checks passed. Reverified the corrected guide and comparison test.
+
+## VS18 — Optional else for guarded actions
+
+Before editing, accept a single if block without else. A false test must do nothing. Keep explicit empty blocks, nested conditions, invalid targets, conditional collection, overflow and unmarked empty bytecode branches invalid. Preserve old programs. Use an explicit guard marker in new bytecode. Verify a capped ticket example on the Flight drawing with Studio preview, Player and JS, including restart, true and false branches, and malformed exports. Update grammar, project inventories, architecture and RAG.
+
+VS18 functional APPROVED and integrity APPROVED. Boarding passed 14 checks in Studio, standalone Player and JS. The web suite passed 233 checks across sixteen projects, plus the starter, comparison and previous probes. Six workspace checks passed in 31.7 seconds, including 235 quick tests. Three cross-target checks passed. The guard is visible in the exported file. CLI inspection represents it as an empty alternative. P25 predates this bytecode.
+
+## P26 — Controller authoring preview and source kit
+
+Before editing, package Boarding as a fifth portable project alongside all P25 examples. Verify exact exports and launchers, counter and pixel checks, JS replays on the packaged sites, and a new generated project built by the copied Studio, compiled and replayed with copied tools. Verify a fresh source ZIP through offline extraction and the full quick suite. Preserve P25 and update the walkthrough and retrieval.
+
+P26 functional APPROVED and integrity APPROVED. The 193-file Windows kit verified all twelve launchers with RTX 3080 Vulkan in 79.8 seconds. Five scripted folders matched the explicit native and web exports. The copied Studio generated a MovieClip controller that passed four replay checks with the copied CLI and Player. Five packaged sites passed 93 checks in Node. The six workspace checks passed in 32.2 seconds. The 205-file source snapshot target/Vetorim-Desktop-P26.zip passed offline extraction, compilation, 235 quick tests, 63 retrieval records and 159 assertions from 19 workflows in 121.1 seconds. SHA-256 686d91abaaaa6122b4e4c947e2e7f10cb44f34a1d65aeb050d69b4e305390c45. It predates this verdict. P25 remains intact. Real browser and non-Windows runs remain pending.
+
+## VS19 — Typed arrow shortcuts
+
+Before editing, let a bound instance declare bindKey(Keyboard.UP) or another arrow in the constructor to invoke its existing click handler. Keep scripts separate from drawings, resolve registration order independently, and reuse native and JS key dispatch. Reject unknown keys, unbound fields, duplicate arrows, multiple keys per object and conflicting drawing bindings before export. Keep existing controller inputs and the dependency graph compatible. Check all arrows, mouse equivalence, hidden targets, pause, restart and source preservation in Studio, CLI, Player and JS. Update the guide, inventories, architecture and retrieval.
+
+VS19 functional APPROVED and integrity APPROVED. The initial unbound-field test relied on LF-only source replacement and hit another diagnostic on Windows. Reworked the test to bind a separate declared field with no listener. All 24 Helm checks passed in Studio, native Player, the standalone launcher and the Node host. The web suite passed 257 checks across seventeen projects. Conflicting assignments produced no export. The six checks passed in 44.4 seconds with 237 quick tests, 64 retrieval records and 159 assertions in 19 retrieved workflows. All three cross-target checks passed. Local working examples are target/Helm.vproj, target/Helm/Play.exe and target/Helm-Web/index.html. P26 predates bindKey. Use target/debug/vetorim-studio.exe for the new source. Actual browser rendering and native non-Windows execution remain pending.
+
+## VS20 — Scripted local movement
+
+Before editing, add moveBy(dx, dy) to Sprite and MovieClip fields with signed integer literals in [-10000, 10000]. Accumulate and clamp each local offset to this range after each statement. Compose it with motion and parent transforms. Keep it through track reset and clear it on scene restart. Validate targets and arguments in both branches and reject malformed bytecode. Preserve prior op strings and the original drawing. Check keys, hit testing at old and new positions, nested motion, pause, restart and saturation in Studio, native Player and JS. Verify rendered pixels, update language and architecture references, examples, inventories and RAG.
+
+VS20 functional APPROVED and integrity APPROVED. Pilot passed 22 checks in Studio, standalone Player and Node, plus eight pixels on RTX 3080 Vulkan. Five additional saturation assertions passed in Player and Node. All six workspace checks passed in 37 seconds with 240 quick tests, 65 retrieval records and 159 assertions in 19 workflows. The web host passed 279 checks across eighteen examples. All three cross-target checks passed. Local outputs include target/Pilot.vproj, target/Pilot/Play.exe and target/Pilot-Web/index.html. P26 predates movement.
+
+## VS21 — Object bounds predicates
+
+Before editing, implement a Boolean hitTestObject(other) for Sprite and MovieClip fields. Use strict positive-area overlap between each object's own axis-aligned world bounds. Include timeline, ancestor motion, script displacement and effective visibility. Edge contact, hidden or collected targets return false. Evaluate once on dispatch, respect short-circuiting and reject malformed or unresolved operands even in skipped terms. Verify a timed docking example and exact boundary cases in Studio, native Player and JS, including reset and source preservation. Update grammar, architecture, inventories and retrieval.
+
+VS21 functional APPROVED and integrity APPROVED. Docking passed 21 checks in Studio, standalone Player and Node. Native and JS hosts also passed five additional edge, one-pixel and collected-object checks. Six workspace checks passed in 26.9 seconds with 242 quick tests and 66 records. The JS host passed 300 checks across nineteen examples. Three cross-target checks passed. Local outputs include target/Docking.vproj, target/Docking/Play.exe and target/Docking-Web/index.html. Real browser rendering remains pending.
+
+## G8 — Starlock
+
+Before editing, create an original playable navigation puzzle in Studio from an empty drawing. Keep a separate typed controller. Support arrows and clickable controls, blocked cells and edges, a moving child, a world-space docking check, a protected collectible and victory. Test every reachable transition against a grid model, a combined mouse and keyboard playthrough, failed activation, pause, win, restart, exact regeneration and a recolored copy. Compare Studio, Player and JS results, inspect GPU captures, verify standalone and portable builds, update guides, RAG and inventories.
+
+G8 functional APPROVED and integrity APPROVED. A single recipe exceeded the 512-command budget. Split board and gameplay artwork into two recipes. After visual review added a mint check mark under the prize. Rebuilt all 232 objects exactly from the empty drawing. Checked 15 reachable cells in four directions using buttons and keys with 480 assertions per host. Both the original and recolored drawings passed 29 checks in Player and Node. Studio and the standalone launcher passed 29 checks too. Ten Vulkan pixels and a win check passed. Inspected initial and victory captures. Portable, explicit and bundled exports matched. All six checks passed in 28.8 seconds with 243 quick tests and 67 records. The three cross-target checks passed. The Node suite passed 329 assertions across twenty examples. target/Starlock/Play.exe and target/Starlock-Web/index.html are local outputs. The earlier target/Starlock.vplay is a draft without the check mark. Browser rendering remains pending.
+
+## P27 — Starlock authoring kit
+
+Before editing, put the new game first in the walkthrough. Build a fresh Windows kit with thirteen standalone launchers, six portable scripts, six offline web exports and separate movement and shortcut examples. Verify all graphics, exact source regeneration and copied-site behavior including Starlock. Verify a fresh source ZIP offline with the new inventory. Keep older kits unchanged. Update retrieval.
+
+P27 functional APPROVED and integrity APPROVED. The 214-file Windows preview passed all thirteen launcher and RTX 3080 Vulkan checks in 60.7 seconds. Six project directories matched explicit source builds and six copied web exports passed 122 checks in Node. P26 retains 193 files. The six workspace checks passed in 21.6 seconds. target/Vetorim-Desktop-P27.zip contains 218 files and passed offline extraction, compilation and validation in 88.7 seconds, including 243 quick tests, 68 retrieval records and 159 assertions in nineteen workflows. SHA-256 49f6c5ebd7a2fb71a0b85b06c66545298b77095c69eb0e0c56c23330d0bd7619. It predates this verdict. Validate the numbered project directory after an F7 copy. Browser rendering and native non-Windows runs remain unverified.
+
+## W3 — Deterministic web color replays
+
+Before editing, extend the browser harness to run Starlock and Tidepost native pixel replays after restarting each original logic scenario. Read actual Canvas RGBA with strict bounds and syntax, retain the existing opacity check, report command line and mismatches and reject incorrect colors or transparent samples. Keep normal exports unchanged. Verify fresh diagnostic page generation and sample counts. Run both native GPU references and independently check exported paint commands in Node, including negative cases. Distinguish simulated samples from actual browser evidence. Update guide and retrieval. Real browser execution remains subject to host availability.
+
+W3 functional APPROVED and integrity APPROVED. Starlock and Tidepost passed 11 and 12 native checks on RTX 3080 Vulkan. Node passed the existing suite plus 22 simulated fill samples and nine rejection probes. Physical hard links were unavailable. All twenty generated pages in target/web-w3 matched expected scripts and counts, with six unchanged P27 export files. The six workspace checks passed in 16.3 seconds with 69 retrieval records. Browser rendering is still pending.
+
+## R4 — Rebuild scripted projects from retrieved records
+
+Before editing, require two allowlisted records for Starlock and Tidepost. Rebuild both scenes from empty using only extracted edits, compile the extracted VTS separately, compare with reference scenes, export native and web, and replay 29 and 30 assertions. Reject missing or duplicated controller blocks, invalid bindings and accidental scripts in legacy records. Preserve the nineteen legacy workflows. Check search results and workspace validation.
+
+R4 functional APPROVED and integrity APPROVED after two corrections. A combined Starlock recipe exceeded Studio's 512-command limit, so the record separates setup from the main edit. Integrity rejected undetected extra controller fences with whitespace or empty bodies. Functional rejected a blockquote bypass. The runner now rejects noncanonical fences anywhere, including lists, and tests all variants across all workflows. The final six checks passed in 16 seconds with 71 records and 218 assertions in 21 workflows. Both typed scenes matched their reference JSON, exported three web files and passed their native replays. Crossed controllers failed binding as expected.
+
+## VS22 — Explicit controller references
+
+Before editing, allow optional this. on controller member reads, writes, click sources, listener method references, keyboard bindings, guards, collision arguments and calls. Keep class and member declarations, parameters and built-in constants unqualified. Reject bare or repeated this, unknown members and cross-field negation. Compare compiled results, native and JS behavior against implicit references. Preserve existing bytecode and web output. Document grammar and retrieval examples.
+
+VS22 functional APPROVED and integrity APPROVED. The initial test used the script-only API that rejects key bindings. The corrected test uses compile_controller and compares the program and arrow maps independently. All 18 compiler tests passed. The Starlock variant produced identical native bytes and all three web files, passing 29 checks in Player and Node. Node passed the wider suite except the unavailable physical hard-link probe. The six workspace checks passed in 23.9 seconds, including 244 quick tests and 72 retrieval records. Cross-checks passed for both Darwin targets and GNU/Linux x86-64. Native execution remains Windows-only in this verification. The P27 kit predates VS22.
+
+## VS23 — Signed counter assignment and arithmetic
+
+Before editing, allow =, += and -= with a signed i32 literal on declared int fields. Preserve zero encoding and one instruction per update. Keep wrapping semantics including subtraction of the minimum int. Reject malformed operators, wrong types, out-of-range and malformed bytecode, undeclared targets and mixed op objects. Verify a score and lives example, branches, restart and boundary cases in Player and exported JS. Update language, architecture and retrieval, run quick and cross checks and independent reviews.
+
+VS23 functional APPROVED and integrity APPROVED. The initial Player command passed source directly and reported usage. Compiling the source first passed 16 Airmail checks. The automated Player and Node tests passed the same replay plus five arithmetic boundary checks. Node passed 345 logic checks across 21 cases. Physical hard-link creation remains unavailable. All six workspace checks passed in 22.1 seconds with 73 records. Cross-checks passed for both Darwin targets and GNU/Linux x86-64.
+
+## VS24 — Live score and lives
+
+Before editing, expose explicitly public int fields as read-only playback status values for Studio preview, Player and web. Keep private fields out of normal status and preserve the opt-in Studio watch. Use deterministic alphabetical order, preserve collection goals, deadlines and restart behavior, and retain old counter encoding for private declarations. Reject invalid visibility metadata and conflicts across handlers. Check Airmail updates, pause and restart, private fields and native/web agreement. Document status width limits and run workspace checks, cross-checks and reviews.
+
+VS24 functional APPROVED and integrity APPROVED. Studio preview verified public lives and points, a hidden private field, pause and restart. Player retained collection status and timeout. JS passed six status checks in addition to the 345 replay checks. Physical hard links were unavailable. All six workspace checks passed in 27.3 seconds with 247 quick tests. Both Darwin targets and GNU/Linux x86-64 passed cross-checks. Browser rendering remains pending.
+
+## P28 — Airmail Windows authoring preview
+
+Before editing, package a fresh kit with Airmail, its editable project, web page and independent Player. Require all fourteen launcher checks, seven project comparisons, seven exported JS replays and new GPU samples after loss, retry and restart. Preserve P27. Include usage instructions and retrieval. Validate the workspace and a fresh source archive offline. Keep artifacts local.
+
+P28 functional APPROVED and integrity APPROVED for the Windows kit and source ZIP. The 225-file kit passed all fourteen launchers and RTX 3080 Vulkan checks in 43 seconds, including four Airmail pixels and four counter assertions. All seven project folders matched explicit exports. Copied web outputs passed 138 Node checks. Editing a separate Airmail copy from 25 to 50 points passed three checks on both hosts and left the original at 25. P27 retains 214 files. The six workspace checks passed in 15 seconds. target/Vetorim-Desktop-P28.zip verified 221 files in 67.4 seconds with 247 quick tests, 74 records and 218 assertions from 21 workflows after offline extraction. SHA-256 3748abdac72c9645e04fe54c8d9a0b54f90c74f7ec596b4b3542c91265812f74. The snapshot predates this verdict. Browser rendering and native macOS and Linux runs remain pending.
+
+## VS25 — Shared handlers and MouseEvent.currentTarget
+
+Before editing, resolve the declared parameter's currentTarget to its listener field in each handler. Specialize every binding and check its actual declared type. Keep the existing bytecode and runtime. Support guards, calls, visibility, hit tests and self-collection. Reject unknown event properties, bare or wrongly qualified parameters, cross-target negation and incompatible shared receivers even on alternate paths. Verify direct and child clicks, shared keyboard actions, pause, restart and identical output to explicit handlers. Update docs, retrieval and packaging inputs. Run short workspace and cross checks and both reviews.
+
+VS25 functional APPROVED and integrity APPROVED. All 20 compiler tests and 360 logic assertions in 22 JS scenarios passed. Dispatch matched explicit handler bytecode and all web assets and passed 15 checks in both Player and Node. Physical hard links remain unavailable. The six workspace checks passed in 21.5 seconds with 248 quick tests, and all three cross-checks passed. The P28 kit predates the new syntax.
+
+## VS26 — Multi-layer controller starter
+
+Before editing, add a Studio command to write a new .vproj for two or more selected IDs. Share a toggle method between MovieClips, count Sprite clicks, and expose one live click counter. Avoid collisions with generated names, preserve single-layer behavior and the input drawing, and reject missing, repeated or invalid IDs and existing destinations. Verify generated source, Studio reopening and preview, compilation, Player and JS, docs, retrieval and both reviews.
+
+VS26 functional APPROVED and integrity APPROVED. Studio reopened the generated project, previewed the three listeners and verified collision handling. The group replay passed ten assertions in Player and Node. The previous single-layer scenarios retained their ten assertions. The full suite passed six workspace checks in 17.7 seconds with 249 quick tests, 76 records and 218 assertions in 21 retrieved workflows. All three cross-checks passed. A local demonstration in target/Shared-VS26 contains the 23-object project, compiled program, replay, launcher and web output. The launcher and copied site passed ten checks each. P28 remains unchanged. Browser rendering remains unverified.
+
+## VS27 — Generate shared timeline controls from Studio
+
+Before editing, add plain F9 and a Windows File menu action for all animated layers in a drawing without inline or attached behavior. Require two or more animated layers. Share VS26 generation and F8 project safeguards. Verify modifier rejection, menu mapping, busy and preview refusal, no replacement or source edits, recovery of the generated project, independent track toggles, queued input isolation, CLI build and web behavior. Document the shortcut. Run focused, workspace and cross checks and request both reviews.
+
+VS27 functional APPROVED and integrity APPROVED. An early test advanced both tracks before clicking the original envelope position. The corrected test advances after toggling the envelope and verifies both world positions before and after the badge click. Reopening and the equivalent CLI project passed, including ten Player and JS assertions. The six workspace checks passed in 24.3 seconds with 250 quick tests and 77 retrieval records. All 34 renderer tests passed on Windows including RTX 3080 Vulkan and the forced fallback. All three cross-checks passed. Physical hard links, real keyboard input and browser rendering remain unverified. The local debug Studio supports F9. P28 predates this shortcut.
+
+## P29 — Windows timeline starter preview
+
+Before editing, produce a fresh kit with a fixed Windows shortcut to open the unlinked Flight drawing in Studio, plus a ready-to-play Dispatch project, web export and launcher. Preserve P28. Verify shortcut paths, creation of the equivalent two-track project, independent clicks and keyboard dispatch, all fifteen Player launchers with GPU checks, eight scripted web exports in Node, source inventory and documentation. No interactive window or browser automation required. Run workspace checks and both reviews.
+
+P29 functional APPROVED and integrity APPROVED. The Windows kit verified 237 files and 15 standalone launchers with RTX 3080 Vulkan in 43.4 seconds. All eight editable projects matched explicit exports and their copied web sites passed 153 Node checks. The equivalent Flight group passed five playback assertions. FlightStudio.cmd and both referenced paths were checked without launching a window. P28 retains 225 files. The 225-entry source inventory passed in-memory snapshot and temporary extraction checks. The six workspace checks passed in 16.5 seconds with 250 quick tests and 78 records. Browser rendering, interactive keyboard operation and native macOS and Linux verification remain pending. Changes are local only.
+
+## W4 — Offline browser verification report
+
+Before editing, generate an offline index for all 22 existing cases. Run one test frame at a time, require the exact per-case count, and accept messages only from the active frame for that case. Continue on failure or timeout, retain the replay diagnostic as text, link each test, and offer a local JSON report after completion. Show success only for all 383 assertions including the color replays. Preserve standalone exports and existing headless checks. Verify generated files, exact counts, stale or unrelated messages, wrong counts, failure text and timeout in a simulated host. Browser rendering remains a separate pending verification. Update documentation and retrieval and require both reviews.
+
+W4 functional APPROVED and integrity APPROVED. The dashboard simulation passed full success, malformed and stale messages, mismatched counts, timeouts and diagnostic text checks. All 22 generated scripts in target/web-w4 produced matching messages in Node with 383 simulated assertions. All eight P29 web exports retained their original bytes. The six workspace checks passed in 18.5 seconds. Browser execution, local-file messaging and actual Canvas rendering remain unverified. No external publication.
+
+## W5 — Verify offline report contents
+
+Before editing, add a read-only --report command independent of Node, Cargo and browsers. Require exact W4 fields, types, ordered case names and counts, matching per-case verdicts and recomputed totals. Bound the input, reject duplicate JSON keys, missing or repeated cases, malformed documents and forged totals. Distinguish complete passes, reported failures and invalid reports by exit code. Escape failure diagnostics. Exercise reports emitted by the actual dashboard simulation and negative fixtures. No automated promotion to browser evidence. Update the guide, corpus and workspace checks.
+
+W5 functional APPROVED and integrity APPROVED. Both Python regression tests passed and the simulated dashboard JSON passed the full-success and three-failure checks. The wider Node suite passed with physical hard-link creation unavailable. The six workspace checks passed in 18.9 seconds with 250 quick tests and 79 retrieval records. No real browser execution is inferred from the fixtures.
+
+## P30 — Locate the approved Windows starter
+
+Before editing, display absolute paths for FlightStudio.cmd and vetorim-studio.exe in the local dashboard, using only the approved numbered kit from this summary. Check for the drawing and both launch files. Avoid suggestions for missing, empty, redirected or ambiguous paths. Do not scan for newer versions, execute kit files or infer agent activity. Exercise synthetic cases and actual P29 output. Update README and retrieval. Run workspace validation and both reviews.
+
+P30 functional APPROVED and integrity APPROVED. All seven activity tests passed. On this Windows host tests/status.py displayed the absolute P29 launcher and Studio paths. All six workspace checks passed in 17 seconds. File presence checks do not establish executable integrity or worker activity.
+
+## VS28 — Early return guards
+
+Before editing, allow one or more leading braced if (predicate) { return; } guards followed by ordinary statements in a void event handler. Evaluate in source order and skip all remaining actions on the first true predicate. Reuse existing short-circuit predicate bytecode, enforce its size budget, and preserve normal if/else behavior. Reject value returns, empty tails, unsupported nesting or misplaced returns. Test guards with a shared receiver, counters, restart and both runtimes. Update grammar, example guidance and retrieval. Run workspace and cross checks with both reviews.
+
+VS28 functional APPROVED and integrity APPROVED. All 21 compiler tests passed. Hold passed twelve assertions on Player and Node. The wider Node suite passed except the unavailable physical hard-link checks. The six workspace checks passed in 24.1 seconds, with 251 quick tests and 81 records. All three cross-checks passed. Browser and native non-Windows execution remain pending.
+
+## VS29 — Live integer comparisons
+
+Before editing, allow all eight existing comparison operators between declared int fields, with this qualification and early returns. Read current values on each dispatch. Check equal, lesser, greater and both signed extremes without subtraction, preserve literal encoding, reject type mismatches, missing and malformed operands, and honor skipped reads. Demonstrate changing values in both native and JS playback. Update docs, examples and retrieval, then run the quick suite, cross-checks and both reviews.
+
+VS29 functional APPROVED and integrity APPROVED after correction. Functional review identified a guide paragraph that assigned literal comparison costs to field comparisons. Updated the guide and retrieval record and added a regression for the 31-term pass and 32-term rejection. Native and JS passed nine Capacity checks and six signed boundary checks. The six workspace checks passed in 29.6 seconds with 252 quick tests and 82 retrieval records. All three cross-checks passed. Independent Windows launchers and copied JS exports in target/Controls-VS29 passed nine Capacity and twelve Hold assertions apiece. The P29 authoring kit predates these scripts. Browser rendering and native non-Windows execution remain unverified.
+
+## VS30 — Locate a selected layer's click handler
+
+Before editing, add a design-mode F3 command and Windows menu item using the accepted controller snapshot and current drawing. Show the nearest actual listener owner, its arrow and the one-based line and name of the handler declaration. Use the runtime route, handle shared and inherited bindings, inline actions, no selection and unhandled clicks. Reject invalid links and avoid disk reads, playback, scene changes and new serialized metadata. Test misleading comments, stale external edits, renamed layers, preview and busy behavior, modified shortcuts, menu mapping, shared routing and equivalent compiler output. Run workspace and cross checks and both reviews.
+
+VS30 functional APPROVED and integrity APPROVED after correction. Both reviewers found that recovery errors obscured F3 results. The warning now includes the location or link error with save guidance. Regression coverage includes dirty recovery, rename, undo, shared handlers, ignored comments, current snapshot, parent routing and inline actions. All six workspace checks passed in 22.7 seconds with 254 quick tests. All three cross-checks and 34 Windows renderer tests passed. No manual keyboard test was performed.
+
+## VS31 — Edit an attached controller in Windows Studio
+
+Before editing, add a native multiline Windows editor for an attached script from design mode using F4 or the File menu. Start on the selected handler line where available. Save to a fresh numbered .vproj only after validating against the current drawing. Keep the input and message available after rejection. Cancel, busy state and failures must preserve the accepted controller and original files. On success attach the new controller, preserve visual history and allow preview, F5 and reopening. Test real dialog initialization and round trip without manual interaction, Unicode, large input, invalid edits, cancellation, numbered output collisions, preview and undo history. Keep F3 and external editing available, document the workflow, run quick, renderer and cross checks and both reviews.
+
+VS31 functional APPROVED after correction and integrity APPROVED on re-review. The first review found a CR-only caret mismatch. Source locations now count lone CR and LF and treat CRLF as one break. The test fixture normalizes existing CRLF before constructing variants. All six checks passed in 31.1 seconds with 257 quick tests, all three cross-target checks and 35 renderer tests including native dialog insertion and GPU checks passed. No manual interaction. A failed write may leave an incomplete fresh directory. Parser errors still count LF only.
+
+## VS32 — Diagnostic positions
+
+Before editing, require diagnostics and handler locations to share line numbering for LF, CRLF, lone CR and mixed endings. Keep Unicode character columns and verify identical errors for malformed scripts with comments and a BOM. Confirm Studio returns the rejected buffer at the failing line. Run quick and cross-target checks and both reviews.
+
+VS32 functional APPROVED and integrity APPROVED. All six checks passed in 30.9 seconds with 258 quick tests. Both Apple targets and Linux passed cross-checks. The next kit will clarify the VS32 diagnostic version in the guides.
+
+## P31 — Windows authoring kit with script editing
+
+Before editing, require a fresh directory with the VS32 build, a working FlightStudio.cmd target, current guides and RAG, 17 verified launchers including Hold and Capacity with pixel checks, 10 editable projects and matching web exports. Replay the ten web logic sets in Node and test a changed controller in Player and JS. Preserve P29. Require both reviews before updating the dashboard. Browser and manual keyboard checks remain separate.
+
+P31 functional APPROVED and integrity APPROVED. Windows kit verification passed in 52.3 seconds with 259 files. All 17 launchers passed pixel checks on RTX 3080 Vulkan. Ten editable project pairs matched explicit exports. Their web logic passed 174 Node assertions. Temporary changes to the Airmail reward and shared Flight starter passed three assertions each in both Player and Node. The generated starter counted 3, 6 and 0 after restart. The launcher matches tests/FlightStudio.cmd and both target files exist. P29 retains 237 files. The graph and 85 retrieval records passed verification. Browser rendering and physical keyboard use remain unverified.
+
+## P32 — Offline source snapshot of the P31 preview
+
+Before packaging, require a new ZIP in target with the native editor module, Flight launcher template, both new controllers and pixel replays, all workspace sources and guide/index pairs. Validate an isolated extraction offline, verify all six checks, compare the archive against a second in-memory snapshot, record SHA-256, reject build artifacts and local drafts, preserve older archives and require two read-only reviews.
+
+P32 functional APPROVED and integrity APPROVED. target/Vetorim-Desktop-P31.zip passed isolated offline validation with a populated Cargo cache in 78 seconds, 258 quick tests and 218 retrieved assertions. The second snapshot matched byte for byte. All 235 entries passed CRC checks. SHA-256 b2a6279f4c4322ef4705e9a0723ed5c4e62ba4b591cb841f6bd781bf2754b885. All sixteen manifests, controller editor, launcher template, Hold and Capacity graphics replays are present. No drafts or binaries were included.
+
+## W6 — Web diagnostics for all ten editable projects
+
+Before editing, require 24 diagnostic pages including Hold and Capacity, all ten native graphics replays for the editable kit projects, independent logic and restarted graphics checks, a versioned report and strict support for original W4 reports. Reject mixed and truncated reports. Verify Node replay, negative cases, simulated dashboard and offline page generation in a fresh destination. Compare sample counts and project outputs. Preserve the original dashboard. Update RAG and guides. Require both reviews. Browser execution is separate.
+
+W6 functional APPROVED and integrity APPROVED. All six workspace checks passed in 19.1 seconds. Node passed 381 logic assertions and the combined 464-assertion replays with 61 simulated color samples. Successful and failed dashboard simulations passed. Legacy and mixed-version tests passed. Verified all 24 generated harnesses in target/web-w6. All 30 web application files and ten native graphics replays matched P31. No physical browser rendering claim.
+
+## VS33 — Live integer assignment and scoring
+
+Before editing, support =, += and -= with one declared int operand including this and self references. Read current values in order, wrap signed arithmetic, reject wrong types, malformed and out-of-range serialized operands in either branch. Keep numeric literals and old inputs unchanged. Use a zero-based source index into each program's own validated counter list to keep copyable instructions. Verify determinism with unsorted declarations, a playable variable bonus example, restart, both branches, overflow and underflow in native and JS hosts. Update architecture, language guide, inventory and RAG. Run workspace, cross checks, Node and both reviews.
+
+VS33 functional APPROVED and integrity APPROVED. All six workspace checks passed in 27.0 seconds, 259 quick tests and 86 retrieval records. All three cross-checks passed. The full Node suite passed including 14 Bonus assertions and seven signed edge cases in both Player and JavaScript. A separate local target/Bonus-VS33 build includes Bonus/Play.exe, Bonus.vproj, Studio, CLI and Web. Its bundled Player and JavaScript passed the same 14 gameplay checks. Older Players need a rebuild. Real browser rendering remains unverified.
+
+## VS34 — Explicit Boolean comparisons
+
+Before editing, accept ==, ===, != and !== against literal true or false on Boolean conditions. Preserve ! before equality, equality before && and ||, grouping, short-circuiting and condition limits. Reject unparenthesized chains, type coercion and malformed operators. Compile to existing terms, test truth tables and equivalent bytecode, and run shared click handlers and flags in Player and JavaScript. Update grammar, working examples and RAG. Require workspace checks, Node tests and two reviews.
+
+VS34 functional APPROVED and integrity APPROVED. All six checks passed in 27.2 seconds with 260 quick tests. Hold, Clearance and Safety produced byte-identical programs with explicit and implicit Boolean tests. Native Player and JavaScript each passed 41 parity assertions. Verified the updated guide and 87 records. P31 still ships the equivalent earlier Hold source.
+
+## P33 — Stable Flight source launcher
+
+Before editing, add one FlightStudio.cmd at the workspace root. It must resolve Flight relative to itself even from a different working directory, use the current locked workspace offline, pass only the intended drawing, preserve process exit codes and leave existing kits untouched. Check success and failure in a temporary Windows fixture with spaces and special characters, then exercise the actual Studio starter and Player headlessly. Include the launcher and tests in the source inventory, document the distinction from the portable preview, update RAG, verify workspace and both reviews.
+
+P33 functional APPROVED and integrity APPROVED. The root FlightStudio.cmd uses locked offline Cargo. Both the portable template and workspace launcher are inventoried separately. The first Windows probe incorrectly quoted its command path. The corrected fixture covers a missing drawing, spaces, ! and &, extra arguments, success and exit code 37. The first headless probe expected the moving badge position while both tracks were paused at time zero. The scene offsets give 174,298 initially and 174,304 after 800 ms with the basket moving. Both sequences passed nine combined checks using Studio, CLI and Player. All six workspace checks passed in 19.8 seconds including 260 quick tests, packaging probes and 88 retrieval records. Manual window interaction remains unverified. No kits were overwritten.
+
+## VS35 — Scoreboard feedback through typed visibility
+
+Before editing, add a visibility assignment that compares one int field with a signed int literal using any existing comparison spelling. Evaluate when the instruction runs. Keep existing visibility behavior, budget and hierarchy. Reject wrong types, absent scene targets, invalid slots and malformed bytecode in both branches. Add a separate Scoreboard drawing from a Flight recipe and a controller based on Bonus. Show five independently verified score markers at thresholds 5 through 25, including spend, restore and restart. Preserve original examples. Test both hosts, signed boundaries, native GPU pixels and simulated colors. Update inventory, grammar, architecture, RAG and require workspace and cross checks plus both reviews.
+
+VS35 functional APPROVED and integrity APPROVED. Six workspace checks passed in 33.5 seconds, 261 quick tests, 89 retrieval records and all three cross-checks. Both hosts passed 94 Scoreboard replay assertions and nine boundary checks with the output states initially inverted. RTX 3080 Vulkan and Node each passed 45 color samples. The first capture invocation omitted the explicit program. Using --capture with Scoreboard.vplay produced target/Scoreboard-VS35/three-lamps.bmp. The 15-point image shows three lit markers. The local Scoreboard-VS35 directory contains the editable project, desktop tools, executable and web output. No real browser rendering verified.
+
+## VS36 — Reuse straight-line private methods
+
+Before editing, support private zero-argument void helpers after the constructor, declared before use, called from click handlers with or without this. Expand in order at compile time. Reject recursion, nested helper calls, parameters, conditions inside helpers, unregistered event handlers, unused helpers, duplicate members, handler/helper confusion, empty methods and excessive expanded instruction count including both branches. Preserve receiver and collect rules. Require identical bytecode and behavior for the refactored Scoreboard, tests for shared handlers, guards and malformed cases, UI locations, documentation, RAG, workspace checks and both reviews.
+
+VS36 functional APPROVED and integrity APPROVED. All six checks passed in 32.3 seconds with 263 quick tests and 90 retrieval records. All 15,906 bytes of the Scoreboard program match the prior VS35 artifact and the separately compiled inline version. Both hosts passed the Scoreboard behavior tests and Node simulated the same 45 lamp colors. The earlier kit retains its original compiler and sources.
+
+## P34 — Editable Scoreboard and Bonus in the desktop kit
+
+Before editing, include both scoring examples in a fresh kit with 19 launchers and 12 scripted projects. Reconstruct Scoreboard through the editor, check its web files and bytecode against explicit inputs, validate a direct Windows editor launcher and require a fresh edit to affect both native and JS results. Require all GPU samples including a wrong lamp rejection, Node runs for all 12, workspace checks and both reviews before changing the dashboard. Keep P31 intact.
+
+P34 functional APPROVED after correction and integrity APPROVED on re-review. All six checks passed in 19.9 seconds. The kit build passed in 57.6 seconds with 284 files, 19 launchers on RTX 3080 Vulkan, a negative lamp check, 12 project pairs and 12 web exports. Node verified 282 assertions. A temporary starting bonus of 10 lit two lamps in native and JS tests with eight checks per host. The functional review caught an incorrect preview/edit sequence. Corrected the Windows guide, RAG entry and index before approval. Checked all kit inputs before and after, repeated verify.py with 91 records and all 282 plus edited-score checks. P31 retained its 259 files. The ScoreboardStudio.cmd target was checked statically. Manual window interaction, browser rasterization and native non-Windows use remain unverified.
+
+## VS37 — Typed Button controls
+
+Before editing, allow public Button bindings on static layers with a click listener. Keep Button contextual for existing identifiers. Support reading local enabled and setting true, false or self-negation, including this and event.currentTarget. Start enabled and reset on restart. Disable input across the entire subtree without changing visibility, picking, animation or unrelated controls. Do not fall through to an ancestor or lower layer. Require pointer and arrow parity in native and JS hosts, including nested listeners, inactive parents, shared handlers and reactivation. Reject non-button source types, missing listeners, motion on buttons, malformed operands and invalid bytecode targets in either branch. Add an editable control example, GPU and simulated pixels, compiler and format tests, documentation, RAG, workspace and cross checks and both reviews.
+
+VS37 functional APPROVED and integrity APPROVED. All six checks passed in 34 seconds with 264 quick tests and 92 records. Both Apple targets and Linux passed cross-checks. Native and JS hosts passed 30 input assertions including a nested control with a listener, disabled shortcuts, a disabled ancestor and reactivation. The GPU replay passed nine color checks plus one counter check on RTX 3080 Vulkan. Node matched the simulated colors. Verified a paused native capture in target/Controls-VS37. Desktop tools, Controls.vproj, Controls/Play.exe and Web are present there. Browser rendering remains unverified.
+
+## VS38 — Author a playback panel in Studio
+
+Before editing, reuse the Controls recipe from the current unlinked drawing. Provide two separate Studio menu actions to insert the panel as one undoable drawing edit and generate its controller in a new project with automatic attachment. Add a headless --starter-controls command for both steps. Support 1 to 14 moving layers and handle member name collisions. Preserve originals, selection/history on errors, existing controllers, and pending gestures. Reject reserved panel IDs, incompatible inline scripts, nonstatic buttons, missing control artwork and over-budget drawings. Verify undo/redo, reload, fresh and colliding output, live input in preview and Player and JS. Include compile-time files in isolated builds, update docs and RAG, run workspace and cross checks and require both reviews.
+
+VS38 functional APPROVED and integrity APPROVED. The initial build caught an incomplete Input match. A test used the wrong Arrow import and now uses the format re-export without new dependencies. All six workspace checks passed in 30.1 seconds with 266 quick tests and 93 records. All three cross-checks and the full Node suite passed. Generated target/Panel-VS38/Controls.vproj from Flight with --starter-controls. The bundled Controls/Play.exe and Web each passed 18 behavior assertions and ten graphics replay checks, including nine GPU samples on RTX 3080 Vulkan or simulated colors in Node. ControlsStudio.cmd points at the new editable project. Interactive startup and actual browser behavior remain unverified. The approved P34 kit predates the changes. No publication.
+
+## VS39 — Inspect local and inherited button input
+
+Before editing, add Shift+Y to toggle a live watch of the selected preview layer. Show local and inherited enablement, nearest blocker and effective visibility separately. Keep selection and history, preserve Y, pause, restart and recovery guidance. Reset the watch on reload and design-mode return. Add enabled and local-enabled assertions for any existing layer to Player and Node/browser harnesses with strict lowercase booleans and unknown-layer rejection. Verify disabled parent and child, independent hidden state, reactivation, restart, absent selection, invalid assertions and desktop key handling. Update guides, RAG and inventories. Run workspace, renderer, cross checks, full Node suite and two independent reviews.
+
+VS39 functional and integrity reviews initially REJECTED. The recovery warning hid the missing selection hint. Shared the hint and checked it alongside save guidance and recovery failure. Both re-reviews APPROVED. Fixed a missing test import in the initial build. All six workspace checks passed in 25.5 seconds after correction, 267 quick tests, 94 retrieval records and three cross-checks. All 35 renderer tests passed including RTX 3080 Vulkan. Full Node suite passed with 56 button assertions and nine simulated colors plus 18 generated controls checks. The preliminary Inspect-VS39 kit passed 18 behavior, ten graphics and 18 input checks per host before the warning fix. Use the next build for corrected Studio diagnostics. Physical shortcuts and browser rendering remain pending.
+
+## P35 — Distribute the playback controls
+
+Before editing, add Controls to a fresh desktop kit alongside the existing 19 launchers. Require recipe reproduction, an editable project, a Windows Studio shortcut, explicit and project export parity, 18 behavior and 18 input checks in Player and launcher, nine GPU samples in ten assertions and rejection of a wrong inherited state. Generate a second controller from Flight and replay both scripts. Check all thirteen web exports in Node including Controls state and simulated colors. Preserve prior kits. Update host guides, source inventory, architecture and RAG. Require workspace checks and two read-only approvals.
+
+P35 initial reviews REJECTED. The guide confused the global web pause control with the stage buttons. Fixed all three host guides, restored Controls to the editable project lists and corrected the Windows retrieval command. Added guide checks to packaging. Both reviewers APPROVED the fresh target/VetorimPreview-P35b build. Use P35b instead of the preliminary P35 folder. Inventory verified 299 files in 55.7 seconds, including 20 launchers with RTX 3080 Vulkan samples. Generated and handwritten panels passed both replays and the launcher rejected the wrong inherited state. All 13 web outputs passed 300 Node logic assertions plus 18 Controls state and ten graphics checks with nine simulated colors. Edited Scoreboard passed eight checks per host. Verified the exact replay from the guide and all three project lists. Six workspace checks passed in 20.9 seconds. No manual GUI or physical browser validation. No publication.
+
+## W7 — Extend browser checks to the P35 examples
+
+Before editing, preserve W4 and W6 report validation and create a new W7 dashboard with Scoreboard, Bonus and Controls, including a restart before input and pixel replays. Verify counts, reject malformed and mislabeled reports, compare the new pages with current exports and exercise the suite in Node. Document browser limitations, update RAG and require workspace checks and two reviews.
+
+W7 functional and integrity APPROVED. Full Node suite, five report tests and six workspace checks passed (20.2 seconds for workspace). Generated target/web-w7/index.html. Verified 27 harnesses, 39 application files and 13 graphics replays against the current sources and P35b. W7 expects 670 assertions including 119 color samples. Node simulates colors. Browser execution remains pending. W4 and W6 reports still validate separately.
+
+## R8 — Reproduce two Flight projects from retrieved examples
+
+Before editing, add Controls and Scoreboard to the curated workflows. Retrieve by name and intent. Require separate drawing and typed script blocks, reproduce reference scenes from Flight, compile, export web and verify 36 Controls checks including input after a restart and 94 Scoreboard checks. Preserve all previous workflows. Reject swapped controllers and incomplete records. Update docs and JSONL. Run retrieval, workspace and two reviews.
+
+R8 functional and integrity APPROVED. Six workspace checks passed in 20.6 seconds with 97 records. Reconstructed 23 retrieved workflows with 348 assertions, including 36 for Controls and 94 for Scoreboard. Both searches ranked the intended workflow first by name and intent. Missing blocks and swapped controllers failed as required. The curated corpus in P35b predates R8.
+
+## P36 — Prepare a reproducible desktop source archive
+
+Before editing, update the source instructions and retrieval guide to distinguish the source and portable Studio launchers. Build a fresh offline ZIP, check all six workspace steps on extraction, verify the new examples, W7 tests and R8 records, compare the deterministic snapshot byte for byte and reject any existing destination. Require both reviews. Preserve earlier artifacts. No transfer or publication.
+
+P36 discovery before archive build. The FlightStudio.cmd query ranked the existing preview-location record first. Consolidate launcher guidance there and test the actual first result. The dashboard rejected the approved P35b correction because its parser required digits. Require explicit recognition of P35b alongside numeric kits, preserve rejection of arbitrary suffixes even if matching folders exist, and verify the live path before packaging.
+
+P36 initial review split. Integrity APPROVED. Functional REJECTED because the README undercounted examples and both the README and the inspect-input record named the preliminary P35 kit. Update all relevant launch guidance, assert P35b and the inventory, and build P36b in a new file. Preserve the first archive.
+
+P36b functional and integrity APPROVED. Fresh offline extraction passed all six steps in 79.9 seconds with 97 records, 23 retrieved workflows and 348 assertions. Verified the dashboard path and checked the current 20 launchers and 13 projects against the README. The 252-member snapshot matched byte for byte before this log update. An existing destination was refused without modification. Local source archive target/Vetorim-Desktop-P36b.zip SHA-256 05060a22a77fc3504d2091cf2b020eaa94de250d697c920238e5db0247f35157. Earlier files retained. No transfer or publication.
+
+## N8 — Scripted game and animation in the native verification report
+
+Before editing, add Starlock and Controls to the portable native test. Build drawings using Studio recipes, save separate controller projects, reopen via CLI, verify exported bytecode and web parity against explicit sources and replay 29 game checks plus 18 motion and 18 inherited input checks. Reject swapped scripts and incomplete native evidence. Preserve the original 203 assertions, check source bytes and run Windows native graphics, workspace checks and both reviews. Update platform and retrieval instructions. Keep actual visible interaction and browser rendering unverified.
+
+N8 functional review initially REJECTED a mistaken attribution of Player checks to Studio in the platform guide. Corrected the scope and reran all nine Studio preview replays. Both reviewers APPROVED. Windows target/windows-n8.json passed in 39.9 seconds, 267 tests, 268 Player assertions in 27 runs and discrete Vulkan graphics on all three components. Workspace passed in 23.3 seconds. Both saved projects matched explicit exports and rejected exchanged controllers. The P36b archive predates N8. Visible interaction remains unverified.
+
+## VS40 — Verify typed controls and scoring in the Studio preview
+
+Before editing, reconstruct Controls and Scoreboard from Flight and typed scripts. Exercise both Controls replays and the full scoring replay in Studio using the same files as Player. Verify 130 new assertions, local and inherited enablement, counters and frame correspondence, unchanged drawing, controller, selection and history after preview. Require the scripted preview tests in the native evidence and reject missing names. Update inventories, documentation and RAG. Run focused checks, workspace, native checks and two reviews.
+
+VS40 functional and integrity APPROVED. All 11 Studio preview replays passed, including 130 new checks for Controls and Scoreboard. Native Windows target/windows-vs40.json passed in 38.4 seconds with 269 tests, 268 Player assertions and discrete Vulkan in Studio, Player and render. Six workspace checks passed in 34.9 seconds. No manual interaction or physical browser verification.
+
+## VS41 — Create an editable project from two files
+
+Before editing, add vetorim-studio --project scene.json controller.vts new.vproj. Validate the pair before creating a fresh project, reuse Studio persistence, preserve sources and reject incompatible scripts, invalid extensions, extra arguments and existing destinations. Use the command for native Starlock and Controls, reopen through CLI and verify bytecode, web outputs and replays against independent original inputs. Update docs and retrieval instructions, run focused tests, workspace, Windows native and both reviews.
+
+VS41 functional and integrity APPROVED. The first retrieval check ranked generic project text ahead of --project. Preserved complete long options in search and verified the piped query with the option separator. Workspace passed in 34.4 seconds, 98 records and all three cross-checks passed. Windows target/windows-vs41b.json passed in 31.6 seconds, 269 tests, 268 Player assertions and three discrete Vulkan graphics results. Created target/Studio-VS41/Controls.vproj via --project. The launcher and Node each passed 18 behavior, ten graphics and 18 state assertions, with nine RTX 3080 Vulkan samples or simulated colors. The input script remained byte-identical. A write failure can leave an incomplete new directory. P35b is still the latest full portable kit. P36b predates the new command. No publication.
+
+## R9 — Create editable scripted projects from retrieval records
+
+Before editing, include runnable --project instructions in each of the four scripted workflows, verify them against their actual extracted drawing and controller blocks, and compare project exports with the original explicit-file route. Reopen and replay the saved projects independently of the original inputs. Preserve all 23 workflows and 348 replay assertions. Reject missing or stale project commands. Update guidance and run focused checks, workspace and both reviews.
+
+R9 functional and integrity APPROVED. Controls, Scoreboard, Starlock and Tidepost now provide fixed, verified commands for assembling editable projects. The temporary input copies were removed before reopening the relocated project. Bytecode and web exports matched the direct route. Missing or stale commands failed. All six workspace checks passed in 34.3 seconds. The 98 records cover 23 tested workflows and 348 unique assertions. No physical browser or interactive window verification. No publication.
+
+## P37 — Use Studio to build the portable examples
+
+Before editing, replace manual project folder assembly in tests/preview.py with the approved Studio --project command for all 13 scripted examples. Check semantic drawing equivalence and controller bytes, keep exact export checks, test occupied project rejection and compare all Node outputs and 20 Windows launchers in a fresh folder. Update docs and retrieval guidance, run workspace, graphics packaging and two reviews. Leave the P35b pointer in place until both approvals.
+
+P37 functional and integrity APPROVED. Studio assembled 13 projects and refused each second creation. All 299 files verified in 62.1 seconds, with RTX 3080 Vulkan samples for 20 launchers. The 13 Node exports passed 463 combined checks, including 300 base checks. A modified Scoreboard copy passed eight additional checks per host. The five portable panel commands passed in a temporary folder. Six workspace checks passed in 23.9 seconds. P35b stays intact. Browser rendering and manual interaction remain unverified.
+
+## VS42 — Private integer constants
+
+Before editing, support private const NAME:int = integer; as a compile-time field. Accept references with and without this in integer operand positions including movement, assignment, comparisons and visibility thresholds. Preserve legacy identifiers and counter slot ordering. Reject writes, duplicates, wrong types, unknown references and overflow. Require identical compiled programs and web files to the literal version, replay a working example on Player and Node, update grammar and RAG and run focused tests, workspace and two reviews.
+
+VS42 functional and integrity APPROVED. All six workspace checks passed in 28.7 seconds, 270 Rust tests and 99 records. All three cross-checks and the full Node suite passed. The named Scoreboard variant produced identical bytecode and web files to the literal version. Built target/Constants-VS42/ScoreboardStudio.cmd and verified the bundled Player and Node with 94 behavior checks and 45 color checks each. Windows used RTX 3080 Vulkan. Node used simulated fills. The full P37 kit predates VS42.
+
+## VS43 — Boolean constants for interactive controls
+
+Before editing, support private const NAME:Boolean = true or false. Accept named values with optional this in flag initialization, predicate literals, flag updates, visibility and enabled assignments. Require strict type checks, unchanged flag storage and identifiers, no writes or event shadowing. Keep integer visibility thresholds. Compare a Controls variant against literal bytecode and all web assets, exercise both replays in Player and Node and add negative compiler tests. Update docs and RAG, run workspace, cross and both reviews.
+
+VS43 functional and integrity APPROVED. All 32 compiler tests, 271 quick workspace tests, full Node suite and three cross-checks passed. Six checks took 30.5 seconds. Final guide checks covered 100 records. The named Controls program matched the literal bytecode and three web assets and passed both 18-check replays per host. target/Constants-VS43/ControlsStudio.cmd opens the new controller. Its bundled Player passed 46 checks including nine RTX 3080 Vulkan samples. Node matched with simulated colors. The full P37 kit predates VS42 and VS43. No manual GUI or browser verification. No publication.
+
+## VS44 — Combined export from saved projects
+
+Before editing, support vetorim-cli export name.vproj new-folder to generate project.vplay and Web/index.html, Web/style.css and Web/player.js from one compiled snapshot. Validate the project before creating any output. Refuse existing destinations, bad argument combinations and writes inside the source project. Preserve inputs and avoid overwriting partial outputs. Compare both targets against independent build and web commands on a game and an animation. Replay native and Node outputs, update documentation and RAG, verify workspace and both reviews.
+
+VS44 functional APPROVED, integrity initially REJECTED. Verbatim Windows paths could create ambiguous names ending in spaces or periods. Added final component checks and regressions preserving an existing Release folder. Both re-reviews APPROVED. The first guide check found an option ranking tie. Exact matches in a title now break ties. Six checks passed in 24.5 seconds with 101 records and three cross-checks passed. Player and Node passed Starlock 29/40 and Controls 18/46 respectively. Separate and combined outputs were byte-identical. The documented Switches example also passed 18 state and ten graphics assertions with RTX 3080 Vulkan. Browser rendering remains pending. An I/O failure can leave a partial new folder.
+
+## VS45 — Export both targets from Studio
+
+Before editing, add File menu and F11 for a numbered release-N folder in the current Studio output directory. Use the live drawing and last accepted controller, excluding runtime state. Keep F6 and F7 intact. Verify occupied names, malformed controller, drag completion, selection/history, paused preview and watches, recovery hints and key modifiers. Require byte parity with separate outputs, workspace checks, Windows native graphics, cross checks, docs/RAG and both reviews.
+
+VS45 functional and integrity APPROVED. F11 exported both targets from the live drawing and accepted controller. The regression verified byte parity, stale script handling, drag completion, occupied names, recovery guidance and paused runtime state. Workspace checks passed in 45 seconds, 102 records, all three cross-checks passed. Windows target/windows-vs45.json passed 273 tests and 268 Player assertions in 56 seconds with discrete Vulkan on three components. Actual shortcut use and browser rendering remain pending.
+
+## P38 — Ship F11 and named constants in the portable Windows kit
+
+Before editing, require combined CLI exports for all 13 editable projects to match the separate outputs in the kit. Verify named controls and score variants with the portable tools, including exact bytecode equality. Keep all 20 launchers, the three Studio shortcuts and prior kits, update current guide paths and document F11. Run workspace checks, fresh graphics packaging and Node checks with two reviews before switching the dashboard.
+
+P38 functional review initially REJECTED. The named integer guide used an absent target folder. Both portable constant guides now use kit-relative executables and root outputs. Updated only the staged guide and index after checking their prior bytes, rechecked all mapped inputs and ran the examples in a clean directory without target (94 + 18 + 18 checks). Added retrieval guards. Both re-reviews APPROVED. Six checks passed in 21.6 seconds. The 301-file Windows kit passed graphics packaging in 57.6 seconds with 20 RTX 3080 Vulkan launchers, 13 editable projects and 15 exact combined comparisons. Node passed 463 composite checks plus 46 Controls and 139 Scoreboard checks for the named variants. F11 has automated coverage. Manual shortcut use and browser rendering remain unverified. No publication.
+
+## P39 — Browse playable projects offline
+
+Before editing, provide a static English gallery at the root of a fresh portable kit. Show all thirteen playable web examples with original previews generated by Vetorim, short instructions and direct relative links. Include the matching editable project names, keep desktop launchers discoverable and avoid external resources, telemetry and executable links. Require readable responsive layout, keyboard navigation and accessible labels. Verify every local link and preview, exact inventory, all previous launchers, Node replays, workspace, documentation and RAG. Obtain both reviews before changing the approved kit. Preserve P38 and all earlier kits. Record the distinction between static checks and real browser evidence.
+
+P39 candidate evidence. The Windows package passed in 60.3 seconds with 315 files, 20 RTX 3080 Vulkan launchers and 15 combined export comparisons. P38 still has 301 files. Corrected the Scoreboard hint to the first three lamps of five after the build, then compared all 14 gallery files with freshly generated bytes and all mapped kit inputs with source. The standalone HTML checker rejected six mutations covering external and executable links, an unknown anchor, incorrect label, swapped preview and script injection. Six workspace checks passed in 23.7 seconds with 103 records. Node passed 300 logic checks and 463 composite checks including simulated colors, plus 46 and 139 for named variants. The edited Scoreboard passed eight checks on each host. Browser layout, interaction and native non-Windows verification remain pending. Reviews requested.
+
+P39 functional review APPROVED and integrity review APPROVED. The Windows kit entry point is target/VetorimPreview-P39/index.html. Native browser checks remain open. No publication.
+
+## VS46 — Launch scripted projects from the workspace
+
+Before editing, add direct Windows workspace launchers for Starlock and Tidepost. Require offline locked Cargo, relative resolution from other working directories, no argument forwarding, clear diagnostics and failure status on missing inputs. Exercise both commands in isolation with spaces in paths. Test Studio startup, preview interaction, F7 copy and reopen, source preservation and invalid pairing. Include launchers in source inventory and retrieval, document scope, run the short workspace suite and require both reviews. Do not modify any portable kit.
+
+VS46 initial checks found floating-point literals in the new integer-coordinate test and a mistaken assumption that the moon starts hidden. The day layer covers it. Corrected the coordinates and verified the sun changes from visible to hidden and the moon is visible after the click. The targeted Rust test passed in 0.07 seconds with both mismatched pairs rejected and both F7 copies reopened. Ten isolated Windows launcher checks passed with a stub Cargo command, including paths with spaces, ignored extra arguments, missing files and failure propagation. The first full check exposed a retrieval ranking error for StarlockStudio.cmd. Named both launchers in the guide title. Both new queries and the existing FlightStudio.cmd query pass. The 259-file source inventory includes both commands. Manual GUI launch remains unverified.
+
+VS46 functional review APPROVED and integrity review APPROVED. Six technical checks passed in 23.3 seconds with 274 quick Rust tests and 104 retrieval records. P39 remains the approved portable kit.
+
+## VS47 — Built-in Studio templates
+
+Before editing, support vetorim-studio --template starlock or tidepost followed by a fresh .vproj destination. Embed the canonical drawing and controller in Studio only. Verify from a directory without examples, with spaces, rejected unknown templates, wrong arity, invalid extensions and existing paths. Preserve authored files. Require both projects to reopen in Studio, match the corresponding compiled exports, pass native and Node replays and support independent edits. Update English guides and RAG. Run the short suite and both reviews.
+
+VS47 targeted Studio template test passed. The first integration run incorrectly invoked combined export with an explicit drawing and script. Fixed the harness to compare the project export against separate build and web commands. Both exports matched all four files. The temporary directory with spaces contained no examples. Starlock passed 29 logic and 11 graphics assertions, Tidepost passed 30 and 12. Node passed 40 and 42 composite checks. Inverted vertical input and a dark tower at dusk each passed in the modified native and Node exports. Original native exports rejected both modified expectations. Actual browser rendering remains pending.
+
+VS47 functional review APPROVED and integrity review APPROVED. All six checks passed in 24 seconds, including 275 quick Rust tests. Cross-checks passed for both macOS architectures and Linux x64. No native run on those hosts. P39 remains unchanged.
+
+## VS48 — Create and open from the Windows File menu
+
+Before editing, add distinct Starlock and Tidepost creation commands in the Windows File menu. Reuse the embedded VS47 sources and exclusive numbered project writer. Show the new project name, bind its own controller and recovery key, and discard queued edits on transition. Reject unsaved and recovered drawings, block preview and dragging, skip occupied paths, and retain the current document on failure. Exercise both menu commands, collisions, blocked transitions, backup identity and exact reopened outputs. Run workspace, template replays, cross-checks, guides and RAG and request both reviews. No changes to existing kits.
+
+VS48 candidate passed six menu tests including template switching, occupied paths, blocked gestures, preview, recovered drawings, unsaved edits, failed writes, exact controller bytes, reopen and the new recovery key. Six workspace checks passed in 33.1 seconds with 276 quick Rust tests. The separate hidden Windows GPU window passed in 0.67 seconds. Both built-in template replays and edits passed natively and with Node (40 and 42 composite checks). Both macOS architectures and Linux x64 passed cross-checks. Visible menu interaction, browser rendering and native non-Windows execution remain unverified.
+
+VS48 functional review APPROVED and integrity review APPROVED. The P39 portable kit remains unchanged.
+
+## P40 — Portable template creation
+
+Before editing, produce a fresh P40 kit including VS47 and VS48. Verify that each embedded template independently creates the expected editable pair and produces the same four exported files as the explicit source workflow. Reject reuse. Include English menu and shell directions in the gallery, kit guides and RAG with version-specific paths. Verify generated links, exact inventory, 20 GPU launchers, native and Node playback, retrieval and both reviews before updating the approved kit pointer. Preserve earlier kits.
+
+P40 Windows candidate verified 315 files in 64.6 seconds, 20 RTX 3080 Vulkan launcher runs and 17 byte-for-byte combined exports. Checked all mapped inputs and 13 gallery links and previews. All three guides share six template commands. Ran these with portable Windows binaries in a temporary directory, confirmed 29 Starlock and 30 Tidepost assertions and identical exports. Node passed 463 composite checks plus 46 and 139 for named variants. Edited Scoreboard passed eight checks on each host. Six workspace checks passed in 26.7 seconds with 276 quick Rust tests and 106 retrieval records. P39 retains 315 files. Browser rendering, visible menu use and native non-Windows verification remain pending.
+
+P40 functional and integrity reviews REJECTED the missing shell instructions in the gallery. Added both kit-relative commands as plain text and required each exact command once in the HTML checker.
+
+P40 correction verified. The new checker rejected the earlier staged page. Confirmed the insertion was the only difference before updating the candidate index. All 14 gallery files matched a fresh generation. Eight malformed variants were rejected, including each incorrect template command. Re-ran the six guide commands, checked the two exact gallery command strings against the executed commands, repeated Node and native checks and verified all mapped inputs. The six workspace steps passed again in 23.4 seconds.
+
+P40 functional re-review APPROVED and integrity re-review APPROVED. The approved local Windows kit is target/VetorimPreview-P40. No publication.
+
+## VS49 — Native menu dispatch and scripted template edits
+
+Before editing, exercise the real Studio File menu through a hidden Windows window and native WM_COMMAND dispatch by displayed label. Use a Windows test-only renderer feature without new packages or normal runtime dependencies. Verify exact input delivery for both template actions and reject a missing label. Feed the delivered commands through Studio. In temporary projects, reject an invalid controller reload without changing the accepted program, then apply distinct valid script edits, check gameplay or light state and reopen the saved copy. Verify combined F11 outputs against edited project exports, preserve the original drawings and run the fast suite, GPU smoke test, template replays, cross-checks and both reviews. Keep visible human interaction and real browser rendering distinct from automation.
+
+VS49 candidate. The focused test passed in 0.23 seconds. Added an explicit check for the reload diagnostic, then passed all six workspace checks in 36.9 seconds with 277 quick Rust tests. Native File label dispatch delivered both template events, and a missing label delivered none. In each case the invalid reload retained the accepted program. The edited script changed gameplay or lighting. F7 reopen and all four F11 outputs matched. A separate GPU window check passed in 0.70 seconds. Native and Node template checks passed (40 and 42 composite checks plus edited behavior). Normal Cargo feature resolution excludes menu-test. Apple Silicon, Intel macOS and Linux x64 cross-checks passed. Visible menus, external editor interaction, native non-Windows execution and real browser rendering remain unverified.
+
+VS49 functional review APPROVED and integrity review APPROVED. The portable kit remains P40.
+
+## VS50 — Negate an integer constant
+
+Before editing, allow -STEP and -this.STEP wherever an integer constant operand is legal, including initializers for mutable fields, movement, comparisons, visibility and updates. Preserve literal-only constant definitions and signed literal limits. Reject negating mutable fields, unknown or Boolean values, double signs, and negation of the minimum integer with a positioned diagnostic. Compile equivalent scripts to identical programs with no VM or web format change. Exercise a Starlock variant using one step constant for all four directions. Require exact native and web exports, native and Node replays, fast checks, updated English grammar, RAG and both reviews. Preserve the original template and P40.
+
+VS50 focused test initially used a block comment between the sign and the identifier. The scanner supports line comments only. Replaced the fixture with a line comment and newline without extending the comment grammar. Literal equivalence and positioned failures passed.
+
+VS50 candidate. All six workspace checks passed in 28.8 seconds with 278 quick Rust tests. The grid-step variant matched the original Starlock bytecode, HTML, CSS and JavaScript byte for byte. The template suite passed 40 and 42 composite checks plus edited behavior in native and Node runs. The independent board traversal covered 15 reachable cells with four arrow directions and four pointer controls, 480 checks on each host for the signed variant. Replayed the original and repainted game as well. Browser rendering remains unverified.
+
+VS50 functional review APPROVED and integrity review APPROVED. The source inventory contains the new example. Cross-checks passed on both macOS targets and Linux x64. P40 predates the language change.
+
+## P41 — Desktop source snapshot
+
+Before editing, prepare a fresh Vetorim-Desktop-P41.zip from the explicit source inventory. Require the two scripted launchers, gallery generator, template checks, signed grid example, native dispatch and retrieval guides. Test a clean extraction with offline Cargo, the six workspace checks, native replays and optional Windows template checks using Node and a GPU. Verify the archive against the exact input snapshot and reject reuse. Keep existing distributions unchanged. Update source directions and RAG. Require two reviews. Record the digest outside the ZIP and distinguish native Windows results from cross-checks.
+
+P41 functional review APPROVED and integrity review APPROVED. target/Vetorim-Desktop-P41.zip includes 261 files, SHA-256 2583cc3f2ec25bba4d3fc8b1913da6386657365011fc0b199985f99b63a7a968. Isolated Windows verification passed in 122.9 seconds with 278 quick Rust tests, 109 retrieval records, 23 workflows with 348 assertions, 40 and 42 template composite checks plus edits, and 27 desktop replays with 268 checks. Reconstructed ZIP bytes match and the existing output is protected. Injected failures at both optional checks prevented archive creation. P40 remains the Windows portable kit. No publication, non-Windows execution or browser verification.
+
+## VS51 — Multiline source comments
+
+Before editing, accept non-nesting /* ... */ comments wherever whitespace is permitted. Keep line comments, identifier and operator boundaries, the byte limit, BOM handling and source positions for shared handlers and errors across LF, CRLF and CR. Report an unterminated block at the opening slash, including after a complete class. Test comments adjacent to signs and declarations, deceptive embedded syntax and malformed boundaries. Add a commented grid example, prove export equivalence, rerun template replays, workspace, cross-checks, docs, retrieval and two reviews. Keep P41 and P40 unchanged.
+
+VS51 initial boundary test used the click-only compile_script API for Dispatch, which has arrow bindings. Changed all comment fixtures for that controller to compile_with_locations so invalid-input tests also cannot pass merely because of keyboard bindings.
+
+VS51 candidate. All 34 compiler tests passed, including the byte boundary, split tokens, line endings, BOM, malformed delimiters and shared listener locations. The template harness verified identical bytecode and all three web files for the commented grid variant. Native and Node checks passed with 40 and 42 composite checks plus edits. Six workspace steps passed in 31.9 seconds with 279 quick Rust tests and 110 retrieval records. Both macOS targets and Linux x64 passed cross-checks. Native evidence is Windows only. Browser rendering remains pending.
+
+VS51 functional review REJECTED a stale VS50 example command. Corrected the language guide and grid-step retrieval entry to require VS51 for the commented example and identify the uncommented P41 copy. Added coverage to check both version notes.
+
+VS51 functional and integrity re-reviews APPROVED. Both corrected example guides passed regression checks. Rebuilt the P41 and VS51 variants with matching bytecode and 29 checks each. All six workspace steps passed again in 21.5 seconds. The previously verified P41 digest is unchanged.
+
+## VS52 — Point to the failing script column
+
+Before editing, reopen rejected F4 controller edits at the one-based compiler line and column. Preserve selected-handler navigation, source text, cancel and exclusive save behavior, and the existing public line-only renderer entry point. Map scalar columns to native UTF-16 offsets across CRLF, LF, CR, an initial BOM, tabs, non-BMP text, blank lines, end of line and long sources. Keep positions inside the intended line and use safe fallback coordinates for non-source errors. Require actual hidden dialog insertion tests and Studio retry tests, a quick workspace pass, cross-checks, English documentation and RAG plus independent reviews.
+
+VS52 initial compilation exposed an incomplete replacement of the old line-index call. Replaced the call with a normalized UTF-16 caret offset. The focused Windows dialog and Studio retry tests passed. Verified seven insertion points including mixed endings, Unicode, a tab and BOM, a blank line, trailing newline, invalid row, bounded column and a line beyond 32K UTF-16 units. Cancel left the original project unchanged.
+
+VS52 functional and integrity reviews APPROVED. Six workspace steps passed in 32 seconds, with 281 quick Rust tests and 111 retrieval records. Both macOS targets and Linux x64 passed cross-checks. Native editor tests ran on Windows only.
+
+## VS53 — Check a script draft before saving
+
+Before editing, add a Windows F4 Check script action. Validate both syntax and scene bindings using Studio's existing link path. Return precise errors or explicit success and preserve the draft for correction or saving. Checking must never create a file, attach the draft or alter the current scene. Preserve Cancel, Save project copy and the public legacy renderer APIs. Exercise the native dialog, invalid and valid drafts, cancellation, save after validation, active controller preservation and file inventory. Run workspace checks, cross-checks, documentation, RAG and two reviews.
+
+VS53 initial compilation found an unintended replacement in the handler lookup path. Restored the original location-aware lookup. The dedicated native dialog and Studio tests passed, including exact Unicode insertion after validation, stale feedback clearing, no output on check, invalid syntax, missing scene layer, cancel and separate save.
+
+VS53 candidate. Six workspace checks passed in 32.4 seconds with 283 quick Rust tests and 112 retrieval records. Cross-checks passed for Linux x64 and both macOS targets. The automated Windows control tests and Studio link tests are separate. Manual interaction and native non-Windows verification remain open.
+
+VS53 functional and integrity reviews APPROVED. The workspace build includes Check script. P40 and P41 predate this action.
+
+## P42 — Portable script editing
+
+Before editing, build a fresh P42 Windows kit with VS52 caret navigation, VS53 Check script and the VS51 commented grid example. Provide English directions and exact kit-relative examples in the walkthrough and retrieval guide. Keep both original templates and the offline gallery. Compare the signed project to all four Starlock exports. Require actual kit command replay, invalid script rejection, exact inventory, 20 GPU launchers, Node simulations, full workspace checks and both reviews. Do not change earlier kits or claim visible GUI or real browser testing.
+
+P42 candidate verified 316 files in 64.6 seconds with 20 RTX 3080 Vulkan launcher runs, 18 exact combined exports and rejection of an unfinished grid comment without project creation. P40 retains 315 files. All 13 gallery links, previews and mapped inputs passed. Node passed 463 composite checks and 46 plus 139 for named variants. Ran all nine kit template and grid commands from the guides. Verified original game, original animation and signed grid with 29, 30 and 29 checks. The packaged CLI rejected the Tidepost draft missing a semicolon at 19:5, then accepted the correction. The resulting Player export passed both light checks. Six workspace checks passed in 30.3 seconds, 283 quick Rust tests and 113 retrieval records. Manual clicks and browser rendering remain unverified.
+
+P42 functional and integrity reviews APPROVED. The local Windows kit is target/VetorimPreview-P42. No publication.
+
+## VS54 — Exercise native draft correction end to end
+
+Before editing, drive the Windows Studio F4 path with both embedded templates in temporary directories. Use the existing menu-test dev feature only. Submit an invalid draft in the real native editor, check the exact diagnostic, insert a correction at the returned caret and check again. Confirm stale feedback clears. Test Cancel and Save project copy, unchanged originals, the new controller attachment, changed preview behavior, reopening and all four F11 files. Ensure bounded interaction, no external window control, no production feature dependency, full workspace and cross-checks, English documentation and RAG plus independent reviews.
+
+VS54 focused Windows test passed in 0.23 seconds. Exact errors at 16:9 for Starlock and 19:5 for Tidepost were followed by changed and valid feedback. Cancellation kept the original files and attachment. Saved controllers contained the inserted semicolon at the indicated position. Preview and F11 export checks passed for the modified game and animation. The test uses initialization messages and omits active-owner lookup. It does not verify manual clicks or browser presentation.
+
+VS54 functional and integrity reviews APPROVED. Six workspace checks passed in 34.2 seconds, with 284 quick tests and 114 retrieval records. Normal Studio feature resolution excludes menu-test. macOS x64, Apple Silicon and Linux x64 passed cross-checks.
+
+## VS55 — Scrub the Windows Studio preview
+
+Before editing, give timed or animated previews a visible pointer timeline inside the status strip, outside the 900 by 540 stage. Support press and captured drag in both directions, clamp endpoints, pause on seek and restart simulation as with keyboard inspection. Prefer the scene deadline, then the selected motion, then the longest motion. End timed inspection at the deadline and stop loop inspection at the last millisecond. Preserve stage gestures, editing, undo, keyboard shortcuts, Player behavior and exports. Do not display the track for static scenes or design mode. Test precision, deadline, fresh scene equivalence, pointer capture and painted pixels, workspace, cross-checks, English guides, RAG and both reviews.
+
+VS55 hidden window and Studio seek tests passed. The first Windows GDI pixel check found an unpainted final stage row with the existing null-pen Rectangle call. Changed the background and status fills to FillRect, added bottom-right corner assertions and retained the final row assertion. Both desktop::pixels and the explicit GPU window test passed, including the track, playhead and removal of the strip.
+
+VS55 functional review APPROVED and integrity review APPROVED. Six workspace checks passed in 38.3 seconds, with 286 Rust tests and 115 retrieval records. Cross-checks passed for both macOS targets and Linux x64. Native and Node template suites passed including the 40 and 42 composite checks and both edited controllers. Visible manual interaction and real browser rendering are still unverified. The updated executable is in target/debug. P42 remains the previous portable kit.
+
+## VS56 — Select weighted destinations on the Windows timeline
+
+Before editing, show distinct markers for the selected autoplay track's first-cycle destinations, aligned with Shift+B inspection including weights and the return leg. Exclude loop boundaries and arrivals at or beyond a deadline. Markers must seek to the exact rounded millisecond, pause, support J/L browsing and Space back to editing. Keep both rail endpoints accessible. For overlapping markers use the nearest position then the earlier destination. Retain free scrubbing, other renderer entry points, keyboard navigation, stage input, Player and source history. Test graphics, hidden window dispatch, deadline filtering, nonplaying and unselected tracks, rounding and editing recovery. Run workspace and cross-checks, docs, RAG and both reviews.
+
+VS56 initial focused tests passed. Hidden Windows dispatch selected a marker then clamped the captured drag at both edges. Studio checked a 4801 ms weighted path, exact 2401 ms selection and matching Shift+B, J/L and Space behavior, unselected and disabled autoplay tracks, and deadline filtering. Added a visible tip over the playhead and a pixel assertion for overlap.
+
+VS56 functional and integrity reviews APPROVED. Six checks passed in 39.5 seconds with 288 quick Rust tests and 116 retrieval entries. The explicit GPU test, both template suites and checks for Linux x64 and macOS on Intel and Apple silicon passed. No manual input or native non-Windows execution claimed.
+
+## P43 — Portable Windows timeline
+
+Before packaging, require a fresh kit with VS56 Studio matching the workspace target build, intact FlightStudio.cmd and Orbit input, exact portable directions in START.md and RAG, and unchanged P42. Require inventory verification, 20 GPU launcher runs, gallery and Node checks, template and draft replays, all six workspace checks and two independent approvals. Preserve prior kits and separate automated Windows tests from manual and browser verification.
+
+P43 verified 316 files in 62.1 seconds, 20 RTX 3080 Vulkan launcher runs and 18 matching combined exports. Studio matched the x86_64-pc-windows-msvc target binary byte for byte. The portable Flight launcher matched its template and points to examples/flight.json. Flight and Orbit matched source and passed the packaged CLI with 23 and 42 objects. START.md and RAG include the Orbit command. The P42 path and content digest was identical before and after. All 13 gallery links and previews passed. Node passed 463 composite checks plus 46 and 139 named checks. The nine guide commands passed including 29, 30 and 29 replay assertions. The Tidepost draft failed as expected at 19:5 then passed after correction and replayed both light checks. Six workspace checks passed in 23.7 seconds including 288 quick Rust tests. No manual launcher or browser interaction claimed.
+
+P43 functional and integrity reviews APPROVED. The current local Windows kit is target/VetorimPreview-P43. No publication.
+
+## VS57 — Fine Windows timeline navigation
+
+Before editing, use comma and period for backward and forward inspection by 1 ms, or 10 ms with Shift. Ignore repeats and Ctrl combinations. Start from the displayed loop phase or deadline time, clamp at zero and the final inspectable millisecond, discard the current transport tick, restart simulation like scrubbing, clear destination focus and pause. Keep N as live 100 ms advance. Leave static scenes, design mode, source and history alone. Test Windows mapping, marker transitions, multiple cycles, timed and untimed limits, fresh rendering and existing commands. Require six checks, cross-checks, documentation, RAG and both reviews.
+
+VS57 focused Studio and Windows key tests passed. Compared positions against independent fresh simulation frames. Checked repeat and modifier behavior, multiple cycles, the 4799 ms loop edge, 4999 to 5000 ms round edge, clearing marker focus, static playback and unchanged editing history.
+
+VS57 first review REJECTED by both reviewers. A queued mouse release or standalone Shift press before a timed nudge allowed an unwanted wall-clock tick. Added regressions for both sequences and an earlier gameplay click at the deadline.
+
+VS57 regression reproduced before correction. The timed input scan now skips passive releases, drag notifications and standalone modifiers before transport. A gameplay press still consumes elapsed time. Focused regression and six checks passed in the corrected build, with 290 quick Rust tests, 117 retrieval entries, 29.4 seconds for validation and successful cross-checks for Linux x64 and macOS Intel and Apple silicon. Functional and integrity re-reviews APPROVED. Windows input mapping tested automatically. Manual interaction pending. P43 remains unchanged.
+
+## VS58 — Checked integer constant expressions
+
+Before editing, support earlier private int constants including aliases and this.NAME, signed atoms, parentheses, multiplication before addition and subtraction, and left associativity. Limit nesting to 16 groups and total atoms to 64 per declaration. Reject intermediate signed 32-bit overflow at its operator, unsupported operators, invalid tokens, mutable operands, Boolean values, self references and forward references. Preserve decimal and negation boundaries. Replace the old negative alias case with positive alias coverage and a negative forward reference. Keep Boolean declarations literal-only, ordinary expressions and both runtimes unchanged. Require focused tests, a derived Starlock grid export identical across bytecode and all three web files, native and Node replay, six checks, cross-checks, English reference, retrieval and two reviews.
+
+VS58 test-first run rejected the alias at 3:26. After folding was implemented, 34 compiler tests passed and the old VS50 rejection of -STEP in a later declaration failed. VS58 intentionally enables that declaration. Added equality against the literal program and retained a rejection for -LOW declared later.
+
+VS58 all 35 compiler tests passed. The derived grid matched the original four Starlock artifacts byte for byte. Native replay passed 29 state and 11 pixel checks. Node passed 40 Starlock and 42 Tidepost composite checks. Both edited controllers passed their changed behavior checks.
+
+VS58 functional and integrity reviews APPROVED. Six checks passed in 33.8 seconds with 291 Rust tests and 118 retrieval records. All three cross-checks passed. The new language feature is available in the workspace build. P43 and the public snapshot remain unchanged.
+
+## VS59 — Derived movement offsets
+
+Before implementation, allow checked constant sums and products independently on both moveBy axes, using VS58 syntax and bounds. Preserve movement limits after folding, reject mutable, Boolean and overflow cases, and keep counter and predicate syntax unchanged. Require equality to literal instructions, all four Starlock artifacts from direct axis formulas, native and Node replays, workspace and cross-checks, updated grammar and RAG, and both reviews.
+
+VS59 all 35 compiler tests passed, including independent 64-operand axis budgets and movement range checks. Signed, computed and direct axis variants matched all four original files. Native replays and Node simulations passed with 40 Starlock and 42 Tidepost composite checks plus edited behavior.
+
+VS59 functional and integrity reviews APPROVED. Six checks passed in 35.8 seconds with 292 quick tests and 119 retrieval entries. Linux x64 and both macOS compile checks passed. Browser rendering and native non-Windows playback remain unverified. No publication or changes to earlier kits.
+
+## VS60 — Editable Starlock movement formulas
+
+Before editing, add a separate English controller for the unchanged Starlock scene. Keep all four offsets consistent when one scale changes. Confirm original bytecode, HTML, CSS and JavaScript equality plus native and Node replay. Test Studio with temporary files, invalid overflow reload without state loss, a changed scale moving the ship and child, F7 copy, fresh reopen, unchanged source, restored default and distinct F11 exports. Keep existing templates and kits intact. Document the workflow and retrieval query. Require six checks, cross-checks and both reviews.
+
+VS60 Studio round trip passed. An overflowing SCALE failed F5 while preserving the original compiled controller. F7 and fresh startup retained the 75-pixel step in all four directions for ship and cockpit. Restoring 4 recovered 100 pixels. F11 produced distinct exports and restored all four baseline files. The CLI checked 232 objects and six listeners. The formula project matched all four original Starlock files. Player and Node passed 40 default and six reduced-scale checks each. Tidepost retained 42 checks plus changed behavior.
+
+VS60 functional and integrity reviews APPROVED. All six workspace checks passed in 27.7 seconds with 292 quick Rust tests and 120 retrieval records. Linux x64 and both macOS cross-checks passed. The reduced scale demonstrates offsets only and does not change the board. Browser rendering, manual interaction and non-Windows execution remain unverified. No changes to P43 or publication.
+
+## 2026-12-25 — Session paused at maintainer request
+
+Wait for the maintainer to resume. VS60 is the last approved increment. Both reviewers finished. No active local build, verification or packaging job was detected. P43 remains the latest portable kit. P44 was inspected for planning only and its destination does not exist. No publication. On resume, recheck workspace status and define P44 criteria before editing. Include the fine timeline controls and grid-formulas.vts, test the packaged tools and preserve P43.
+
+## 2026-12-26 — Autonomous development resumed
+
+Approved sequence after P44: VS61 Studio visual workspace, VS62 object properties, VS63 layer hierarchy, VS64 visual keyframe editing, VS65 script highlighting and diagnostics, VS66 reusable components and VS67 real browser verification. Require two independent approvals per increment.
+
+## P44 — Portable Windows formula grid
+
+Before editing, require a fresh Windows kit with GridStudio.cmd opening the separate formula controller, unchanged Flight launcher, fine timeline instructions, matching Studio binary, verified original and scaled replays in Player and Node, rejected overflow without project creation, 19 identical combined exports, 20 GPU launcher checks, exact inventory and unchanged P43 digest. Correct the inaccurate signed-constant note in START.md. Run six workspace checks, verify RAG and require both reviews. Keep the package local.
+
+P44 candidate verified 318 files in 103.2 seconds with 20 RTX 3080 Vulkan runs and 19 exact combined exports. The P43 path and content digest remained a9eb9fb3c8b53897d053152f4b9cc4939cdd9e65beda9ed7cc5275975607a33a. Only examples/grid-formulas.vts and GridStudio.cmd were added to the inventory. The Flight launcher was unchanged, Studio matched the Windows target build, and kit-relative directions were present. Tested packaged tools against both scales, 29 logic and 11 pixel assertions at scale 4 plus six at scale 3, matched in Node. Overflow was rejected without creating a project. Six checks passed in 35.3 seconds, 292 Rust tests, 121 retrieval records and 348 assertions across 23 examples. No manual interaction or browser run claimed.
+
+P44 first review. Integrity approved, functional review rejected the signed movement explanation in the portable guide. The source START.md had already been corrected. Clarified the portable guide and retrieval text with STEP = 100 and the direction signs. Recheck the three affected files and repeat both reviews.
+
+P44 functional and integrity re-reviews APPROVED. Verified that the corrected guide, RAG and corpus match the workspace byte for byte. Both scales passed again. All six checks passed in 19.7 seconds. P44 is the current local Windows kit.
+
+## VS61 — Studio command bar
+
+Before implementation, add a Windows Studio command bar above the stage with distinct Design and Preview actions, highlighted mode and primary action, visible hover and press states and a compact set of labelled buttons. Drive commands through existing Studio input handling. Require release on the original button, cancel on capture loss or mode change, isolate toolbar clicks from the stage and keep the full 900 by 540 stage coordinate system, existing rail and Player intact. Test layout, edge hits, cancellation, hidden native input, pixels and mode switching, six checks, platform compile checks, documentation, RAG and both reviews.
+
+VS61 candidate. Hidden native dispatch exercised activation, release outside, empty gap, capture loss, mode changes, stage origin, timeline midpoint and GDI highlight pixels. Studio exercised creation, undo and redo, pause and resume, stepping, rewind and return to editing. The separate GPU smoke test passed. Added toolbar.rs and the VS60 example to the clean build inventory. Six checks passed in 26.1 seconds with 295 Rust tests, 122 retrieval records and 348 assertions across 23 workflows. Cross-checks passed for Linux x64 and both macOS architectures. Manual interaction remains unverified.
+
+VS61 first reviews REJECTED. The release guard dropped valid rapid clicks and clicks after Shift. An opposite button pressed over the toolbar during stage capture could start an unintended target edit or end the active gesture. Require native regressions for both orders, same-batch commands, a modifier and stale mode commands.
+
+VS61 reproduced the missing second command before correction. Pending commands are delivered in order after rechecking the bar. Opposite button events cannot replace an active stage gesture. Hidden native dispatch tested rapid clicks, Shift, stale commands, and both mouse button orders. Studio verified a single reversible edit for each stage gesture. Four focused tests, explicit GPU smoke, six checks in 25.3 seconds including 296 Rust tests, and three cross-checks passed. Functional and integrity re-reviews APPROVED.
+
+## VS62 — Windows object properties
+
+Before editing, add a right-side inspector in Studio with object identity, parent, shape, color, position and size. Expose position, size, fill and rename actions through existing input handling. Require clear empty and preview states, selection refresh, reversible edits, protection from stale clicks and stage interaction, and unchanged Player, stage and export sizes. Verify native dispatch, pixels, parented motion, undo, redo and persistence, six checks, cross-checks, documentation, RAG and both reviews.
+
+VS62 five focused tests passed. Hidden Windows input exercised the panel in Preview and Design, selection changes during a press, release outside the panel and right-click isolation. GDI confirmed the cockpit swatch and panel extent. Studio checked local and stage position, unchanged motion, size, color, rename, six undos and redos, JSON round trip and selection refresh.
+
+VS62 functional and integrity reviews APPROVED. Six checks passed in 26 seconds including 297 Rust tests and 123 retrieval entries. GPU smoke and three cross-checks passed. Manual review remains pending.
+
+## VS63 — Layer hierarchy
+
+Before editing, show a paged, indented, selectable layer tree below Properties. Use parent-first order, frontmost siblings first, with stable source indices even for parents declared after children. Highlight the selection, follow stage selection and support navigating all pages, including covered objects and partial final pages. Reject stale targets, avoid preview actions, and preserve source, history, Player and stage geometry. Test native dispatch and pixels, selection and paging on Starlock, parent edits and undo, six checks, cross-checks, English documentation, RAG and both reviews.
+
+VS63 six focused tests passed. Hidden Windows dispatch verified selection, next and disabled previous buttons, a stale row after Tab and selection highlight pixels. Studio visited all 232 Starlock objects across 39 pages including the four-row final page. Returning through the pages kept the source and history unchanged. Reversed source order, detachment and undo preserved parent resolution.
+
+VS63 initial validation stopped on a Clippy range-pattern diagnostic in the hidden window test. Used an inclusive range and added explicit sibling order checks. No lint suppression.
+
+VS63 functional and integrity reviews APPROVED. Six checks passed in 29.9 seconds with 298 quick Rust tests and 124 retrieval records. Explicit GPU smoke and three cross-checks passed. Manual interaction, browser rendering and native non-Windows playback remain unverified.
+
+## VS64 — Visual keyframe timing
+
+Before editing, add a Design timeline for selected animated objects. Click a destination to select it and drag to retime it using valid integer leg weights. Keep the total period, order, geometry and other arrival times stable where representable. Show the actual snapped position. Preserve the closing leg, avoid changes on a simple click, cancel stale or interrupted gestures and commit one reversible edit per drag. Keep Preview seeking and Player intact. Test edge drags, unequal weights, hidden window dispatch, selection changes, persistence, replay and export consistency, six checks, cross-checks, documentation, RAG and both reviews.
+
+VS64 focused tests passed. Hidden native clicks selected a stop, committed 375 thousandths, and cancelled on Esc, changed selection and capture loss. GDI pixels confirmed both marker colors. Edge cases covered uneven and saturated weights and exact preservation of all unaffected boundaries. Studio moved the first Orbit destination from 1200 to 1800 ms, undid and redid once, persisted the source and played the combined export. Packaged scene logic was also checked with Player and Node at 1800, 2400, 3600 and 4800 ms. Starlock and Tidepost template suites passed.
+
+VS64 functional and integrity reviews APPROVED. Six checks passed in 23.6 seconds including 300 quick Rust tests and 125 retrieval records. GPU smoke and all three cross-checks passed. Manual and real browser use remain unverified.
+
+## VS65 — Script highlighting and diagnostics
+
+Before edits, color keywords, types, numeric literals and line or block comments in the Windows F4 editor. Show a compiler error at the offending location, clear stale diagnostics after an edit and preserve native text, selection, caret, undo, validation, cancel and save. Keep lexical painting separate from compilation. Test Unicode and CRLF offsets, comments, incomplete input, native editor drawing and correction, six checks and cross-checks. Update English documentation and RAG and require both reviews.
+
+VS65 initial compile caught a missing terminator in the lexical scanner. Corrected before running the editor tests.
+
+VS65 pixel checks passed but a selection replacement followed by one EM_UNDO removed the insertion without restoring the selected prefix. Compare that operation to an unmodified Windows EDIT and independently require exact restoration after a plain insertion.
+
+VS65 five renderer tests and Studio native_script_correction passed. The pixel test found all four token colors, the diagnostic mark and its removal. Selection and native undo behavior matched the original control. Undo after a plain insertion restored the exact text. The selection replacement behavior also occurred in the control without highlighting. Unicode, block comments, save and cancel checks passed.
+
+VS65 functional approval and integrity rejection. Horizontal coordinates from EM_POSFROMCHAR can wrap after 65536 pixels. Added a native hidden-control test for an offscreen keyword and diagnostic mark at one coordinate cycle.
+
+The native offscreen example already returned clean pixels on this Windows build. Added a viewport guard independent of that behavior. Resolve both edges via EM_CHARFROMPOS before coloring text or marking errors. Leave individual rows over 65535 UTF-16 units to the native control.
+
+The added horizontal scrolling test initially sampled only 500 of 600 pixels. EM_POSFROMCHAR located the visible token at x=551. The test now scrolls explicitly and samples the full control width, requiring visible keyword and error colors as well as no offscreen paint.
+
+VS65 functional and integrity re-reviews APPROVED. Native horizontal scrolling and offscreen tests passed along with Studio draft correction, GPU smoke, six checks in 26.7 seconds, 302 Rust tests, 126 retrieval records and three cross-checks. Visible-window testing is still pending. P44 is unchanged.
+
+## VS66 — Reusable component library
+
+Before editing, provide Windows Studio menu actions for saving the selected visual hierarchy as a reusable file and inserting independent copies into a drawing. Preserve relative order, children, motion and internal click references. Keep source controllers separate. Avoid conflicting IDs and shortcuts. Reject incompatible content and external dependencies with clear errors. Preserve existing files, cancel without mutation, commit each insertion as one undoable change. Verify multiple instances in another scene, persistence, runtime and export, negative cases, menu wiring, six checks, cross-checks, English instructions and RAG. Require both independent reviews.
+
+VS66 three focused Studio tests passed. The first template harness used combined CLI export on a JSON drawing, which correctly requires a .vproj directory. Updated the harness to check the drawing, build its Player file and export that file with the web command. Studio F11 separately covers combined export.
+
+VS66 corrected template harness verified independent clicks in both Player and Node and rejected an occupied output without modifying it. The CLI accepted the three-object sample. Retimed Orbit, Starlock and Tidepost checks passed.
+
+VS66 candidate passed four focused tests, Windows GPU smoke, six checks in 28.5 seconds, 306 quick tests, 127 retrieval records and 348 assertions in 23 workflows. All-target checks passed for Linux x64 and both Mac architectures. No native Mac or Linux run.
+
+VS66 functional and integrity reviews APPROVED. The Windows file picker remains manually unverified. Existing kits are unchanged.
+
+## VS67 — Real browser verification
+
+Before editing, exercise fresh Starlock and Tidepost Studio projects, persist controller changes and export both versions. Require matching native and real browser results for arrow movement, clicks, restart, time and Canvas pixels, plus changed behavior in each edited export. Include retimed Orbit and two independent component instances. Record browser version and exact counts. Reject incorrect or missing verdicts. Use only the normal project headless test with standard security settings on fresh test outputs. Respect prior restrictions on embedded file access. No old dashboard access. Node is supporting evidence only. Require documented commands, local checks and two independent reviews before acceptance.
+
+VS67 first normal headless runs on fresh component exports failed before a verdict. Chrome 159.0.8154.113 could not launch Crashpad. Edge 159.0.4402.78 timed out at 15 seconds. No security changes, alternate browser route or access to restricted pages. Added local evidence collection for a standard Windows run.
+
+VS67 supporting checks passed for templates, Player and Node, including edited behaviors. Six checks passed with 306 Rust tests and 128 retrieval records. Added a separate comparison against regenerated exports to detect stale reports.
+
+VS67 readiness only. Two independent regenerations matched across all six distinct players and replay scripts. Six report tests passed including wrong counts, missing and duplicate verdicts, mixed identities, changed player digest and size limit. All six workspace checks passed with 306 Rust tests, 128 records and 348 assertions across 23 workflows. No VS67 browser report yet. Browser acceptance remains open.
+
+VS67 readiness review. Functional READY, integrity REJECTED because the reduced browser user agent cannot establish a full executable version. Add independent product version validation during collection and comparison. Require both readiness reviews again. Final acceptance still requires the real run.
+
+VS67 corrected version checks passed six report tests. Normal Windows file metadata reads returned Chrome 159.0.8154.113 and Edge 159.0.4402.78. Both report creation and comparison reject missing, reduced, malformed or inconsistent versions. No browser launch or acceptance inferred.
+
+Independent VS66 portable verification while browser evidence is pending. Create a fresh target/VetorimStudio-VS66 test copy with the approved Windows Studio and probe example. Check all launcher graphics, combined exports, gallery, packaged component insertion, saved and edited game and animation, English guide, workspace checks and both reviewers. Keep P44 as the numbered baseline and compare its file digest before and after. Initial digest 3b81a7e0c9ec234d5a34cf16f50bd1a820387da918999d6e14ed414a41bfb004.
+
+Corrected VS67 readiness checks passed all six workspace checks in 25.2 seconds. The separate portable test originally omitted the Node fixture from its temporary harness. Supply tests/web_host.js from the workspace for the test only.
+
+VS67 functional and integrity re-reviews APPROVED for collection readiness only. The initial launcher fixture inherited system Program Files values. A temporary copy using explicit fixture paths and batch stubs passed browser selection and error propagation checks. No real browser verdict yet.
+
+VS66 portable candidate verified 319 files in 64.7 seconds with 20 RTX 3080 runs, 19 matching combined exports and 13 gallery checks. The inventory adds only examples/probe.vcomp to the P44 paths. P44 digest unchanged. All three binaries matched the native target build. The corrected temporary harness ran packaged tools and examples with the workspace Node fixture. Both component instances, retimed Orbit, built-in Starlock and Tidepost projects, their changed controllers and all formula cases passed. Six workspace checks passed in 25.2 seconds.
+
+VS66 portable verification APPROVED by both reviewers. Launch target/VetorimStudio-VS66/vetorim-studio.exe. The P44 numbered baseline is unchanged. VS67 is waiting for a real browser run of BrowserCheck.cmd. On resumption inspect the latest target/VS67-*.json, compare it with python -B tests/templates.py --verify-report using the actual path, check the reported version and counts and obtain both final reviews. Do not claim a browser pass from Node or fixtures.
+
+VS67 follow-up. No target/VS67-*.json or active Python or Cargo job found. Fresh temporary test pages for all six cases had a single 900 by 540 canvas, deferred player.js before check.js and valid syntax in all twelve scripts under node --check. No browser launch, rendering evidence or new acceptance inferred. Awaiting BrowserCheck.cmd on the Windows desktop.
+
+VS67 blocked after three consecutive turns without real browser evidence. No running template job or VS67 report was found at the last check. All independent checks are complete. Resume after BrowserCheck.cmd produces a report or the maintainer supplies the launch error. Compare the report with fresh exports and obtain both final reviews before acceptance.
+
+## Approved development sequence after VS66
+
+The maintainer authorized autonomous work across A language, B display transforms, C vector drawing, D animation tracks and E UI and media. Keep VS67 pending separately. Prioritize arrays and floating-point numbers. Continue after both independent approvals at each increment.
+
+## VS68 — Typed Array fields
+
+Before editing, support private mutable Array<int> fields initialized with typed literals, earlier constants and checked expressions. Provide zero-based constant indices, length as a read-only constant operand, element updates, comparisons, helper and event access, isolation, restart and strict bounds. Keep v1 bytecode compatible using the existing 32 private/public integer slots. Reject invalid types, unsupported dynamic access, name collisions and oversized programs without panics. Check Studio project persistence, Player and web logic on a shared example, diagnostics, highlighting, documentation, retrieval, six checks and both independent reviews. Dynamic indexing and resizing are subsequent work.
+
+VS68 focused tests passed for field isolation, 32-slot boundary, typed declarations, out-of-range indices, invalid assignments and helper expansion. The new Inventory project retained the script bytes and passed nine assertions in both Player and Node. Added a lexical pass to keep generated names independent of comments.
+
+VS68 candidate passed all six checks in 35.4 seconds with 308 quick Rust tests, 129 records and 348 assertions in 23 workflows. The portable VS66 Player also ran all nine assertions on freshly compiled Inventory bytecode. No browser result claimed.
+
+VS68 functional and integrity reviews REJECTED. The initial EBNF included declarations but omitted indexed int references and length operands. Corrected the productions for operands, updates, comparisons and visibility thresholds. Added documentation guards without expanding receiver syntax.
+
+VS68 functional and integrity re-reviews APPROVED. Six checks passed in 20.4 seconds with 308 quick tests and all retrieval checks. The workspace compiler includes VS68. Older portable kits remain unchanged.
+
+## VS69 — Number constants and explicit pixel conversion
+
+Before editing, accept private binary64 Number constants, decimal fractions, unary signs on operands, int constants, grouping and checked finite +, -, * and / expressions. Reject malformed decimals, division by zero, unsafe narrowing, nonfinite intermediates and excessive expression complexity. Convert explicitly via Math.round (ties towards positive infinity), Math.floor or Math.ceil at int boundaries. Verify fractional movement calculations in a persisted project, mixed array initializers, keyboard playback, Player and Node, exact v1 compatibility, editor highlighting, EBNF, docs and RAG. Keep mutable Number fields and subpixel rendering separate. Require six checks and both reviewers.
+
+VS69 Fractional preserved the source in a Studio project and passed eight assertions in Player and Node. Right and click apply 8 and -4 pixel offsets from 7.5 and -3.75. Restart restores the initial state. Existing Inventory and template checks passed. The first unit test used compile_script on a keyboard controller. Corrected both tests to use compile_controller so shortcut rejection cannot mask numeric errors. Both passed.
+
+VS69 six workspace checks passed in 35.5 seconds with 310 quick tests, 130 retrieval records and 348 assertions across 23 workflows. The portable VS66 Player also passed the eight Fractional assertions with current compiler output. Browser validation is independent.
+
+VS69 both reviewers REJECTED the missing unary plus. Added a single optional plus or minus on Number atoms and updated the EBNF. A regression compares literal, qualified constant, integer constant and grouped unary plus with the original compiled program.
+
+VS69 both independent re-reviews APPROVED. All six checks passed in 29.9 seconds after the unary plus fix. Number arithmetic is available for constants. The stage still uses integer coordinates.
+
+## VS70 — Live Array<int> indices
+
+Before implementation, support a mutable int field as array index in integer updates, including reads, writes, compound updates and two dynamic operands. Resolve per statement. If either index is invalid skip just that update, preserve all slots and continue the event. Reject dynamic access to empty arrays, non-int indices and unsupported predicates. Validate serialized operands in both branches, keep static programs compatible and require older Players to reject unfamiliar bytecode. Check slot 31, isolation, bad indices, restart, persistence, native and Node parity, docs, RAG and both reviewers.
+
+VS70 compiler and format tests passed, including alternate branch validation. Carousel passed all 16 shared assertions in Player and Node. The additional slot 31 fixture had escaped newlines instead of line separators. Corrected its replay writer.
+
+VS70 corrected last-slot fixture passed both assertions in native and Node playback. It exercises private slot 31, distinct array lengths, self-add, a negative delta, aliasing and an extreme cursor. VS66 Player rejected the new instruction as expected. Inventory, Fractional and template regressions passed.
+
+VS70 six workspace checks passed in 29.3 seconds with 311 quick Rust tests, 131 retrieval records and 348 assertions from 23 workflows. No new browser evidence.
+
+VS70 functional and integrity reviews APPROVED. Both hosts passed live indexing and boundary checks.
+
+## VS71 — Mutable Number fields
+
+Before editing, add separate private binary64 storage, constant initialization, updates by constant expression or another Number field, explicit round/floor/ceil assignment into scalar int fields and restart. Keep finite state, skip invalid live operations without changing the destination, reject malformed programs, incompatible types and conflicting declarations, and preserve old program encodings. Verify exact values through fractional accumulation, typed updates, negative rounding and integer bounds, native and JavaScript, Studio project persistence, older Player rejection, documentation, RAG, six checks and both reviewers.
+
+VS71 focused compiler and format suites passed. Odometer's persisted controller passed 13 assertions in Player and Node, including negative half rounding and restart. Six additional checks covered exact binary64 literals, arithmetic, runtime zero division, upper bound rejection and continued execution. The VS66 Player rejected the new opcode as expected.
+
+VS71 six checks passed in 33.0 seconds with 312 Rust tests, 132 RAG records and 348 assertions in 23 retrieved workflows. Browser rendering is still unverified.
+
+VS71 functional and integrity reviews APPROVED. All six checks passed. Array and Number features are available from the workspace tools.
+
+## VS72 — Runtime movement arguments
+
+Before editing, let either moveBy axis use a live int field, a static or variable Array<int> element, or an explicitly rounded Number field. Preserve constant movement bytecode. Keep displacement integer and bounded. Resolve both axes before moving. Skip the whole movement for a bad index or an out-of-range live distance, then continue the event. Validate field kinds and indices in both branches. Verify independent axis behavior, restart and scene immutability, Studio persistence, native and web replay, docs and RAG, six checks and both reviews.
+
+VS72 the first focused run found an older negative test requiring a plain int movement field to fail. Replaced it with a positive opcode check for the newly supported syntax. Retained rejection of arithmetic on mutable fields and invalid axes.
+
+VS72 a negative format test found that the tagged axis enum accepted positional arrays. Enforced the object-only decoder on each axis before dispatch.
+
+VS72 focused suites passed 50 tests after the fixes. Steps passed 12 assertions in Player and Node and two additional axis tests covered scalar offsets, both rounding directions and invalid vertical movement. Template tests checked the unchanged visual source. Earlier examples passed.
+
+VS72 all six checks passed in 30.1 seconds with 312 Rust tests, 133 RAG records and 348 assertions across 23 workflows. The full 27-project Node harness also passed. The VS66 Player rejected shift as expected. No real browser verification inferred.
+
+VS72 functional and integrity reviews APPROVED. Constant displacements keep the original encoding. Live movement arguments require the current workspace Player.
+
+## VS73 — Fractional arrays
+
+Before implementation, extend the VS68 fixed collection syntax to private Array<Number> fields. Use constant indices, type-checked binary64 initializers, length and updates in handlers, explicit rounding in assignments and movement. Keep a separate 32-value Number budget and allow both array types together. Reject accidental cross-type copies, nested access, malformed indices and unsupported dynamic Number indexing. Check scene persistence, per-event state, reset, both playback paths, EBNF, documentation and RAG. Require both independent reviews. The following increment adds variable indexing to Number arrays.
+
+VS73 all 42 compiler tests passed including simultaneous full 32-element budgets, invalid copies and bounds. Studio retained the exact VectorStep source. Player and Node passed the 11 fractional velocity assertions with repeated right input, a click and restart. All earlier template scenarios passed.
+
+VS73 all six checks passed in 27.7 seconds with 313 quick Rust tests, 134 RAG records and 348 assertions from 23 retrieved workflows. No browser run.
+
+VS73 both reviewers APPROVED. Constant-index Array<Number> reuses VS71 private slots and the existing movement path.
+
+## VS74 — Live fractional array indices
+
+Before editing, support nonempty Array<Number> with a scalar int index for reads, writes, arithmetic, explicit conversion to int and rounded movement. Preserve static encodings. Reject mixed field types and malformed masks or indices in both branches. Skip the whole instruction on invalid runtime indices, including either movement axis. Test aliasing and separate indices, slot 31, negative and large bounds, reset, project persistence, Player and Node. Update EBNF and RAG and require both independent reviews.
+
+VS74 focused compiler and format tests passed. Stride passed 20 Player and Node checks on a persisted Studio project. A separate 32-element fixture passed four checks including self-add at slot 31, index 2147483647, ignored invalid reads and writes, and an invalid vertical distance cancelling the horizontal movement. All previous templates passed.
+
+VS74 all six checks passed in 38.9 seconds, 314 quick Rust tests, 135 retrieval records, 348 assertions across 23 retrieved examples. All-target workspace checks passed on macOS ARM and Intel and Linux x64 targets. No native run on those systems or real browser result.
+
+VS74 both independent reviews APPROVED. Seven new example controllers and 89 corresponding replay assertions passed in both the native Player and the JavaScript host. The VS67 browser test is independent. The portable VS66 build is retained as a compatibility baseline.
+
+## VS75 — Array methods
+
+Before editing, provide in-place reverse() and fill(value) statements for Array<int> and Array<Number> with explicit type checks. Include empty, singleton and full-capacity arrays. Preserve unrelated fields and contiguous logical ordering even with interleaved declarations. Evaluate fill operands once before writing. Reject invalid arguments, undeclared targets and invalid serialized masks. Verify restart, persistence, VM and Node equivalence, documentation, RAG, six checks and both reviewers. Continue with bounded resizing after acceptance.
+
+VS75 the first format rejection test found that a unit variant ignored an extra mask on the empty operation. Use a strict empty struct variant so malformed keys fail in both branches. All 44 compiler tests passed.
+
+VS75 corrected format and compiler suites passed 52 tests. PaletteSteps retained exact controller bytes and passed 17 assertions in Player and Node, including reset, sentinel fields and self-sourced fills. Empty, singleton and 32-element fixtures passed two checks each on both hosts. Added negative live source coverage.
+
+VS75 four additional assertions verified invalid-source fills in Player and Node. The VS66 Player rejected the new instruction. All six workspace checks passed in 32.2 seconds with 315 Rust tests, 136 RAG records and 348 assertions across 23 workflows.
+
+VS75 functional and integrity reviews APPROVED. Both methods preserve array length. The VS67 real browser check is independent.
+
+## VS76 — Bounded mutable lengths
+
+Before editing, add opt-in Array.withCapacity(n) initializers for both numeric element types. Start empty. Provide statement push(value), pop() and clear(), read-only live length and fixed capacity, and support variable indexing, reverse and fill on active elements only. Use one private integer length slot per bounded collection. Reject zero or excessive capacity, mixed types, malformed storage metadata and attempts to resize fixed arrays. Full pushes, empty pops and accesses outside the live length must not corrupt other fields. Preserve legacy encodings, reset lengths and state, verify both hosts, persisted projects, examples, documentation, retrieval and both reviews. In this increment require a scalar int cursor to index bounded arrays. Constant index support and returning removed values follow separately.
+
+VS76 Trail exceeded the 16-instruction budget in its initial two-way handler. Move empty-read sentinels to the removal handlers. Use isolate_lowest_one to satisfy Clippy. Added explicit protection against unmasked backing slot reads. The compiler and format suites passed 53 cases. The Studio project preserved controller bytes, Player and exported Node passed 28 Trail assertions, two each at capacities 31 and 32, plus four temporary self-source and removed-cell checks. The older VS66 Player rejected the new encoding. All six checks passed with 316 Rust tests, 137 records and 348 assertions in 23 retrieved workflows. Cross-checks passed for both Mac architectures and x64 Linux. Native runs there and real browser verification remain pending.
+
+VS76 functional and integrity reviews APPROVED.
+
+## VS77 - Constant indices and typed pop results
+
+Before editing, accept literal and named constant indices within bounded capacity wherever a cursor works. Retain active-length checks and reject invalid constants. Share one private int cursor per distinct constant index across handlers and element types. Report exhausted storage before emitting programs. Support reading the removed element via a matching scalar assignment from pop(), preserving the destination on empty arrays. Reject type confusion, fixed receivers, indexed destinations and forged destinations in either branch. Verify persisted Studio projects, native and exported replay parity, restart, examples, grammar, architecture, retrieval and both reviews.
+
+VS77 compiled and persisted UndoSteps with 27 assertions in both Player and exported Node. All six workspace checks passed with 317 Rust tests, 138 records and 348 assertions across 23 retrieved workflows. VS66 rejected the newer program. Cross-compilation checks passed for Apple Silicon, Intel Mac and x64 Linux. Native platform execution outside Windows and VS67 remain unverified.
+
+VS77 functional and integrity reviews APPROVED.
+
+## VS78 - Live Number formulas
+
+Before editing, combine Number fields, numeric constants and Number elements with unary signs, parentheses and arithmetic precedence in assignments, compound updates, pushes, fills and rounded conversions including movement. Keep existing constant folding and direct encodings. Reject wrong types, constant division by zero, invalid slots and malformed expression stacks. Read before writing and skip the whole instruction on missing operands or nonfinite intermediate results. Check persisted Studio projects and native and Node replay parity, restart, grammar, architecture, retrieval and both reviews.
+
+VS78 passed both reviews. All six checks passed with 318 Rust tests, 139 retrieval records and 348 assertions in 23 workflows. The Acceleration project passed 27 assertions in Player and exported JavaScript under Node. A temporary scalar-only Odometer variant using compound expressions passed all 13 checks in both hosts. The VS66 Player rejected the new encoding. Mac and Linux compile checks passed. No new real browser or native Mac or Linux evidence.
+
+VS78 functional and integrity reviews APPROVED.
+
+## VS79 - Structured collections design review
+
+Evaluate the proposed struct, record arrays and rectangular arrays of rank three or higher. Separate supported syntax from proposed syntax. Compare memory and addressing costs, type safety, native and web parity, earlier files and reset semantics. Define testable acceptance cases including out-of-range and allocation overflow. Keep this a design proposal, with no new grammar accepted by the compiler at this point. Review it independently before the next language increment.
+
+VS79 functional and integrity reviews APPROVED for the design only. Checked example offsets 220 and 1535 and storage sizes 10496, 12288 and 960 bytes. Architecture and retrieval verification passed with 15 packages, 28 dependencies and 139 records. No new syntax or runtime support. The proposed storage limits remain open for measurement. VS78 is the latest implemented language version.
+
+## VS80 - Number math functions
+
+Before editing, extend the existing Number expression parser and evaluator with Math.abs, Math.min and Math.max for constants and live Number operands. Enforce arity, type and depth limits. Preserve signed zero semantics and invalid-operand atomicity in native and web execution. Cover nested bounds on movement, scalar and array inputs, malformed bytecode, restart and persisted projects. Update documentation and retrieval. Require both reviews.
+
+VS80 initial integrity review APPROVED. Functional review REJECTED because 16 operands with 16 abs calls each need 287 postfix steps despite meeting the operand and nesting limits. Keep the existing 255-step bytecode bound, share it with the compiler and test exact boundaries. Document the additional constraint.
+
+VS80 corrected compiler and decoder accept 255 compiled steps and reject 256. Both functional and integrity re-reviews APPROVED. All six checks passed with 319 Rust tests, 140 records, 348 assertions in 23 workflows and 22 SpeedLimit assertions per host in the separate template suite. VS66 rejected the new program. Mac and Linux cross-checks passed before the diagnostic update. No real browser claim.
+
+## VS81 - Fixed-step events and periodic timers
+
+Before editing, support Event.ENTER_FRAME every 20 ms and TimerEvent.TIMER at positive 20 ms multiples through 60000 ms. One registration per object, up to eight timed listeners per scene. Type-check handlers, exclude timed button, collection and keyboard targets, and keep timed owners transparent to click delegation. Advance tracks before dispatch in scene order. Run no callbacks at the deadline, while globally paused or after completion. Restart resets phase. Process at most 250 time boundaries per advance, advancing tracks over the remaining gap without callbacks. Verify partitioning below the cap, boundary ordering, reset, input isolation, invalid storage, saved Studio projects, Player and web export replay parity. Update grammar, architecture, retrieval and both reviews.
+
+VS81 first integrity review APPROVED. Functional review REJECTED. A 1 ms native input update after 19 ms could freeze a frame before the callback while web advanced first. Replay commands had separated input and elapsed time. Apply the same pre-input ordering as deadlines to timed scenes and add combined-batch Player and Studio regressions.
+
+VS81 corrected both desktop input hosts and added 19 + 1 ms boundary regressions. Functional and integrity re-reviews APPROVED. Six checks passed with 323 Rust tests, 141 records and 348 assertions in 23 workflows. SunClock passed 30 checks in Studio preview, Player and exported Node. The Studio harness also verified Trail, UndoSteps, Acceleration and SpeedLimit. Additional native and Node checks covered timeouts and wins (7) and temporary simultaneous collision and track pause (5). The Node web suite passed. VS66 rejected every_ms. Both Mac targets and x64 Linux passed compile checks. Real browser acceptance remains independent.
+
+## VS82 - Number comparisons
+
+Before editing, compare scalar Number fields and fixed, statically addressed Number elements with each other or finite constant expressions in conditions and early returns. Support equality, strict spelling, inequality and ordered comparisons with exact binary64 semantics. Preserve signed zero equality. Reject implicit live int conversion, invalid encodings, nonfinite operands and protected bounded cells. Verify fractional threshold behavior on frame callbacks, both branches, restart, Studio preview, persisted projects, native and web replay, reference grammar, retrieval and independent reviews.
+
+VS82 the initial decoder fixture omitted the required empty otherwise list on a guard. Corrected the fixture. All 246 active compiler, format and Studio checks passed, including 20 Shuttle preview assertions.
+
+VS82 functional and integrity reviews APPROVED. All six checks passed with 324 Rust tests, 142 records and 348 assertions in 23 workflows. Shuttle passed 20 assertions in Studio preview, Player and Node. A separate persisted precision fixture verified all four comparisons involving 0.1 + 0.2 and 0.3 in both hosts. Both Mac targets and x64 Linux passed compile checks. VS67 remains independent.
+
+## VS83 - String state
+
+Before editing, add private String fields and constants, quoted UTF-8 literals, field copies, append, length in Unicode scalar values and exact equality or inequality. Allow 32 mutable String fields per scene, 256 literals per program and 1024 UTF-8 bytes per value. Reject malformed literals, cross-type references, protected writes and invalid compiled operands. An excessive append must preserve the destination. Support restart and Studio field inspection. Verify saved projects, native and exported replay, examples, grammar, architecture, RAG and both reviews.
+
+VS83 functional and integrity reviews APPROVED. All six checks passed with 326 Rust tests, 143 records and 348 assertions in 23 workflows. LaunchState passed 19 assertions in Studio preview, Player and exported Node, with additional String watch and restart tests. A four-check fixture verified the 1024-byte boundary in both hosts. The existing Signal recipe and replay were preserved. VS66 rejected String metadata. Node web checks and Mac and Linux compile checks passed. Real browser and native non-Windows verification remain independent.
+
+## VS84 - Numeric block-local variables
+
+Before editing, implement typed int and Number locals declared in action blocks. Require an initializer, reset storage before each declaration, ensure invalid live reads cannot expose an earlier value and enforce lexical scope in handlers, branches and helpers. Reject this-qualified locals, shadowing, self-reference and invalid types. Retain field layouts across listeners and enforce slot and handler budgets. Demonstrate repeated calls, helper isolation, arrays, restart, Studio preview, Player and exported JavaScript replay. Document scope and costs, verify retrieval and request both reviews.
+
+VS84 functional and integrity reviews APPROVED. All six checks passed with 327 Rust tests, 144 records and 348 assertions in 23 workflows. LocalSteps passed 20 checks in Studio preview, Player and exported Node. A shared-handler and bounded-array fixture passed five extra native and Node checks. Both Mac targets and x64 Linux passed compilation only.
+
+## VS85 - Typed numeric parameters and returns
+
+Before editing, allow numeric parameters on private helpers and support return-only int and Number functions used as the right side of a matching scalar assignment or local initializer. Bind arguments by value and preserve caller locals. Lower calls to bounded instructions with no recursion. Reject missing, extra or mistyped arguments, invalid return types, nested calls, shadowing, stale arguments and over-budget expansion. Verify live and constant arguments, arrays, restart, Studio preview and persisted Player and exported Node behavior. Update reference grammar, architecture and RAG and require both independent reviews.
+
+VS85 functional and integrity reviews APPROVED. All six checks passed with 328 Rust tests, 145 records and 348 assertions in 23 workflows. ScaledSteps passed 19 assertions in Studio preview, Player and Node. Both Mac targets and x64 Linux passed compilation only.
+
+## VS86 - Bounded for loops
+
+Before editing, implement for (var i:int = 0; i < limit; i++) with a read-only block-local cursor. Snapshot a literal, int constant, array length or scalar int limit once at entry. Accept 0 through 32, reject larger or negative constants and skip invalid live limits. Allow a nonempty action body, block locals and ordinary helper calls from handlers. Reject nested loops, index assignment, malformed bytecode spans and invalid targets in either branch. Count the header and body toward the 16-instruction encoded budget. Test empty, full and shortened arrays, snapshot behavior, slot bounds, reset, Studio preview, saved projects and both hosts. Verify grammar, retrieval, architecture and two reviews.
+
+VS86 first template run caught a web regression in Inventory. String opcodes inherited String.prototype.repeat, so the loop dispatcher misclassified them as headers. Require an object opcode before inspecting repeat. Rerun all templates and the wider web suite.
+
+VS86 functional and integrity reviews APPROVED. All six checks passed with 329 Rust tests, 146 records and 348 assertions in 23 workflows. PathSum passed 19 assertions in Studio preview, Player and Node. The alternate-branch fixture added seven snapshot and limit checks per runtime. The web regression suite passed with Node. VS66 rejected the new opcode. Cross-compilation checks passed for both Mac targets and x64 Linux.
+
+## VS87 - Fractional display object coordinates
+
+Before editing, let scripts read an object's current local x or y into a scalar Number and set or update either axis with finite Number expressions. Include current track displacement and exclude ancestors. Keep the authored drawing intact, preserve fractions between operations, retain the +/-10000 script offset range, and round only for the existing integer display and hit-testing pipeline. Keep moveBy compatible and avoid unintended changes to the other axis. Test missing operands, malformed operations and slots, parent movement, currentTarget, timed updates, reset, clicks and motion. Verify Studio preview, saved projects, Player and exported JavaScript, reference grammar, architecture, retrieval and two reviews. Other A features remain open alongside B.
+
+VS87 functional and integrity reviews APPROVED. Six checks passed with 330 Rust tests, 147 records and 348 assertions in 23 workflows. LocalPosition passed 19 checks in Studio preview, Player and Node, including saved-project exports. The Node regression suite passed. VS66 refused an isolated position opcode. Cross-checks passed for both Mac targets and x64 Linux. Reviewers identified a redundant unreachable coordinate branch in array pop for removal in VS88. Real browser verification remains pending.
+
+## VS88 - Display alpha
+
+Before editing, support scalar Number reads and assignments for alpha, including currentTarget. Clamp finite updates to 0..1, skip invalid operands and reset to opaque. Multiply parent and child values before quantization, preserve visibility and picking, and keep existing assets opaque. Verify overlapping colors, draw order, cached mesh reuse, Windows fallback, GPU if available, SVG and web canvas output. Test malformed instructions, preview, project exports, Player, Node, docs and retrieval. Remove the VS87 unreachable array branch. Require both independent reviews.
+
+VS88 validation initially stopped on the Clippy fixed-size chunk rule in the fallback compositor. Switched to four-byte array slices and repeated validation.
+
+VS88 functional and integrity reviews APPROVED. Six checks passed in 38.8 seconds with 332 Rust tests, 148 records and 348 assertions in 23 workflows. Fade passed 14 checks in Studio preview, Player and Node. The RTX 3080 Vulkan adapter passed stage_pixels and eight Player color assertions. Node passed the eight simulated samples and web regressions. Software blending was unit tested without forcing GPU failure in a live window. VS66 refused the new program. Both Mac targets and Linux x64 passed compile checks only. Removed the redundant VS87 VM branch. Browser verification remains pending.
+
+## VS89 - Affine transforms for display objects
+
+Before editing, define and verify shared 2D affine composition for rotation and independent scales around the local origin. Preserve translation-only behavior. Include nested translations under rotation, nonuniform scale, reflections, zero scale, inverse point mapping and transformed bounds. Guard deep hierarchies against nonfinite or unsafe world coordinates. Check exact quarter turns, intermediate angle tolerance and offstage bounds. Document conventions and limits before integrating with rendering, picking and scripts. Require both independent reviews.
+
+VS89 functional and integrity reviews APPROVED for geometry. All six checks passed, 337 Rust tests, 149 records, 348 assertions from 23 retrieved workflows and cross-checks for Linux x64 and Intel and Apple Silicon Mac. No new script syntax in this increment.
+
+## VS90 - Native transformed rendering and input
+
+Before editing, connect runtime-local rotation and independent scales to native rendering, stage positions, inverse picking and axis-aligned overlap. Respect VS89 limits, reset, child order, exact translation behavior, negative and zero scales. Preserve geometry reuse, SVG output and software fallback. Verify GPU pixels where available, offstage and collapsed branches, rotation with nested children, invalid updates and existing scene regressions. Document runtime scope and require both independent reviews before exposing script operations and browser parity in VS91.
+
+VS90 functional and integrity reviews APPROVED. All six checks passed with 338 Rust tests, 150 records, 348 assertions from 23 retrieved workflows and cross-checks for Linux x64 and both Mac targets. Explicit Vulkan stage_pixels passed on RTX 3080. Software rendering covered by unit tests. Very large ellipses can show the local mesh edges. Script and web bindings follow.
+
+## VS91 - Script and web transforms
+
+Before editing, expose rotation, scaleX and scaleY through typed local reads, finite numeric writes and compound updates. Respect VS89 and VS90, including limits, reflections, zero scale, restart and parent transforms. Reject invalid opcodes and operands. Verify parent and child origins, overlap, clicks, out-of-range updates, missing indices, saved projects, Studio preview, Player and exported JS under Node, with native and simulated pixel checks. Update grammar, architecture, English example and RAG. Require two independent reviews. VS67 remains separate.
+
+VS91 first Pivot fixture exceeded the existing handler budget. Moved invalid-input probes into the reflection handler. The first background sample and click landed on a rope behind the collapsed basket. Separated the empty area from that rope and kept an explicit click-through assertion on the rope.
+
+VS91 functional and integrity reviews APPROVED. All six checks passed with 339 Rust tests, 151 records, 348 assertions in 23 workflows and the three cross-check targets. Pivot passed 22 assertions in Studio preview, Player and Node from saved-project exports, including click-through to the rope. Six pixel checks passed on RTX 3080 Vulkan and in simulated Canvas. The Node regression suite passed. VS66 rejected the program. Browser execution and near-edge raster parity remain unverified.
+
+## VS92 - Typed class instances and inherited numeric fields
+
+Before editing, allow earlier script-local class definitions with public int and Number fields, explicit initializers and single inheritance from an earlier class. Instantiate private controller fields with matching new expressions, resolve inherited and own members statically, preserve independent state across handlers and reset each instance on restart. Reject invalid types, missing members, duplicates, cycles, unbounded storage, reassignment, shadowing and mixed numeric types. Keep generated names isolated, handler locations correct and compiled programs compatible. Verify Studio, saved projects, Player, web logic, English docs, RAG and two independent reviews. No dynamic allocation or methods in this increment.
+
+VS92 functional and integrity reviews APPROVED. All six checks passed in 37.8 seconds, 340 Rust tests, 152 records, 348 assertions from 23 retrieved workflows. TwinDrift passed 23 checks in Studio preview, Player and Node including saved-project exports. Both Mac and Linux x64 cross-checks passed. Browser execution remains pending.
+
+## VS93 - Instance methods on typed data classes
+
+Before editing, support public zero-argument void methods with ordered updates on numeric fields of this, including inherited methods and separate instance state. Keep methods bounded, check unused declarations, preserve source locations and existing bytecode. Reject shadowing, calls with arguments, recursion, access to controller state, mixed types and excessive expansion. Test two independently moving instances, inherited behavior, reset and project export in Studio, Player and Node. Update docs, RAG and architecture and require both reviews.
+
+VS93 first negative test hit the existing full-handler check after exactly 16 updates. Retained it with the matching diagnostic and added a 15-to-17 expansion test that exercises the method-specific check.
+
+VS93 functional and integrity reviews APPROVED. All six checks passed with 341 Rust tests, 153 records and 348 assertions from 23 retrieved workflows. FlightCrew passed 20 checks per host in Studio preview, Player and Node, including saved project exports. Methods compiled to the same programs as direct field updates. Both Mac and Linux x64 compile checks passed. No browser evidence. The class subset has static receivers and no method arguments, custom constructors, polymorphic dispatch or dynamic allocation. Structured collections remain a separate proposal.
+
+## VS94 - Closed vector paths and editable cubic geometry
+
+Before editing, provide a bounded geometry model for one closed filled contour with straight and cubic segments. Preserve anchor and handle data when moving vertices and resizing. Support exact straight edges, editable control points, closing edges and deterministic curve sampling for downstream hit testing. Validate coordinate bounds, malformed or degenerate geometry, resource limits, edit rejection without mutation, and round-trip control data. Document the geometry convention and scope. Require both independent reviews before connecting scene storage, rendering, input and Studio authoring. Existing primitive shapes and projects must remain compatible.
+
+VS94 functional and integrity reviews APPROVED. All six checks passed with 346 Rust tests, 154 records, 348 assertions from 23 retrieved workflows and three cross-check targets. Validation and rendering use the sampled contour. Tiny features between samples remain a limitation.
+
+## VS95 - Path scenes and playback
+
+Before editing, bind the VS94 closed path to the scene format and preserve legacy shapes. Require strict decoding, bounded scene geometry, lossless control rows, contour rendering, inverse picking, transforms and color in native and exported runtimes, SVG and cache invalidation. Include a scripted example, Studio preview, saved-project round trip, Player, GPU and simulated Node checks. Reconcile the clean-build source inventory with the new modules. Update architecture, guide and retrieval, and require both independent reviews before Studio drawing tools.
+
+VS95 conversion to shared path data exposed copy assumptions in primitive tests. Updated them to borrow or clone. The clean build inventory now includes affine.rs, path.rs and software.rs. Initial clean-build startup failed when Cargo interpreted braces in the temporary directory as a variable. Retried using temporary storage under the workspace target directory.
+
+VS95 functional and integrity reviews APPROVED. All six checks passed with 349 Rust tests, 155 records and 348 assertions from 23 retrieved workflows. Harbor passed nine assertions in Studio, Player and Node plus nine Vulkan RTX 3080 and simulated Canvas samples. Saved projects retained control rows. templates.py, web.py and Mac and Linux cross-checks passed. Cold build under target took 34.6 seconds and matched five bundled exports. Browser rendering remains unverified.
+
+## VS96 - Studio pen for closed paths
+
+Before editing, allow a user to draw a filled path with stage clicks, drag to shape a curve, see draft guides, remove the last point, cancel without committing or finish as a single undoable layer. Keep incomplete geometry out of source, playback and exports. Preserve existing projects and recovery data, validate the layer before committing, reject invalid contours and respect limits. Cover keyboard and menu reachability, preview, save and reload, undo and redo, guide isolation, draft cancellation and errors. Update English docs, RAG, clean inventory and obtain both reviews.
+
+VS96 functional and integrity reviews REJECTED the same recovery failure scenario. The generic save prompt obscured pen validation while saving was blocked. Added a mode-specific recovery warning with finish, cancel, subsequent save and active validation details. Added a combined dirty scene, rejected contour and recovery warning regression.
+
+VS96 functional and integrity reviews APPROVED on repeat. Recovery warning now preserves pen errors and explains Enter, Esc and subsequent saving. Four focused tests and all six checks passed in the revised workspace with 353 Rust tests, 156 records and 348 assertions from 23 retrieved workflows. All three compile targets passed. Studio input was exercised through event tests. No manual window test.
+
+## VS97 - Studio vertex and Bezier handle editing
+
+Before editing, offer a mode to select an existing path and adjust anchors and both handles with pointer or keyboard. Preview the edited contour and guides in place, retain the local box, support nested layers, preserve unrelated controls and links, reject invalid changes, commit as one undoable transaction or cancel without changing source. Keep exports and recovery isolated, preserve edit errors during recovery failures and verify save, reload, undo, redo, preview and earlier pen behavior. Update English authoring docs, architecture, RAG and inventory. Require both reviews.
+
+VS97 functional and integrity reviews APPROVED. All six checks passed with 355 Rust tests, 157 records and 348 assertions from 23 retrieved workflows. Nested handles, cancellation, rejected edits, recovery guidance, history and reopened Harbor playback passed headless Studio tests. Both Mac and Linux x64 compile checks passed. Manual desktop interaction and browser execution remain unverified.
+
+## VS98 - Authored opacity
+
+Before editing, allow each scene layer to set initial opacity as integer percent 0 through 100. Preserve old files by omitting the opaque default. Support Studio keyboard, menu and recipe edits, history, save and reopen. Initialize and restart local script alpha from the authored value. Verify inherited opacity, zero-opacity picking, invalid input, preview, scripted exports, Player, GPU and simulated Canvas. Update grammar guidance, example, RAG and architecture. Require two independent reviews.
+
+VS98 functional and integrity reviews APPROVED. Studio events, recipe checks, history, project export, omission of default opacity and restart passed. Glass passed nine behavioral checks and nine RTX 3080 Vulkan pixel checks, with matching Node simulated Canvas checks. All six checks passed with 358 quick tests, 158 records and 348 assertions from 23 workflows. Cold build matched five bundled exports. Linux x64 and both macOS targets passed compile checks only. Manual desktop interaction and real browser playback remain unverified. The last recorded public baseline is 5441a62. GitHub DNS resolution failed and this workspace is not a Git checkout. No publication.
+
+## VS99 - Linear gradient rendering
+
+Before editing, support an optional validated second RGB color and horizontal or vertical direction in local layer space. Keep solid fills unchanged. Verify gradient orientation under transforms, cache reuse, opacity, paths, software rasterization, SVG, Studio preview, Player GPU and simulated Canvas. Reject malformed data. Update examples, English guidance, architecture, RAG and inventory. Require both reviews before adding interactive gradient controls.

@@ -1,11 +1,11 @@
-#[cfg(any(windows, target_os = "linux"))]
+#[cfg(any(windows, target_os = "linux", target_os = "macos"))]
 mod bundle;
 mod replay;
 use vetorim_engine::Engine;
 use vetorim_format::Scene;
 use vetorim_render::{Frame, Input};
 fn default_scene() -> Result<Scene, String> {
-    #[cfg(any(windows, target_os = "linux"))]
+    #[cfg(any(windows, target_os = "linux", target_os = "macos"))]
     if let Some(scene) = bundle::default_scene(&bundle::executable()?)? {
         return Ok(scene);
     }
@@ -14,7 +14,7 @@ fn default_scene() -> Result<Scene, String> {
 
 fn run() -> Result<(), String> {
     let mut args = std::env::args_os().skip(1).peekable();
-    #[cfg(any(windows, target_os = "linux"))]
+    #[cfg(any(windows, target_os = "linux", target_os = "macos"))]
     if args.peek().is_some_and(|s| s == "--bundle") {
         args.next();
         let usage = "Usage: vetorim-player --bundle scene.vplay new-folder";
@@ -24,6 +24,21 @@ fn run() -> Result<(), String> {
             return Err(usage.into());
         }
         return bundle::create(source.as_ref(), destination.as_ref());
+    }
+    if args.peek().is_some_and(|s| s == "--svg") {
+        args.next();
+        let usage = "Usage: vetorim-player --svg scene.vplay commands.replay new.svg";
+        let scene = args.next().ok_or(usage)?;
+        let script = args.next().ok_or(usage)?;
+        let output = args.next().ok_or(usage)?;
+        if args.next().is_some() {
+            return Err(usage.into());
+        }
+        return replay::svg(
+            &mut Engine::new(Scene::read(scene)?)?,
+            script.as_ref(),
+            output.as_ref(),
+        );
     }
     if args.peek().is_some_and(|s| s == "--capture") {
         args.next();
@@ -45,7 +60,7 @@ fn run() -> Result<(), String> {
         let usage = "Usage: vetorim-player --replay game.vplay commands.replay";
         let path = args.next().ok_or(usage)?;
         let Some(replay) = args.next() else {
-            #[cfg(any(windows, target_os = "linux"))]
+            #[cfg(any(windows, target_os = "linux", target_os = "macos"))]
             if let Some(scene) = bundle::default_scene(&bundle::executable()?)? {
                 return replay::run(&mut Engine::new(scene)?, path.as_ref());
             }
@@ -70,8 +85,7 @@ fn run() -> Result<(), String> {
     })
 }
 fn update(engine: &mut Engine, paused: &mut bool, inputs: &[Input], ms: u64) -> Frame {
-    // A deadline reached during the previous frame precedes newly delivered input.
-    let timed = engine.remaining_ms().is_some();
+    let timed = engine.advance_before_input();
     if timed && !*paused {
         engine.advance(ms);
     }
@@ -183,6 +197,52 @@ fn pause_blocks_click_and_time() {
 }
 
 #[test]
+fn public_counter_keeps_timed_game_status() {
+    let source = include_str!("../../../examples/fireflies.vplay").replacen(
+        r#""op": "collect","#,
+        r#""op": "collect", "counters":[{"name":"points","initial":25,"public":true},{"name":"secret","initial":2}],"#,
+        1,
+    );
+    let mut scene = Scene::parse(source.as_bytes()).unwrap();
+    scene.time_limit_ms = Some(125);
+    let mut engine = Engine::new(scene).unwrap();
+    let mut paused = false;
+    let before = update(&mut engine, &mut paused, &[], 0).status;
+    assert!(before.contains("0/6") && before.contains("points: 25") && !before.contains("secret"));
+    let end = update(&mut engine, &mut paused, &[], 125).status;
+    assert!(end.contains("Time up!") && end.contains("points: 25"));
+    assert_eq!(
+        update(&mut engine, &mut paused, &[Input::Key(82)], 0).status,
+        before
+    );
+}
+
+#[test]
+fn scheduled_frame_precedes_gameplay_input() {
+    let data=br##"{"version":1,"background":"#FFFFFF","objects":[
+        {"id":"clock","shape":"rect","pos":{"x":0,"y":0},"size":{"x":10,"y":10},"color":"#000000",
+        "code":{"every_ms":20,"op":"increment","target":"ticks","counters":[{"name":"ticks","initial":0,"public":true}]}},
+        {"id":"resetter","key":"right","shape":"rect","pos":{"x":20,"y":0},"size":{"x":10,"y":10},"color":"#000000",
+        "code":{"op":"zero","target":"ticks","counters":[{"name":"ticks","initial":0,"public":true}]}}
+    ]}"##;
+    let mut engine = Engine::new(Scene::parse(data).unwrap()).unwrap();
+    let mut paused = false;
+    update(&mut engine, &mut paused, &[], 19);
+    let frame = update(
+        &mut engine,
+        &mut paused,
+        &[Input::Arrow("right".parse().unwrap())],
+        1,
+    );
+    assert!(frame.status.contains("ticks: 0"), "{}", frame.status);
+    assert_eq!(engine.elapsed_ms(), 20);
+    let next = update(&mut engine, &mut paused, &[Input::Key(32)], 20);
+    assert!(next.status.contains("ticks: 1"));
+    update(&mut engine, &mut paused, &[Input::Key(32)], 1000);
+    assert_eq!(engine.elapsed_ms(), 40);
+}
+
+#[test]
 fn deadline_precedes_input() {
     let mut scene = Scene::parse(include_bytes!("../../../examples/fireflies.vplay")).unwrap();
     scene.time_limit_ms = Some(125);
@@ -210,6 +270,11 @@ fn deadline_precedes_input() {
     update(&mut engine, &mut paused, &[Input::Key(32)], 124);
     update(&mut engine, &mut paused, &[Input::Key(32)], 999);
     assert_eq!(engine.remaining_ms(), Some(1));
+    // A desktop restore delivers a zero-time update before the next live tick.
+    update(&mut engine, &mut paused, &[], 0);
+    assert!(!paused && !engine.finished() && engine.remaining_ms() == Some(1));
+    update(&mut engine, &mut paused, &[], 1);
+    assert!(engine.timed_out());
     engine.advance(u64::MAX);
     assert_eq!(engine.elapsed_ms(), 125);
 }

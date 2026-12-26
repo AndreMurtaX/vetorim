@@ -1,0 +1,27 @@
+public class Eclipse {
+    public var sun:Sprite;
+    public var envelope:MovieClip;
+    public var basket:MovieClip;
+    public var badge:Sprite;
+    private var visits:int = 0;
+
+    public function Eclipse() {
+        sun.addEventListener(MouseEvent.CLICK, toggleBalloon);
+        envelope.addEventListener(MouseEvent.CLICK, restoreBadge);
+        basket.addEventListener(MouseEvent.CLICK, hideBadge);
+    }
+
+    private function toggleBalloon(event:MouseEvent):void {
+        envelope.visible = !envelope.visible;
+    }
+
+    private function restoreBadge(event:MouseEvent):void {
+        badge.visible = true;
+        visits++;
+    }
+
+    private function hideBadge(event:MouseEvent):void {
+        badge.visible = false;
+        visits++;
+    }
+}

@@ -1,0 +1,31 @@
+press right
+counter dx 5
+counter dy 0
+position envelope 105 82
+press up
+press right
+counter dx 8
+counter dy 2
+position envelope 113 84
+press up
+press up
+press up
+counter count 3
+press right
+counter dx 11
+counter dy 5
+position envelope 124 89
+press left
+counter removed 3
+counter count 0
+press right
+counter dy 0
+counter dx 14
+position envelope 138 89
+press left
+counter removed 0
+restart
+counter count 0
+counter dx 0
+click 740 110
+position envelope 105 82

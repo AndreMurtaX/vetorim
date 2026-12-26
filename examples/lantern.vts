@@ -1,0 +1,24 @@
+public class Lantern {
+    public var sun:Sprite;
+    public var envelope:MovieClip;
+    public var badge:Sprite;
+
+    public function Lantern() {
+        sun.addEventListener(MouseEvent.CLICK, changeLight);
+        envelope.addEventListener(MouseEvent.CLICK, togglePermit);
+    }
+
+    private function changeLight(event:MouseEvent):void {
+        if (!envelope.visible && (badge.visible)) {
+            envelope.visible = true;
+            envelope.play();
+        } else {
+            envelope.visible = !envelope.visible;
+            envelope.pause();
+        }
+    }
+
+    private function togglePermit(event:MouseEvent):void {
+        badge.visible = !badge.visible;
+    }
+}

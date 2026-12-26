@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Vetorim Player</title>
+  <link rel="stylesheet" href="style.css">
+  <script defer src="player.js"></script>
+</head>
+<body>
+  <main>
+    <header><strong>Vetorim</strong><output id="status" aria-live="off"></output></header>
+    <canvas width="900" height="540" aria-label="Interactive Vetorim stage"></canvas>
+    <footer>
+      <button id="pause" type="button">Pause</button>
+      <button id="restart" type="button">Restart</button>
+      <span id="hint">Space to pause · R to restart</span>
+    </footer>
+  </main>
+</body>
+</html>

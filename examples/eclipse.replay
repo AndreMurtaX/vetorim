@@ -1,0 +1,36 @@
+# Click the badge. Its parent handles the event.
+visible badge true
+click 185 309
+visible badge false
+visible basket true
+counter visits 1
+click 740 110
+visible envelope false
+visible panel false
+visible basket false
+visible badge false
+# Hidden layers cannot respond.
+click 185 173
+click 185 310
+counter visits 1
+advance 4100
+position envelope 564 142
+position basket 614 358
+click 740 110
+visible envelope true
+visible basket true
+visible badge false
+click 649 233
+counter visits 2
+visible badge true
+click 740 110
+visible badge false
+space
+click 740 110
+visible envelope false
+space
+restart
+visible envelope true
+visible badge true
+counter visits 0
+position envelope 100 82

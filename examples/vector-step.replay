@@ -1,0 +1,17 @@
+counter axes 2
+position envelope 100 82
+press right
+position envelope 101 81
+counter lastX 1
+press right
+position envelope 103 79
+counter lastX 2
+press right
+position envelope 105 77
+click 740 110
+position envelope 108 75
+counter lastX 3
+restart
+counter lastX 0
+press right
+position envelope 101 81

@@ -1,0 +1,34 @@
+press right
+counter heading 90
+counter stretch 150
+position envelope 500 100
+position basket 290 175
+position badge 284 211
+press up
+counter contacts 0
+click 260 190
+counter hits 1
+counter sign -1
+position badge 296 211
+click 260 190
+counter hits 1
+click 315 182
+counter hits 2
+counter sign 1
+press left
+counter hits 3
+press up
+counter contacts 1
+click 315 182
+counter hits 3
+press up
+counter contacts 1
+click 320 190
+counter heading 180
+position basket 425 -110
+restart
+counter heading 0
+counter contacts 0
+position basket 150 292
+press right
+position badge 284 211

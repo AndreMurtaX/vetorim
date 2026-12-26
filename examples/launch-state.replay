@@ -1,0 +1,31 @@
+press left
+counter letters 0
+counter launches 0
+press right
+counter letters 4
+press left
+counter letters 8
+counter launches 1
+position sun 665 45
+press right
+counter letters 8
+press left
+counter letters 0
+counter launches 1
+press up
+counter letters 4
+press left
+counter launches 1
+counter letters 0
+press right
+press left
+counter launches 2
+position sun 655 45
+restart
+counter launches 0
+counter letters 0
+position sun 675 45
+press up
+counter letters 0
+click 740 110
+counter letters 4

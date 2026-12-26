@@ -1,0 +1,45 @@
+public class LocalPosition {
+    public var sun:Sprite;
+    public var basket:MovieClip;
+    public var envelope:MovieClip;
+    private var steps:Array<Number> = [0.25];
+    private var cursor:int = 1;
+    private var height:Number = 0;
+    private var zero:Number = 0;
+    public var ticks:int = 0;
+    public var hits:int = 0;
+    public var sampleY:int = 0;
+
+    public function LocalPosition() {
+        sun.addEventListener(Event.ENTER_FRAME, drift);
+        envelope.addEventListener(MouseEvent.CLICK, arrange);
+        envelope.bindKey(Keyboard.RIGHT);
+        basket.addEventListener(MouseEvent.CLICK, measure);
+        basket.bindKey(Keyboard.LEFT);
+    }
+
+    private function drift(event:Event):void {
+        event.currentTarget.x += steps[0];
+        sun.y -= 0.5;
+        var localX:Number = event.currentTarget.x;
+        ticks = Math.round(localX * 4);
+    }
+
+    private function arrange(event:MouseEvent):void {
+        envelope.pause();
+        event.currentTarget.x = 200;
+        basket.x = 10.5;
+        basket.moveBy(1, 0);
+        basket.x *= 2;
+        basket.x /= zero;
+        basket.y = steps[cursor];
+    }
+
+    private function measure(event:MouseEvent):void {
+        hits++;
+        height = this.basket.y;
+        sampleY = Math.round(height);
+        basket.y = height + 2.5;
+        basket.x = 20000;
+    }
+}

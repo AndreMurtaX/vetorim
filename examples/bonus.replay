@@ -1,0 +1,23 @@
+click 740 110
+counter points 5
+counter bonus 10
+click 740 110
+counter points 15
+counter bonus 15
+click 185 315
+counter saved 15
+counter bonus 5
+click 185 173
+counter points 10
+click 185 173
+counter points 5
+click 185 173
+counter points 0
+click 185 173
+counter points 15
+advance 4100
+position envelope 564 142
+restart
+counter points 0
+counter saved 0
+counter bonus 5

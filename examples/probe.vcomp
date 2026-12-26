@@ -1,0 +1,74 @@
+{
+  "version": 1,
+  "background": "#182439",
+  "objects": [
+    {
+      "id": "probe",
+      "shape": "ellipse",
+      "pos": {
+        "x": 120,
+        "y": 246
+      },
+      "size": {
+        "x": 48,
+        "y": 48
+      },
+      "color": "#F4C753",
+      "motion": {
+        "delta": {
+          "x": 306,
+          "y": -175
+        },
+        "waypoints": [
+          {
+            "x": 612,
+            "y": 0
+          },
+          {
+            "x": 306,
+            "y": 175
+          }
+        ],
+        "period_ms": 4800,
+        "playing": true
+      },
+      "on_click": "toggle probe"
+    },
+    {
+      "id": "port",
+      "shape": "ellipse",
+      "pos": {
+        "x": 9,
+        "y": 9
+      },
+      "size": {
+        "x": 30,
+        "y": 30
+      },
+      "color": "#132344",
+      "parent": "probe"
+    },
+    {
+      "id": "lens",
+      "shape": "ellipse",
+      "pos": {
+        "x": 15,
+        "y": 12
+      },
+      "size": {
+        "x": 12,
+        "y": 12
+      },
+      "color": "#6EF0EB",
+      "parent": "port",
+      "motion": {
+        "delta": {
+          "x": 0,
+          "y": -6
+        },
+        "period_ms": 2400,
+        "playing": true
+      }
+    }
+  ]
+}

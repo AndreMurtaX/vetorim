@@ -835,6 +835,7 @@ dependencies = [
  "serde_json",
  "vetorim-bytecode",
  "vetorim-core",
+ "windows-sys",
 ]
 
 [[package]]
@@ -863,6 +864,7 @@ dependencies = [
 name = "vetorim-studio"
 version = "0.1.0"
 dependencies = [
+ "libc",
  "vetorim-compiler",
  "vetorim-engine",
  "vetorim-format",

@@ -1,0 +1,44 @@
+position envelope 100 82
+press right
+press up
+position envelope 140 52
+position badge 214 268
+advance 4100
+position envelope 604 112
+position stripe 642 112
+click 740 110
+position envelope 140 52
+position sun 515 45
+click 740 110
+position sun 515 45
+click 580 110
+position sun 355 45
+press down
+press left
+position envelope 100 82
+position badge 174 298
+click 185 173
+click 225 173
+click 265 173
+click 305 173
+click 345 173
+position envelope 300 82
+click 185 173
+position envelope 300 82
+click 385 173
+position envelope 340 82
+position badge 414 298
+click 425 309
+position envelope 340 112
+position badge 414 328
+space
+press up
+click 425 339
+position envelope 340 112
+space
+restart
+position envelope 100 82
+position badge 174 298
+position sun 675 45
+advance 4100
+position envelope 564 142

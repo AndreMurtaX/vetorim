@@ -1,0 +1,25 @@
+public class Carousel {
+    public var sun:Sprite;
+    public var basket:MovieClip;
+    private var items:Array<int> = [3, 5, 7];
+    private var bonus:Array<int> = [1, 2, 3];
+    public var cursor:int = 0;
+    public var score:int = 0;
+
+    public function Carousel() {
+        sun.addEventListener(MouseEvent.CLICK, advance);
+        basket.addEventListener(MouseEvent.CLICK, back);
+    }
+
+    private function advance(event:MouseEvent):void {
+        items[cursor] += this.bonus[this.cursor];
+        score = items[cursor];
+        cursor++;
+    }
+
+    private function back(event:MouseEvent):void {
+        cursor--;
+        items[cursor]--;
+        score = items[cursor];
+    }
+}

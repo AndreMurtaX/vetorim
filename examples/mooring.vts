@@ -1,0 +1,18 @@
+public class Mooring {
+    public var envelope:MovieClip;
+    public var basket:MovieClip;
+
+    public function Mooring() {
+        envelope.addEventListener(MouseEvent.CLICK, changeState);
+    }
+
+    private function changeState(event:MouseEvent):void {
+        if (envelope.playing) {
+            envelope.pause();
+            basket.pause();
+        } else {
+            envelope.play();
+            basket.play();
+        }
+    }
+}

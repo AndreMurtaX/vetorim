@@ -21,18 +21,65 @@ def inventory():
             prefix = f"{kind}/vetorim-{package}"
             yield f"{prefix}/Cargo.toml"
             yield f"{prefix}/src/{entry}"
+    yield "crates/vetorim-compiler/src/script.rs"
+    yield "crates/vetorim-core/src/affine.rs"
+    yield "crates/vetorim-core/src/path.rs"
+    yield "crates/vetorim-render/src/software.rs"
+    for filename in ("tidepost.json","tidepost.recipe","tidepost.vts","tidepost.replay","tidepost-pixels.replay","sunvault.json","sunvault.recipe","sunvault.vts","sunvault.replay","sunvault-pixels.replay"):
+        yield f"examples/{filename}"
+    for name in ("flight-crew.vts","flight-crew.replay","twin-drift.vts","twin-drift.replay","pivot.vts","pivot.replay","pivot-pixels.replay","fade.vts","fade.replay","fade-pixels.replay","local-position.vts","local-position.replay","path-sum.vts","path-sum.replay","scaled-steps.vts","scaled-steps.replay","local-steps.vts","local-steps.replay","launch-state.vts","launch-state.replay","shuttle.vts","shuttle.replay","sun-clock.vts","sun-clock.replay","speed-limit.vts","speed-limit.replay","acceleration.vts","acceleration.replay","undo-steps.vts","undo-steps.replay","trail.vts","trail.replay","palette-steps.vts","palette-steps.replay","stride.vts","stride.replay","vector-step.vts","vector-step.replay","steps.vts","steps.replay","odometer.vts","odometer.replay","carousel.vts","carousel.replay","fractional.vts","fractional.replay","inventory.vts","inventory.replay","grid-step.vts","grid-formulas.vts","starlock.json","starlock-board.recipe","starlock.recipe","starlock.vts","starlock.replay","starlock-pixels.replay"):
+        yield f"examples/{name}"
+    for name in ("controls.recipe", "controls.vts", "controls.replay", "controls-state.replay",
+                 "scoreboard.recipe", "scoreboard.vts", "scoreboard.replay"):
+        yield f"examples/{name}"
+    yield "examples/flight.json"
+    for ext in (".json",".vts",".replay","-pixels.replay"):
+        yield "examples/harbor" + ext
+        yield "examples/glass" + ext
+    yield "examples/flight.vts"
+    for item in ("lantern.vts","lantern.replay","eclipse.vts","eclipse.replay","eclipse-pixels.replay"):
+        yield f"examples/{item}"
+    yield "examples/docking.vts"
+    yield "examples/docking.replay"
+    yield "examples/pilot.vts"
+    yield "examples/pilot.replay"
+    yield "examples/pilot-pixels.replay"
+    yield "examples/helm.vts"
+    yield "examples/helm.replay"
+    yield "examples/boarding.vts"
+    yield "examples/boarding.replay"
+    yield "examples/dispatch.vts"
+    yield "examples/dispatch.replay"
+    yield "examples/airmail.vts"
+    yield "examples/airmail.replay"
+    yield "examples/tickets.vts"
+    yield "examples/tickets.replay"
+    yield "examples/safety.vts"
+    yield "examples/safety.replay"
+    yield "examples/clearance.vts"
+    yield "examples/clearance.replay"
+    yield "examples/mooring.vts"
+    yield "examples/mooring.replay"
+    yield "examples/flight.replay"
+    yield "examples/flight-pixels.replay"
+    for item in ("web.rs", "index.html", "style.css", "player.js"):
+        yield f"crates/vetorim-format/src/{item}"
     yield "apps/vetorim-cli/tests/project.rs"
+    yield "tests/visibility.vplay"
+    yield "tests/visibility.replay"
     yield "apps/vetorim-player/src/replay.rs"
     yield "apps/vetorim-player/src/bundle.rs"
-    for module in ("recipe.rs", "menus.rs", "recovery.rs"):
+    yield "examples/probe.vcomp"
+    for module in ("vertices.rs","pen.rs","components.rs","recipe.rs", "starter.rs", "menus.rs", "recovery.rs", "bindings.rs", "browser.rs"):
         yield f"apps/vetorim-studio/src/{module}"
-    for module in ("bitmap.rs", "desktop.rs", "guides.rs", "linux.rs", "gpu.rs", "stage.wgsl"):
+    for module in ("bitmap.rs", "svg.rs", "desktop.rs", "desktop/toolbar.rs", "keyframes.rs", "rename.rs", "script_editor.rs", "script_editor/highlight.rs", "guides.rs", "linux.rs", "gpu.rs", "stage.wgsl"):
         yield f"crates/vetorim-render/src/{module}"
     for name in EXPORTS:
         yield f"examples/{name}.json"
         yield f"examples/{name}.vplay"
     for item in ("ball.json", "empty.json", "launch.recipe", "catch.recipe", "signal.recipe", "recolor.recipe",
-                 "rewind.recipe", "rewind.replay", "pace.recipe", "pace.replay", "rush.recipe", "rush.replay",
+                 "rewind.recipe", "rewind.replay", "pace.recipe", "pace.replay", "rush.recipe", "rush.replay", "trio.recipe", "trio.replay",
+                 "crosswind.recipe", "crosswind.replay", "tandem.recipe", "tandem.replay",
                  "catch.replay", "signal.replay", "fireflies.replay", "balloon.replay", "orbit.replay",
                  "fireflies-pixels.replay", "orbit-pixels.replay"):
         yield f"examples/{item}"

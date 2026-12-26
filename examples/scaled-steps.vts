@@ -1,0 +1,42 @@
+public class ScaledSteps {
+    public var sun:Sprite;
+    public var basket:MovieClip;
+    public var envelope:MovieClip;
+    private var steps:Array<Number> = [1.75, -1.25];
+    public var cursor:int = 0;
+    public var sampled:int = 0;
+
+    public function ScaledSteps() {
+        sun.addEventListener(MouseEvent.CLICK, advance);
+        sun.bindKey(Keyboard.RIGHT);
+        basket.addEventListener(MouseEvent.CLICK, resetSteps);
+        basket.bindKey(Keyboard.LEFT);
+    }
+
+    private function scale(value:Number, factor:Number):Number {
+        return value * factor;
+    }
+
+    private function pixels(value:Number):int {
+        return Math.round(value);
+    }
+
+    private function draw(dx:int):void {
+        dx++;
+        envelope.moveBy(dx, 0);
+    }
+
+    private function advance(event:MouseEvent):void {
+        var distance:Number = this.scale(steps[cursor], 2);
+        var dx:int = pixels(distance);
+        draw(dx);
+        sampled = dx;
+        cursor++;
+    }
+
+    private function resetSteps(event:MouseEvent):void {
+        cursor = 0;
+        sampled = pixels(steps[0] + 0.25);
+        this.draw(sampled);
+    }
+}

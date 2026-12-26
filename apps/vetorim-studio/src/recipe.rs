@@ -1,5 +1,5 @@
 //! Replay a small, closed set of Studio edits without a native window.
-use super::{Easing, Input, Point, Scene, Studio};
+use super::{Easing, Input, Point, Scene, StopEdit, Studio};
 use std::{io::Read, path::Path};
 
 pub fn run(source: &Path, recipe: &Path, output: &Path) -> Result<(), String> {
@@ -16,7 +16,7 @@ pub fn run(source: &Path, recipe: &Path, output: &Path) -> Result<(), String> {
     Ok(())
 }
 
-fn apply(source: Scene, text: &str) -> Result<Studio, String> {
+pub(super) fn apply(source: Scene, text: &str) -> Result<Studio, String> {
     if text.len() > 65536 {
         return Err("Recipe exceeds 64 KiB".into());
     }
@@ -97,6 +97,13 @@ fn edit(s: &mut Studio, fields: &[&str]) -> Result<(), String> {
     let send =
         |s: &mut Studio, events: &[Input]| events.iter().try_for_each(|input| s.handle(input));
     match fields {
+        ["auto-keys"] => s.handle(&Input::ShiftKey(87)),
+        ["goal", "all"] => s.set_goal(None),
+        ["goal", value] if value.bytes().all(|b| b.is_ascii_digit()) => s.set_goal(Some(
+            value
+                .parse()
+                .map_err(|_| "Expected a positive target count")?,
+        )),
         ["limit", "off"] => s.set_limit(None),
         ["limit", value] if value.bytes().all(|b| b.is_ascii_digit()) => s.set_limit(Some(
             value.parse().map_err(|_| "Expected whole milliseconds")?,
@@ -113,6 +120,11 @@ fn edit(s: &mut Studio, fields: &[&str]) -> Result<(), String> {
             };
             s.handle(&Input::Key(key))
         }
+        ["front-tree"] => s.handle(&Input::ShiftKey(33)),
+        ["back-tree"] => s.handle(&Input::ShiftKey(34)),
+        ["select-parent"] => s.handle(&Input::ShiftKey(80)),
+        ["select-child"] => s.handle(&Input::ShiftKey(67)),
+        ["select-sibling"] => s.handle(&Input::ShiftKey(78)),
         ["select-id", id] => s.select_layer(layer(s, id)?),
         ["parent-id", id] => s.reparent(Some(layer(s, id)?)),
         ["bind-id" | "then-id", op, id] => {
@@ -121,6 +133,13 @@ fn edit(s: &mut Studio, fields: &[&str]) -> Result<(), String> {
             let action = s.choosing_action.take().ok_or("Select a button first")?;
             s.message.clear();
             s.assign_action(action, target)
+        }
+        ["select-next", x, y] => {
+            let p = point(x, y)?;
+            s.handle(&Input::ShiftDown(p))?;
+            s.handle(&Input::Up)?;
+            s.selected.ok_or("no object at this point")?;
+            Ok(())
         }
         ["select", x, y] | ["drag", x, y, _, _] => {
             let p = point(x, y)?;
@@ -137,6 +156,7 @@ fn edit(s: &mut Studio, fields: &[&str]) -> Result<(), String> {
             match fields {
                 ["key", "none"] => s.bind_key(None),
                 ["key", name] => s.bind_key(Some(name.parse()?)),
+                ["duplicate-tree", prefix] => s.duplicate_tree(Some(prefix)),
                 ["rename", id] => s.rename_selected(id),
                 ["period", value] => {
                     let ms = value
@@ -177,18 +197,47 @@ fn edit(s: &mut Studio, fields: &[&str]) -> Result<(), String> {
                 }
                 ["place", x, y] => s.place_selected(point(x, y)?),
                 ["center"] => s.handle(&Input::Key(36)),
+                ["opacity", value] => {
+                    let n = value
+                        .parse::<u8>()
+                        .ok()
+                        .filter(|_| value.bytes().all(|b| b.is_ascii_digit()))
+                        .ok_or("Expected opacity from 0 through 100")?;
+                    s.set_opacity(i, n)
+                }
                 ["fill", rgb] => s.set_rgb(Some(i), rgb),
                 ["color"] => s.handle(&Input::Key(67)),
                 ["animate"] if object.motion.is_none() => s.handle(&Input::Key(65)),
                 ["collect"] if object.on_click.is_none() => s.handle(&Input::Key(71)),
                 ["clear"] if object.on_click.is_some() => s.handle(&Input::Key(48)),
-                ["stop", number, x, y] => {
+                ["remove-stop", number] | ["move-stop", number, "earlier" | "later"] => {
+                    let number = number
+                        .parse::<usize>()
+                        .ok()
+                        .filter(|_| number.bytes().all(|b| b.is_ascii_digit()))
+                        .ok_or("Expected a destination number")?;
+                    let op = match fields.get(2) {
+                        Some(&"earlier") => StopEdit::Earlier,
+                        Some(_) => StopEdit::Later,
+                        None => StopEdit::Remove,
+                    };
+                    s.change_stop(number, op)?;
+                    s.active_stop = None;
+                    Ok(())
+                }
+                ["stop" | "insert-stop", number, x, y] => {
                     let p = motion_point(s, i, x, y)?;
+                    if fields[0] == "insert-stop" && !number.bytes().all(|b| b.is_ascii_digit()) {
+                        return Err("Expected a destination number".into());
+                    }
                     s.choose_stop(
                         number
                             .parse()
                             .map_err(|_| "expected a destination number")?,
                     )?;
+                    if fields[0] == "insert-stop" {
+                        s.handle(&Input::ShiftKey(75))?;
+                    }
                     send(s, &[Input::Target(p), Input::Up])?;
                     s.active_stop = None;
                     Ok(())
@@ -216,12 +265,119 @@ fn edit(s: &mut Studio, fields: &[&str]) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn select_next_recipe() {
+        let scene = Scene::parse(include_bytes!("../../../examples/balloon.json")).unwrap();
+        for cmd in ["select-next 0 0", "select-next 900 0", "select-next 185"] {
+            assert!(
+                apply(
+                    scene.clone(),
+                    &format!("select 185 173\n{cmd}\nfill 010203")
+                )
+                .is_err()
+            );
+        }
+        let s = apply(
+            scene.clone(),
+            "select 185 173\nselect-next 185 173\nfill 010203",
+        )
+        .unwrap();
+        let mut expected = scene;
+        expected
+            .objects
+            .iter_mut()
+            .find(|o| o.id == "stripe")
+            .unwrap()
+            .color = "#010203".into();
+        assert!(s.source == expected);
+    }
+    #[test]
+    fn stack_group_recipe() {
+        let scene = Scene::parse(include_bytes!("../../../examples/ball.json")).unwrap();
+        assert!(apply(scene.clone(), "front-tree").is_err());
+        assert!(apply(scene.clone(), "select-id ball\nback-tree").is_err());
+        let front = apply(scene.clone(), "select-id ball\nfront-tree").unwrap();
+        assert_eq!(front.selected, Some(1));
+        let back = apply(front.source, "select-id ball\nback-tree").unwrap();
+        assert!(back.source == scene);
+        assert_eq!(back.selected, Some(0));
+    }
+    #[test]
+    fn insert_nested_stop() {
+        let mut scene = Scene::parse(include_bytes!("../../../examples/balloon.json")).unwrap();
+        let s = apply(scene.clone(), "select-id basket\ninsert-stop 1 200 303").unwrap();
+        let m = s.source.objects[s.selected.unwrap()]
+            .motion
+            .as_ref()
+            .unwrap();
+        assert_eq!(m.delta, Point { x: 15, y: -10 });
+        assert_eq!(m.waypoints, [Point { x: 0, y: 6 }]);
+        for cmd in [
+            "0 200 303",
+            "2 200 303",
+            "+1 200 303",
+            "1 900 200",
+            "1 200 540",
+        ] {
+            assert!(
+                apply(
+                    scene.clone(),
+                    &format!("select-id basket\ninsert-stop {cmd}")
+                )
+                .is_err()
+            );
+        }
+        scene
+            .objects
+            .iter_mut()
+            .find(|o| o.id == "envelope")
+            .unwrap()
+            .pos
+            .x = 10000;
+        assert!(apply(scene, "select-id basket\ninsert-stop 1 0 200").is_err());
+    }
+    #[test]
+    fn path_edit_commands() {
+        let scene = Scene::parse(include_bytes!("../../../examples/orbit.json")).unwrap();
+        for cmd in [
+            "remove-stop 0",
+            "remove-stop 4",
+            "remove-stop +1",
+            "move-stop 1 earlier",
+            "move-stop 3 later",
+            "move-stop 2 left",
+            "remove-stop 1\nremove-stop 1\nremove-stop 1",
+        ] {
+            assert!(
+                apply(
+                    scene.clone(),
+                    &format!("select-id probe\nfill AABBCC\n{cmd}")
+                )
+                .is_err(),
+                "{cmd}"
+            );
+        }
+        let s = apply(scene, "select-id probe\nmove-stop 1 later\nremove-stop 3").unwrap();
+        let m = s.source.objects[s.selected.unwrap()]
+            .motion
+            .as_ref()
+            .unwrap();
+        assert_eq!(m.delta, Point { x: 612, y: 0 });
+        assert_eq!(m.waypoints, [Point { x: 306, y: -175 }]);
+        assert!(m.weights.is_empty());
+    }
     fn empty() -> Scene {
         Scene::parse(include_bytes!("../../../examples/empty.json")).unwrap()
     }
-    // Independent test adapter for the two checked-in Player scenarios.
+    // Exercise Player replay files through Studio input and preview frames.
     fn preview_replay(recipe: &str, replay: &str, expected: usize) {
-        let mut s = apply(empty(), recipe).unwrap();
+        preview_from(empty(), recipe, replay, expected);
+    }
+    fn preview_from(base: Scene, recipe: &str, replay: &str, expected: usize) {
+        preview_studio(apply(base, recipe).unwrap(), replay, expected);
+    }
+    fn preview_studio(mut s: Studio, replay: &str, expected: usize) {
+        let controller = (s.controller.clone(), s.controller_path.clone());
         let original = (
             s.source.clone(),
             s.saved.clone(),
@@ -251,6 +407,28 @@ mod tests {
             }
             assert!(s.preview && frame.selected.is_none() && frame.path.is_none());
             match fields.as_slice() {
+                ["counter", name, value] => {
+                    let Some((_, vetorim_engine::ScriptValue::Int(n))) =
+                        s.engine.script_fields().find(|(id, _)| id == name)
+                    else {
+                        panic!("Missing integer field: {line}");
+                    };
+                    assert_eq!(n.to_string(), *value, "{line}");
+                }
+                [kind @ ("enabled" | "local-enabled"), id, value] => {
+                    let state = s.engine.input_state(id).unwrap();
+                    let enabled = if *kind == "enabled" {
+                        state.blocked_by.is_none()
+                    } else {
+                        state.local_enabled
+                    };
+                    assert_eq!(enabled.to_string(), *value, "{line}");
+                }
+                ["visible", id, value] => assert_eq!(
+                    s.engine.visible(id),
+                    Some(value.parse::<bool>().unwrap()),
+                    "{line}"
+                ),
                 ["position", id, x, y] => {
                     let position = Point {
                         x: x.parse().unwrap(),
@@ -283,8 +461,365 @@ mod tests {
         let edit = s.update(&[Input::Key(32)], 0);
         assert!(!s.preview && edit.dirty && s.engine.elapsed_ms() == 0);
         assert!((s.source, s.saved, s.selected, s.undo, s.redo) == original);
+        assert_eq!((s.controller, s.controller_path), controller);
     }
 
+    fn scripted_flight(name: &str, recipe: &str) -> Studio {
+        let base = Scene::parse(include_bytes!("../../../examples/flight.json")).unwrap();
+        apply(base, recipe)
+            .unwrap()
+            .with_controller(Path::new(&format!("../../examples/{name}.vts")))
+            .unwrap()
+    }
+
+    #[test]
+    fn controls_preview_replay() {
+        for replay in [
+            include_str!("../../../examples/controls.replay"),
+            include_str!("../../../examples/controls-state.replay"),
+        ] {
+            preview_studio(
+                scripted_flight(
+                    "controls",
+                    include_str!("../../../examples/controls.recipe"),
+                ),
+                replay,
+                18,
+            );
+        }
+    }
+
+    #[test]
+    fn scoreboard_preview_replay() {
+        preview_studio(
+            scripted_flight(
+                "scoreboard",
+                include_str!("../../../examples/scoreboard.recipe"),
+            ),
+            include_str!("../../../examples/scoreboard.replay"),
+            94,
+        );
+    }
+
+    #[test]
+    fn starlock_preview_replay() {
+        let board = apply(
+            empty(),
+            include_str!("../../../examples/starlock-board.recipe"),
+        )
+        .unwrap();
+        let s = apply(
+            board.source,
+            include_str!("../../../examples/starlock.recipe"),
+        )
+        .unwrap();
+        let original = Scene::parse(include_bytes!("../../../examples/starlock.json")).unwrap();
+        assert!(s.source == original && s.source.objects.len() == 232);
+        assert!(
+            s.source
+                .objects
+                .iter()
+                .all(|o| o.on_click.is_none() && o.code.is_none() && o.key.is_none())
+        );
+        let s = s
+            .with_controller(Path::new("../../examples/starlock.vts"))
+            .unwrap();
+        preview_studio(s, include_str!("../../../examples/starlock.replay"), 29);
+    }
+    #[test]
+    fn tidepost_preview_replay() {
+        let mut s = apply(empty(), include_str!("../../../examples/tidepost.recipe")).unwrap();
+        let original = Scene::parse(include_bytes!("../../../examples/tidepost.json")).unwrap();
+        assert!(s.source == original);
+        assert!(
+            s.source
+                .objects
+                .iter()
+                .all(|o| o.code.is_none() && o.on_click.is_none())
+        );
+        s = s
+            .with_controller(Path::new("../../examples/tidepost.vts"))
+            .unwrap();
+        preview_studio(s, include_str!("../../../examples/tidepost.replay"), 30);
+    }
+
+    #[test]
+    fn sunvault_preview_replay() {
+        let mut s = apply(empty(), include_str!("../../../examples/sunvault.recipe")).unwrap();
+        let original = Scene::parse(include_bytes!("../../../examples/sunvault.json")).unwrap();
+        assert!(s.source == original);
+        assert!(
+            s.source
+                .objects
+                .iter()
+                .all(|o| o.code.is_none() && o.on_click.is_none())
+        );
+        s = s
+            .with_controller(Path::new("../../examples/sunvault.vts"))
+            .unwrap();
+        preview_studio(s, include_str!("../../../examples/sunvault.replay"), 20);
+    }
+
+    #[test]
+    fn sunvault_combinations() {
+        let scene = Scene::parse(include_bytes!("../../../examples/sunvault.json")).unwrap();
+        let mut s = Studio::new(scene)
+            .unwrap()
+            .with_controller(Path::new("../../examples/sunvault.vts"))
+            .unwrap();
+        s.handle(&Input::Key(32)).unwrap();
+        let click = |studio: &mut Studio, x, y| {
+            studio.update(&[Input::Down(Point { x, y }), Input::Up], 0);
+        };
+        for mask in 0..8 {
+            s.handle(&Input::Key(82)).unwrap();
+            for (bit, x) in [(1, 194), (2, 357), (4, 520)] {
+                if mask & bit != 0 {
+                    click(&mut s, x, 454);
+                }
+            }
+            click(&mut s, 712, 429);
+            s.update(&[], 3000);
+            assert_eq!(
+                s.engine.active_position("gate").unwrap().x,
+                if mask == 5 { 595 } else { 345 }
+            );
+            click(&mut s, 450, 175);
+            assert_eq!(s.engine.won(), mask == 5, "mask {mask}");
+            assert_eq!(s.engine.score(), (usize::from(mask == 5), 1));
+        }
+    }
+    #[test]
+    fn tandem_preview_replay() {
+        preview_from(
+            Scene::parse(include_bytes!("../../../examples/balloon.json")).unwrap(),
+            include_str!("../../../examples/tandem.recipe"),
+            include_str!("../../../examples/tandem.replay"),
+            13,
+        );
+    }
+    #[test]
+    fn crosswind_preview_replay() {
+        preview_replay(
+            include_str!("../../../examples/crosswind.recipe"),
+            include_str!("../../../examples/crosswind.replay"),
+            14,
+        );
+    }
+    #[test]
+    fn auto_keys_reserve_other_actions_and_optimize_jointly() {
+        use super::super::Arrow::*;
+        let mut s=apply(empty(),"add rect\nanimate\nkey right\nadd ellipse\ncollect\nkey down\nadd star\nplace 210 220\ncollect\nadd diamond\nplace 0 230\ncollect\ngoal 1").unwrap();
+        let auto = Input::ShiftKey(87);
+        let original = s.source.clone();
+        let edits = s.undo.len();
+        let selected = s.selected;
+        s.update(&[Input::Key(32), auto, Input::Key(32)], 0);
+        assert!(s.source == original && s.undo.len() == edits);
+        let f = s.update(&[auto], 0);
+        assert!(f.status.contains("Fixed 1 of 3") && f.status.contains("Minimum clicks: 0"));
+        // The star alone prefers Left. The diamond needs it much more.
+        let mut expected = original.clone();
+        expected.objects[2].key = Some(Up);
+        expected.objects[3].key = Some(Left);
+        assert!(s.source == expected && s.selected == selected && s.undo.len() == edits + 1);
+        s.handle(&auto).unwrap();
+        s.handle(&Input::Undo).unwrap();
+        assert!(s.source == original);
+        s.handle(&Input::Redo).unwrap();
+        assert!(s.source == expected);
+        s.handle(&Input::Key(67)).unwrap();
+        s.handle(&Input::Undo).unwrap();
+        s.handle(&auto).unwrap();
+        assert!(s.redo.len() == 1 && s.source == expected);
+        assert_eq!(s.source.objects[0].key, Some(Right));
+        assert_eq!(s.source.objects[1].key, Some(Down));
+        s.handle(&Input::Key(87)).unwrap();
+        assert_eq!(s.source.objects[3].key, None);
+    }
+    #[test]
+    fn auto_keys_geometry_and_order() {
+        use super::super::Arrow::*;
+        let auto = Input::ShiftKey(87);
+        let mut s = Studio::new(empty()).unwrap();
+        assert!(!s.update(&[auto], 0).dirty && s.undo.is_empty());
+        let nested=apply(empty(),"add rect\nrename parent\nplace 700 200\nadd star\nplace 710 230\nparent-id parent\ncollect\nauto-keys").unwrap();
+        assert_eq!(nested.source.objects[1].key, Some(Right));
+        let mut scene = nested.source.clone();
+        scene.objects[0].pos.x = -10000;
+        scene.objects[1].pos.x = -10000;
+        scene.objects[1].key = None;
+        let mut s = Studio::new(scene).unwrap();
+        s.handle(&auto).unwrap();
+        assert_eq!(s.source.objects[1].key, Some(Left));
+        let s = apply(
+            empty(),
+            "add star\nsize 81 81\nplace 409 230\ncollect\nauto-keys",
+        )
+        .unwrap();
+        assert_eq!(s.source.objects[0].key, Some(Down));
+        let s=apply(empty(),"add star\ncollect\nadd star\ncollect\nadd star\ncollect\nadd star\ncollect\nadd star\ncollect\nauto-keys").unwrap();
+        assert_eq!(
+            s.source.objects.iter().map(|o| o.key).collect::<Vec<_>>(),
+            [Some(Left), Some(Up), Some(Right), Some(Down), None]
+        );
+        assert_eq!(
+            s.engine
+                .collection_controls()
+                .unwrap()
+                .minimum_pointer_collections,
+            1
+        );
+    }
+    #[test]
+    fn trio_preview_replay() {
+        preview_replay(
+            include_str!("../../../examples/trio.recipe"),
+            include_str!("../../../examples/trio.replay"),
+            17,
+        );
+    }
+    #[test]
+    fn inspect_collection_controls() {
+        let show = Input::ShiftKey(84);
+        let reset = Input::AllTargets;
+        let mut s = Studio::new(empty()).unwrap();
+        let f = s.update(&[show, reset], 0);
+        assert!(!f.dirty && f.status.contains("No targets") && s.undo.is_empty());
+        let mut s = apply(empty(), include_str!("../../../examples/trio.recipe")).unwrap();
+        let before = s.source.clone();
+        let edits = s.undo.len();
+        let selected = s.selected;
+        let f = s.update(&[show], 0);
+        assert_eq!(
+            f.status,
+            "* Fixed 2 of 3 | 3000 ms | Arrows: Left Up Right | Minimum clicks: 0"
+        );
+        assert!(s.source == before && s.undo.len() == edits && s.selected == selected);
+        let warning = s.recovery_warning("denied");
+        assert!(
+            warning.contains("Press S") && warning.contains("Fixed 2 of 3") && warning.len() <= 120
+        );
+        let f = s.update(&[reset], 0);
+        assert!(f.status.contains("All 3 targets") && s.source.collection_goal.is_none());
+        assert_eq!(s.undo.len(), edits + 1);
+        s.handle(&Input::Undo).unwrap();
+        assert!(s.source == before);
+        s.update(&[Input::Key(32), show, reset], 0);
+        assert!(s.preview && s.source == before && s.redo.len() == 1);
+        s.update(&[Input::Key(32), show, Input::Redo], 0);
+        assert_eq!(s.source.collection_goal, None);
+        s.update(&[Input::ShiftKey(71), Input::Undo, reset], 0);
+        assert!(s.redo.len() == 1 && s.source.collection_goal.is_none());
+        let mut rush = apply(empty(), include_str!("../../../examples/rush.recipe")).unwrap();
+        assert_eq!(
+            rush.update(&[show], 0).status,
+            "* All 6 targets | 6000 ms | Arrows: Right | Minimum clicks: 5"
+        );
+    }
+    #[test]
+    fn full_stage_rule_summary_fits_status_strip() {
+        let mut s=apply(empty(),"add star\ncollect\nkey left\nadd star\ncollect\nkey up\nadd star\ncollect\nkey right\nadd star\ncollect\nkey down\nlimit 3600000").unwrap();
+        let mut scene = s.source.clone();
+        for i in 4..512 {
+            let mut o = scene.objects[0].clone();
+            o.key = None;
+            o.id = format!("extra{i}");
+            o.on_click = Some(format!("collect {}", o.id));
+            scene.objects.push(o);
+        }
+        scene.collection_goal = Some(512);
+        s = Studio::new(scene).unwrap();
+        let f = s.update(&[Input::ShiftKey(84)], 0);
+        assert!(!f.dirty && f.status.len() <= 120 && f.status.contains("Minimum clicks: 508"));
+        s.handle(&Input::AllTargets).unwrap();
+        assert!(s.recovery_warning("error").len() <= 120);
+        assert!(s.source.collection_goal.is_none() && s.undo.len() == 1);
+    }
+    #[test]
+    fn report_only_keys_that_collect() {
+        let mut s = apply(
+            empty(),
+            "add rect\nanimate\nkey up\nadd star\ncollect\nkey left\nadd triangle\ncollect\ngoal 2",
+        )
+        .unwrap();
+        let show = Input::ShiftKey(84);
+        assert_eq!(
+            s.update(&[show], 0).status,
+            "* Fixed 2 of 2 | Untimed | Arrows: Left | Minimum clicks: 1"
+        );
+        edit(&mut s, &["key", "down"]).unwrap();
+        assert!(
+            s.update(&[show], 0)
+                .status
+                .contains("Left Down | Minimum clicks: 0")
+        );
+        s.update(&[Input::Undo, Input::Key(9), show], 0);
+        assert!(s.message.contains("Minimum clicks: 1"));
+        edit(&mut s, &["select-id", "obj2"]).unwrap();
+        edit(&mut s, &["key", "none"]).unwrap();
+        assert!(
+            s.update(&[show], 0)
+                .status
+                .contains("Arrows: None | Minimum clicks: 2")
+        );
+    }
+    #[test]
+    fn collection_goal_history_and_validation() {
+        let mut s = Studio::new(empty()).unwrap();
+        let cycle = Input::ShiftKey(71);
+        assert!(s.handle(&cycle).is_err());
+        s.update(&[Input::Key(49), Input::Key(71), cycle], 0);
+        assert_eq!(s.source.collection_goal, Some(1));
+        s.handle(&Input::Key(68)).unwrap();
+        assert_eq!(s.engine.target_count(), 2);
+        assert_eq!(s.engine.score(), (0, 1));
+        assert!(
+            s.engine
+                .game_status()
+                .unwrap()
+                .contains("Collect any 1 of 2")
+        );
+        s.handle(&cycle).unwrap();
+        let before = s.source.clone();
+        assert_eq!(before.collection_goal, Some(2));
+        let history = s.undo.len();
+        for event in [Input::Key(71), Input::Key(46), Input::Key(48)] {
+            assert!(s.handle(&event).is_err());
+            assert!(s.source == before && s.undo.len() == history);
+        }
+        s.handle(&cycle).unwrap();
+        assert_eq!(s.source.collection_goal, None);
+        s.handle(&Input::Undo).unwrap();
+        assert!(s.source == before);
+        s.handle(&Input::Redo).unwrap();
+        s.handle(&Input::Key(68)).unwrap();
+        assert_eq!(s.engine.score(), (0, 3));
+        let mut bytes = Vec::new();
+        s.source.write_to(&mut bytes).unwrap();
+        assert!(
+            !String::from_utf8(bytes)
+                .unwrap()
+                .contains("collection_goal")
+        );
+        for invalid in ["0", "2", "-1", "+1", "1.5", "65536", "all extra"] {
+            assert!(apply(empty(), &format!("add rect\ncollect\ngoal {invalid}")).is_err());
+        }
+        let mut s = apply(empty(), "add rect\ncollect\nadd star\ncollect\ngoal 1").unwrap();
+        s.update(
+            &[Input::Key(32), cycle, Input::Down(Point { x: 450, y: 270 })],
+            0,
+        );
+        assert!(s.engine.won() && s.engine.frame().len() == 1);
+        assert_eq!(s.source.collection_goal, Some(1));
+        assert_eq!(
+            apply(empty(), "add rect\ncollect\ngoal 1\ngoal all")
+                .unwrap()
+                .source
+                .collection_goal,
+            None
+        );
+    }
     #[test]
     fn rewind_preview_replay() {
         preview_replay(

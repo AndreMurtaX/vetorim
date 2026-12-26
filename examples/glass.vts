@@ -1,0 +1,21 @@
+public class Glass {
+    public var pane:Sprite;
+    public var glint:Sprite;
+    public var percent:int = 0;
+    public var local:int = 0;
+    public var clicks:int = 0;
+
+    public function Glass() {
+        pane.addEventListener(MouseEvent.CLICK, fade);
+        pane.bindKey(Keyboard.RIGHT);
+    }
+
+    private function fade(event:MouseEvent):void {
+        var initial:Number = event.currentTarget.alpha;
+        var child:Number = glint.alpha;
+        percent = Math.round(initial * 100);
+        local = Math.round(child * 100);
+        pane.alpha = 0;
+        clicks++;
+    }
+}

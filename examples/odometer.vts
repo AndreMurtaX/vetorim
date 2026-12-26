@@ -1,0 +1,30 @@
+public class Odometer {
+    public var sun:Sprite;
+    public var basket:MovieClip;
+    private var distance:Number = 0.0;
+    private var step:Number = 1.0 / 4;
+    public var nearest:int = 0;
+    public var lower:int = 0;
+    public var upper:int = 0;
+
+    public function Odometer() {
+        sun.addEventListener(MouseEvent.CLICK, advance);
+        basket.addEventListener(MouseEvent.CLICK, retreat);
+    }
+
+    private function display():void {
+        nearest = Math.round(this.distance);
+        lower = Math.floor(distance);
+        upper = Math.ceil(distance);
+    }
+
+    private function advance(event:MouseEvent):void {
+        distance += this.step;
+        display();
+    }
+
+    private function retreat(event:MouseEvent):void {
+        distance -= step;
+        display();
+    }
+}

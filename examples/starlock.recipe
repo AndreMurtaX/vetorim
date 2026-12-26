@@ -1,0 +1,507 @@
+# Starlock | Add the obstacles, station, ship and controls to the board
+add diamond
+size 80 80
+place 165 380
+fill E45B79
+add rect
+size 54 54
+place 178 393
+fill A23B62
+add ellipse
+size 62 62
+place 174 389
+fill FB7780
+add ellipse
+size 54 52
+place 178 397
+fill C14062
+add ellipse
+size 40 40
+place 185 400
+fill 672D54
+add ellipse
+size 18 18
+place 196 411
+fill FF967C
+add ellipse
+size 8 8
+place 198 413
+fill FFF0B1
+add diamond
+size 80 80
+place 65 180
+fill E45B79
+add rect
+size 54 54
+place 78 193
+fill A23B62
+add ellipse
+size 62 62
+place 74 189
+fill FB7780
+add ellipse
+size 54 52
+place 78 197
+fill C14062
+add ellipse
+size 40 40
+place 85 200
+fill 672D54
+add ellipse
+size 18 18
+place 96 211
+fill FF967C
+add ellipse
+size 8 8
+place 98 213
+fill FFF0B1
+add diamond
+size 80 80
+place 265 280
+fill E45B79
+add rect
+size 54 54
+place 278 293
+fill A23B62
+add ellipse
+size 62 62
+place 274 289
+fill FB7780
+add ellipse
+size 54 52
+place 278 297
+fill C14062
+add ellipse
+size 40 40
+place 285 300
+fill 672D54
+add ellipse
+size 18 18
+place 296 311
+fill FF967C
+add ellipse
+size 8 8
+place 298 313
+fill FFF0B1
+add diamond
+size 80 80
+place 265 180
+fill E45B79
+add rect
+size 54 54
+place 278 193
+fill A23B62
+add ellipse
+size 62 62
+place 274 189
+fill FB7780
+add ellipse
+size 54 52
+place 278 197
+fill C14062
+add ellipse
+size 40 40
+place 285 200
+fill 672D54
+add ellipse
+size 18 18
+place 296 211
+fill FF967C
+add ellipse
+size 8 8
+place 298 213
+fill FFF0B1
+add diamond
+size 80 80
+place 465 280
+fill E45B79
+add rect
+size 54 54
+place 478 293
+fill A23B62
+add ellipse
+size 62 62
+place 474 289
+fill FB7780
+add ellipse
+size 54 52
+place 478 297
+fill C14062
+add ellipse
+size 40 40
+place 485 300
+fill 672D54
+add ellipse
+size 18 18
+place 496 311
+fill FF967C
+add ellipse
+size 8 8
+place 498 313
+fill FFF0B1
+add ellipse
+rename goal
+size 88 88
+place 461 76
+fill FFCE64
+add ellipse
+size 80 80
+place 465 80
+fill 6B493F
+add ellipse
+size 62 62
+place 474 89
+fill 2F3049
+add star
+size 52 52
+place 479 94
+fill FFCE64
+add star
+size 30 30
+place 490 105
+fill FFF4B1
+add rect
+size 36 4
+place 87 60
+fill 375577
+add rect
+size 36 4
+place 187 60
+fill 375577
+add rect
+size 36 4
+place 287 60
+fill 375577
+add rect
+size 36 4
+place 387 60
+fill 375577
+add rect
+size 36 4
+place 487 60
+fill FFCE64
+add rect
+size 36 4
+place 87 476
+fill 65F5E0
+add rect
+size 36 4
+place 187 476
+fill 375577
+add rect
+size 36 4
+place 287 476
+fill 375577
+add rect
+size 36 4
+place 387 476
+fill 375577
+add rect
+size 36 4
+place 487 476
+fill 375577
+# Ship with a suspended cockpit
+add ellipse
+rename ship
+size 84 32
+place 63 404
+fill 167A96
+add ellipse
+size 60 22
+place 75 418
+fill 37D7D0
+parent-id ship
+add ellipse
+size 84 24
+place 63 408
+fill A7FFF3
+parent-id ship
+add ellipse
+size 72 16
+place 69 412
+fill 3DBAC5
+parent-id ship
+add ellipse
+rename cockpit
+size 48 40
+place 81 384
+fill 86FFF0
+parent-id ship
+animate
+clear
+autoplay on
+destination 105 399
+period 1600
+add ellipse
+size 40 34
+place 85 388
+fill 1C3B60
+parent-id cockpit
+add ellipse
+size 6 10
+place 96 400
+fill EEFFFA
+parent-id cockpit
+add ellipse
+size 6 10
+place 108 400
+fill EEFFFA
+parent-id cockpit
+add ellipse
+size 10 4
+place 90 392
+fill 508EA9
+parent-id cockpit
+add ellipse
+size 8 8
+place 71 416
+fill FFF2AE
+parent-id ship
+add ellipse
+size 8 8
+place 131 416
+fill FFF2AE
+parent-id ship
+# Shielded reward and docking lock
+add ellipse
+size 184 184
+place 646 53
+fill 233959
+add ellipse
+size 172 172
+place 652 59
+fill FFCE64
+add ellipse
+size 162 162
+place 657 64
+fill 101B36
+add ellipse
+size 10 10
+place 715 139
+fill 65F5E0
+add ellipse
+size 10 10
+place 720 144
+fill 65F5E0
+add ellipse
+size 10 10
+place 725 149
+fill 65F5E0
+add ellipse
+size 10 10
+place 730 144
+fill 65F5E0
+add ellipse
+size 10 10
+place 735 139
+fill 65F5E0
+add ellipse
+size 10 10
+place 740 134
+fill 65F5E0
+add ellipse
+size 10 10
+place 745 129
+fill 65F5E0
+add ellipse
+size 10 10
+place 750 124
+fill 65F5E0
+add star
+rename prize
+size 128 128
+place 674 81
+fill FFCE64
+add ellipse
+rename lock
+size 154 154
+place 661 68
+fill 23314E
+add ellipse
+size 134 134
+place 671 78
+fill 182640
+parent-id lock
+add ellipse
+size 58 64
+place 709 95
+fill FFCE64
+parent-id lock
+add ellipse
+size 38 44
+place 719 105
+fill 182640
+parent-id lock
+add rect
+size 76 54
+place 700 129
+fill EE9652
+parent-id lock
+add rect
+size 76 48
+place 700 129
+fill FFCE64
+parent-id lock
+add ellipse
+size 16 16
+place 730 141
+fill 633D41
+parent-id lock
+add rect
+size 8 14
+place 734 150
+fill 633D41
+parent-id lock
+add diamond
+size 12 18
+place 627 136
+fill FFCE64
+add diamond
+size 8 8
+place 650 66
+fill 52688D
+add diamond
+size 8 8
+place 650 216
+fill 52688D
+add diamond
+size 12 18
+place 837 136
+fill FFCE64
+add diamond
+size 8 8
+place 818 66
+fill 52688D
+add diamond
+size 8 8
+place 818 216
+fill 52688D
+# Pointer and keyboard controls
+add ellipse
+size 82 82
+place 697 248
+fill 091326
+add ellipse
+rename north
+size 82 82
+place 697 244
+fill 397893
+add ellipse
+size 74 74
+place 701 248
+fill 1D425B
+parent-id north
+add diamond
+size 44 44
+place 716 259
+fill 65F5E0
+parent-id north
+add rect
+size 46 24
+place 715 289
+fill 1D425B
+parent-id north
+add rect
+size 12 26
+place 732 273
+fill 65F5E0
+parent-id north
+add ellipse
+size 82 82
+place 697 418
+fill 091326
+add ellipse
+rename south
+size 82 82
+place 697 414
+fill 397893
+add ellipse
+size 74 74
+place 701 418
+fill 1D425B
+parent-id south
+add diamond
+size 44 44
+place 716 437
+fill 65F5E0
+parent-id south
+add rect
+size 46 24
+place 715 427
+fill 1D425B
+parent-id south
+add rect
+size 12 26
+place 732 443
+fill 65F5E0
+parent-id south
+add ellipse
+size 82 82
+place 610 333
+fill 091326
+add ellipse
+rename west
+size 82 82
+place 610 329
+fill 397893
+add ellipse
+size 74 74
+place 614 333
+fill 1D425B
+parent-id west
+add diamond
+size 44 44
+place 625 348
+fill 65F5E0
+parent-id west
+add rect
+size 24 46
+place 655 347
+fill 1D425B
+parent-id west
+add rect
+size 26 12
+place 639 364
+fill 65F5E0
+parent-id west
+add ellipse
+size 82 82
+place 784 333
+fill 091326
+add ellipse
+rename east
+size 82 82
+place 784 329
+fill 397893
+add ellipse
+size 74 74
+place 788 333
+fill 1D425B
+parent-id east
+add diamond
+size 44 44
+place 807 348
+fill 65F5E0
+parent-id east
+add rect
+size 24 46
+place 797 347
+fill 1D425B
+parent-id east
+add rect
+size 26 12
+place 813 364
+fill 65F5E0
+parent-id east
+add ellipse
+size 48 48
+place 714 346
+fill 293E60
+add diamond
+size 26 26
+place 725 357
+fill 79A5C3
+add diamond
+size 12 12
+place 732 364
+fill 293E60

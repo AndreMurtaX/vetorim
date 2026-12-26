@@ -77,6 +77,13 @@ fn play(engine: &mut Engine, script: &str) -> Result<(), String> {
     Ok(())
 }
 
+pub fn svg(engine: &mut Engine, path: &Path, output: &Path) -> Result<(), String> {
+    let checks = execute(engine, &read_script(path)?, &mut Pixels::default())?;
+    vetorim_render::svg::write_new(output, engine.background, &engine.frame())?;
+    println!("Saved {} after {checks} assertions", output.display());
+    Ok(())
+}
+
 pub fn capture(engine: &mut Engine, path: &Path, output: &Path) -> Result<(), String> {
     if !cfg!(any(windows, target_os = "linux")) {
         return Err("Frame capture requires Windows or Linux with a wgpu adapter".into());
@@ -160,6 +167,41 @@ fn execute(engine: &mut Engine, script: &str, pixels: &mut Pixels) -> Result<usi
             ["restart"] => {
                 update(engine, &mut paused, &[Input::Key(82)], 0);
             }
+            [kind @ ("counter" | "flag"), name, expected] => {
+                use vetorim_engine::ScriptValue;
+                let actual = match engine.script_fields().find(|(id, _)| id == name) {
+                    Some((_, ScriptValue::Int(n))) if *kind == "counter" => n.to_string(),
+                    Some((_, ScriptValue::Boolean(b))) if *kind == "flag" => b.to_string(),
+                    _ => return Err(error(&format!("unknown {kind} {name}"))),
+                };
+                // Comparing canonical text rejects aliases such as 01, +1 and TRUE.
+                if actual != *expected {
+                    return Err(error(&format!(
+                        "{kind} {name}: expected {expected}, got {actual}"
+                    )));
+                }
+                checks += 1;
+            }
+            [
+                kind @ ("visible" | "enabled" | "local-enabled"),
+                id,
+                expected,
+            ] => {
+                let state = engine
+                    .input_state(id)
+                    .ok_or_else(|| error(&format!("unknown object {id}")))?;
+                let actual = match *kind {
+                    "enabled" => state.blocked_by.is_none(),
+                    "local-enabled" => state.local_enabled,
+                    _ => state.visible,
+                };
+                if actual.to_string() != *expected {
+                    return Err(error(&format!(
+                        "{kind} {id}: expected {expected}, got {actual}"
+                    )));
+                }
+                checks += 1;
+            }
             ["position", id, x, y] => {
                 let coordinate = |s: &str| {
                     s.parse::<i32>()
@@ -219,7 +261,7 @@ fn execute(engine: &mut Engine, script: &str, pixels: &mut Pixels) -> Result<usi
         }
     }
     if checks == 0 {
-        return Err("Replay requires at least one pixel, position, score, remaining, timeout or won assertion".into());
+        return Err("Replay requires at least one counter, flag, visible, enabled, local-enabled, pixel, position, score, remaining, timeout or won assertion".into());
     }
     Ok(checks)
 }
@@ -279,12 +321,103 @@ fn nested_animation() {
     play(&mut e, include_str!("../../../examples/balloon.replay")).unwrap();
 }
 #[test]
+fn showing_a_collected_prize_does_not_restore_it() {
+    let scene = vetorim_format::Scene::parse(br##"{
+        "version":1,"background":"#ffffff","objects":[
+        {"id":"a","shape":"rect","pos":{"x":0,"y":0},"size":{"x":50,"y":50},"color":"#000000","code":{"op":"collect","target":"a"}},
+        {"id":"b","shape":"rect","pos":{"x":100,"y":0},"size":{"x":50,"y":50},"color":"#000000","code":{"op":"collect","target":"b"}},
+        {"id":"button","shape":"rect","pos":{"x":200,"y":0},"size":{"x":50,"y":50},"color":"#000000","code":{"op":"hide","target":"a","then":[{"op":"show","target":"a"}]}}
+        ]}"##).unwrap();
+    let mut engine = Engine::new(scene).unwrap();
+    play(&mut engine,"click 20 20\nclick 220 20\nvisible a false\nscore 1 2\nclick 20 20\nscore 1 2\nrestart\nvisible a true").unwrap();
+}
+
+#[test]
+fn visibility_follows_parents() {
+    let bytes = include_bytes!("../../../tests/visibility.vplay");
+    let scene = vetorim_format::Scene::parse(bytes).unwrap();
+    let mut e = Engine::new(scene).unwrap();
+    let point = Point { x: 50, y: 50 };
+    assert_eq!(e.pick(point), Some(1));
+    e.click(Point { x: 450, y: 50 });
+    assert_eq!(e.pick(point), Some(0));
+    assert_eq!(e.pick_next(point, Some(0)), Some(0));
+    assert_eq!(e.frame().len(), 3);
+    e.restart();
+    assert_eq!(
+        execute(
+            &mut e,
+            include_str!("../../../tests/visibility.replay"),
+            &mut Pixels::default()
+        )
+        .unwrap(),
+        12
+    );
+    let invalid = std::str::from_utf8(bytes)
+        .unwrap()
+        .replace(r#""target": "front""#, r#""target": "missing""#);
+    assert!(Engine::new(vetorim_format::Scene::parse(invalid.as_bytes()).unwrap()).is_err());
+}
+
+#[test]
+fn typed_replay_state() {
+    let scene = vetorim_format::Scene::parse(
+        br##"{
+        "version":1, "background":"#123456",
+        "objects":[{"id":"button","shape":"rect","pos":{"x":0,"y":0},
+        "size":{"x":80,"y":80},"color":"#ffffff",
+        "code":{"op":"increment","target":"n","then":[{"op":"flip","target":"ready"}],
+        "flags":[{"name":"ready","initial":false}],
+        "counters":[{"name":"n","initial":2147483647}]}}]}"##,
+    )
+    .unwrap();
+    let mut e = Engine::new(scene).unwrap();
+    let mut pixels = Pixels::default();
+    assert_eq!(execute(&mut e,"counter n 2147483647 # max\nflag ready false\nclick 20 20\ncounter n -2147483648\nflag ready true\nrestart\nflag ready false",&mut pixels).unwrap(),5);
+    for bad in [
+        "enabled button True",
+        "enabled button false",
+        "enabled absent true",
+        "enabled button true extra",
+        "local-enabled button",
+        "local-enabled button 1",
+        "local-enabled absent false",
+        "counter n -2147483648",
+        "counter n 2147483648",
+        "counter n +2147483647",
+        "counter n 02147483647",
+        "counter N 2147483647",
+        "counter n 2147483647 x",
+        "flag n true",
+        "counter ready 0",
+        "flag ready False",
+        "flag ready CHECK_PIXELS",
+        "flag ready 0",
+        "flag ready true",
+        "flag absent false",
+        "flag ready",
+    ] {
+        let script = format!("# heading\n\n  flag ready false # check\n{bad}");
+        assert!(
+            play(&mut e, &script)
+                .unwrap_err()
+                .starts_with("Replay line 4:"),
+            "{bad}"
+        );
+    }
+}
+
+#[test]
 fn position_errors_report_the_line() {
     let mut e = Engine::new(
         vetorim_format::Scene::parse(include_bytes!("../../../examples/fireflies.vplay")).unwrap(),
     )
     .unwrap();
     for bad in [
+        "visible unknown false",
+        "visible firefly0 false",
+        "visible firefly0 True",
+        "visible firefly0 true extra",
         "position unknown 0 0",
         "position firefly0 44 96",
         "position firefly0 2147483648 95",

@@ -1,0 +1,23 @@
+click 50 50
+press left
+counter keys 2
+counter hits 0
+click 450 50
+visible group false
+visible front false
+click 50 50
+press left
+counter keys 2
+counter hits 1
+# A hidden child still has its own local state.
+click 650 50
+click 450 50
+visible group true
+visible front false
+click 650 50
+visible front true
+press left
+counter keys 3
+restart
+counter keys 0
+visible front true

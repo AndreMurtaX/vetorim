@@ -1,0 +1,138 @@
+# Scoreboard | Five points per lamp
+add rect
+rename meter
+size 200 48
+place 46 20
+fill 213754
+add ellipse
+rename leftCap
+size 48 48
+place 22 20
+fill 213754
+parent-id meter
+add ellipse
+rename rightCap
+size 48 48
+place 222 20
+fill 213754
+parent-id meter
+add ellipse
+rename rim1
+size 34 34
+place 39 27
+fill 415A73
+parent-id meter
+add ellipse
+rename lamp1
+size 28 28
+place 42 30
+fill 7AF2CF
+parent-id meter
+add ellipse
+rename cover1
+size 28 28
+place 42 30
+fill 18263F
+parent-id meter
+add diamond
+rename spark1
+size 10 12
+place 51 38
+fill 49627E
+parent-id cover1
+add ellipse
+rename rim2
+size 34 34
+place 84 27
+fill 415A73
+parent-id meter
+add ellipse
+rename lamp2
+size 28 28
+place 87 30
+fill 7AF2CF
+parent-id meter
+add ellipse
+rename cover2
+size 28 28
+place 87 30
+fill 18263F
+parent-id meter
+add diamond
+rename spark2
+size 10 12
+place 96 38
+fill 49627E
+parent-id cover2
+add ellipse
+rename rim3
+size 34 34
+place 129 27
+fill 415A73
+parent-id meter
+add ellipse
+rename lamp3
+size 28 28
+place 132 30
+fill FFE391
+parent-id meter
+add ellipse
+rename cover3
+size 28 28
+place 132 30
+fill 18263F
+parent-id meter
+add diamond
+rename spark3
+size 10 12
+place 141 38
+fill 49627E
+parent-id cover3
+add ellipse
+rename rim4
+size 34 34
+place 174 27
+fill 415A73
+parent-id meter
+add ellipse
+rename lamp4
+size 28 28
+place 177 30
+fill FFE391
+parent-id meter
+add ellipse
+rename cover4
+size 28 28
+place 177 30
+fill 18263F
+parent-id meter
+add diamond
+rename spark4
+size 10 12
+place 186 38
+fill 49627E
+parent-id cover4
+add ellipse
+rename rim5
+size 34 34
+place 219 27
+fill 415A73
+parent-id meter
+add ellipse
+rename lamp5
+size 28 28
+place 222 30
+fill FF9671
+parent-id meter
+add ellipse
+rename cover5
+size 28 28
+place 222 30
+fill 18263F
+parent-id meter
+add diamond
+rename spark5
+size 10 12
+place 231 38
+fill 49627E
+parent-id cover5

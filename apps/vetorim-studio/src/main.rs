@@ -1,6 +1,13 @@
+mod bindings;
+#[cfg(any(target_os = "linux", test))]
+mod browser;
+mod components;
 mod menus;
+mod pen;
 mod recipe;
 mod recovery;
+mod starter;
+mod vertices;
 use vetorim_engine::Engine;
 use vetorim_format::{Arrow, Easing, Motion, Object, Point, Scene, Shape};
 use vetorim_render::{Frame, Input};
@@ -9,8 +16,22 @@ const EMPTY: &[u8] = include_bytes!("../../../examples/empty.json");
 const BLANK_KEY: &str = "studio:blank";
 const DEMO: &[u8] = include_bytes!("../../../examples/lake.json");
 type Snapshot = (Scene, Option<usize>);
+#[derive(Clone, Copy)]
+enum StopEdit {
+    Earlier,
+    Later,
+    Remove,
+}
 struct Studio {
+    pen: Option<pen::Pen>,
+    vertices: Option<vertices::Edit>,
+    #[cfg(any(target_os = "linux", test))]
+    inline_colors: bool,
+    #[cfg(any(target_os = "linux", test))]
+    color_edit: Option<browser::ColorEdit>,
     draft_dir: std::path::PathBuf,
+    #[cfg(windows)]
+    controller_picker: fn() -> Result<Option<std::path::PathBuf>, String>,
     picker: fn(u32) -> Result<Option<u32>, String>,
     saved: Scene,
     recovered: bool,
@@ -19,18 +40,23 @@ struct Studio {
     drag_start: Option<Snapshot>,
     source: Scene,
     engine: Engine,
+    watch: Option<usize>,
+    input_watch: bool,
+    controller: Option<String>,
+    controller_path: Option<std::path::PathBuf>,
     preview: bool,
     paused: bool,
     selected: Option<usize>,
     choosing_action: Option<&'static str>,
     choosing_parent: bool,
-    adding_point: bool,
+    pending_stop: Option<usize>,
     active_stop: Option<usize>,
+    inspected_stop: Option<usize>,
     targeting: bool,
     drag: Option<Point>,
     message: String,
 }
-#[cfg(windows)]
+#[cfg(any(windows, target_os = "linux"))]
 fn render_capture(engine: &Engine) -> Result<Vec<u8>, String> {
     let mut gpu = vetorim_render::gpu::Offscreen::new()?;
     #[cfg(test)]
@@ -40,9 +66,9 @@ fn render_capture(engine: &Engine) -> Result<Vec<u8>, String> {
     );
     gpu.draw(engine.background, &engine.frame())
 }
-#[cfg(not(windows))]
+#[cfg(not(any(windows, target_os = "linux")))]
 fn render_capture(_: &Engine) -> Result<Vec<u8>, String> {
-    Err("Studio capture requires Windows".into())
+    Err("Studio capture requires Windows or Linux".into())
 }
 fn load(source: &Scene) -> Result<Engine, String> {
     Engine::new(source.compile(vetorim_compiler::compile)?)
@@ -50,7 +76,15 @@ fn load(source: &Scene) -> Result<Engine, String> {
 impl Studio {
     fn new(source: Scene) -> Result<Self, String> {
         Ok(Self {
+            pen: None,
+            vertices: None,
+            #[cfg(any(target_os = "linux", test))]
+            inline_colors: false,
+            #[cfg(any(target_os = "linux", test))]
+            color_edit: None,
             draft_dir: std::env::current_dir().map_err(|e| e.to_string())?,
+            #[cfg(windows)]
+            controller_picker: vetorim_render::choose_controller,
             picker: vetorim_render::choose_color,
             saved: source.clone(),
             recovered: false,
@@ -59,17 +93,126 @@ impl Studio {
             drag_start: None,
             engine: load(&source)?,
             source,
+            watch: None,
+            input_watch: false,
+            controller: None,
+            controller_path: None,
             preview: false,
             paused: false,
             selected: None,
             choosing_action: None,
             choosing_parent: false,
-            adding_point: false,
+            pending_stop: None,
             active_stop: None,
+            inspected_stop: None,
             targeting: false,
             drag: None,
             message: String::new(),
         })
+    }
+    fn link(&self, text: &str) -> Result<Scene, String> {
+        Self::link_scene(&self.source, text)
+    }
+    fn link_scene(source: &Scene, text: &str) -> Result<Scene, String> {
+        source.link_script(|objects| {
+            vetorim_compiler::compile_controller(
+                text,
+                objects.iter().map(|o| (o.id.as_str(), o.motion.is_some())),
+            )
+        })
+    }
+    fn compile_for_playback(&self) -> Result<Scene, String> {
+        match self.controller.as_deref() {
+            None => self.source.compile(vetorim_compiler::compile),
+            Some(text) => self.link(text),
+        }
+    }
+    fn read_controller(path: &std::path::Path) -> Result<String, String> {
+        #[cfg(target_os = "linux")]
+        let file = browser::open_regular(path)?;
+        #[cfg(not(target_os = "linux"))]
+        let file = {
+            if !std::fs::symlink_metadata(path)
+                .map_err(|e| e.to_string())?
+                .is_file()
+            {
+                return Err("Choose a regular script file".into());
+            }
+            let file = std::fs::File::open(path).map_err(|e| e.to_string())?;
+            if !file.metadata().map_err(|e| e.to_string())?.is_file() {
+                return Err("Choose a regular script file".into());
+            }
+            file
+        };
+        vetorim_compiler::read_script(file)
+    }
+    fn with_controller(mut self, path: &std::path::Path) -> Result<Self, String> {
+        self.attach_controller(path)?;
+        Ok(self)
+    }
+    fn attach_controller(&mut self, path: &std::path::Path) -> Result<(), String> {
+        let path = std::path::absolute(path).map_err(|e| e.to_string())?;
+        let text = Self::read_controller(&path).map_err(|e| format!("{}: {e}", path.display()))?;
+        self.link(&text)
+            .map_err(|e| format!("{}:{e}", path.display()))?;
+        self.controller_path = Some(path);
+        self.controller = Some(text);
+        self.message =
+            "Controller loaded  •  F5 Reload and play  •  Space Preview  •  E Export".into();
+        Ok(())
+    }
+    #[cfg(windows)]
+    fn controller_menu(&mut self, command: Input) -> Result<(), String> {
+        if self.preview
+            || self.drag.is_some()
+            || self.drag_start.is_some()
+            || self.targeting
+            || self.choosing_action.is_some()
+            || self.choosing_parent
+            || self.pending_stop.is_some()
+        {
+            return Err("Finish editing and leave preview before changing controllers".into());
+        }
+        if command == Input::DetachController {
+            self.controller = None;
+            self.controller_path = None;
+            self.message = "No controller attached".into();
+        } else if let Some(path) = (self.controller_picker)()? {
+            if !path
+                .extension()
+                .is_some_and(|ext| ext.eq_ignore_ascii_case("vts"))
+            {
+                return Err("Choose a .vts controller".into());
+            }
+            self.attach_controller(&path)?;
+        }
+        Ok(())
+    }
+    fn reload_controller(&mut self) -> Result<(), String> {
+        let path = self
+            .controller_path
+            .as_deref()
+            .ok_or("Attach a controller first or launch with --script behavior.vts")?;
+        let text = Self::read_controller(path)?;
+        let engine = Engine::new(self.link(&text)?)?;
+        if let Some(start) = self.drag_start.take() {
+            self.remember(start);
+        }
+        self.drag = None;
+        self.targeting = false;
+        self.choosing_action = None;
+        self.choosing_parent = false;
+        self.pending_stop = None;
+        self.active_stop = None;
+        self.inspected_stop = None;
+        self.controller = Some(text);
+        self.engine = engine;
+        self.watch = None;
+        self.input_watch = false;
+        self.preview = true;
+        self.paused = false;
+        self.message.clear();
+        Ok(())
     }
     fn save_as(
         &mut self,
@@ -107,15 +250,45 @@ impl Studio {
         }
         Ok(Some(path))
     }
+    #[cfg(any(target_os = "linux", test))]
+    fn numbered_frame(&self, ext: &str, limit: u16) -> Result<Option<std::path::PathBuf>, String> {
+        for index in 1..=limit {
+            let path = self.draft_dir.join(format!("frame-{index}.{ext}"));
+            // A dangling symlink also occupies a name.
+            match path.symlink_metadata() {
+                Ok(_) => continue,
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(Some(path)),
+                Err(e) => return Err(e.to_string()),
+            }
+        }
+        Err("Frame capture limit reached".into())
+    }
+    fn frame_path(
+        &self,
+        ext: &str,
+        choose: impl FnOnce(&str) -> Result<Option<std::path::PathBuf>, String>,
+    ) -> Result<Option<std::path::PathBuf>, String> {
+        if !self.preview || !(self.paused || self.engine.finished()) {
+            return Err("Pause preview with F or finish the game before capture".into());
+        }
+        Self::choose_path(ext, choose)
+    }
+    fn capture_svg(
+        &self,
+        choose: impl FnOnce(&str) -> Result<Option<std::path::PathBuf>, String>,
+    ) -> Result<String, String> {
+        let Some(path) = self.frame_path("svg", choose)? else {
+            return Ok("Capture canceled".into());
+        };
+        vetorim_render::svg::write_new(&path, self.engine.background, &self.engine.frame())?;
+        Ok(self.capture_message(&path))
+    }
     fn capture_with(
         &self,
         choose: impl FnOnce(&str) -> Result<Option<std::path::PathBuf>, String>,
         render: impl FnOnce(&Engine) -> Result<Vec<u8>, String>,
     ) -> Result<String, String> {
-        if !self.preview || !(self.paused || self.engine.finished()) {
-            return Err("Pause preview with F or finish the game before capture".into());
-        }
-        let Some(path) = Self::choose_path("bmp", choose)? else {
+        let Some(path) = self.frame_path("bmp", choose)? else {
             return Ok("Capture canceled".into());
         };
         vetorim_render::bitmap::validate(&path)?;
@@ -124,12 +297,19 @@ impl Studio {
             std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| render(&self.engine)))
                 .map_err(|_| "Frame capture failed during GPU rendering".to_string())??;
         vetorim_render::bitmap::write_new(&path, &pixels)?;
-        Ok(format!("Captured {}", path.display()))
+        Ok(self.capture_message(&path))
+    }
+    fn capture_message(&self, path: &std::path::Path) -> String {
+        #[cfg(target_os = "linux")]
+        if path.parent() == Some(self.draft_dir.as_path()) {
+            return format!("Captured {}", path.file_name().unwrap().to_string_lossy());
+        }
+        format!("Captured {}", path.display())
     }
     fn save_to(&mut self, path: &std::path::Path, export: bool) -> Result<String, String> {
         let name = std::path::absolute(path).map_err(|e| e.to_string())?;
         let scene = if export {
-            self.source.compile(vetorim_compiler::compile)?
+            self.compile_for_playback()?
         } else {
             self.source.clone()
         };
@@ -139,6 +319,25 @@ impl Studio {
             self.recovered = false;
         }
         Ok(format!("Saved to {}", name.display()))
+    }
+    fn export_folder(&self, both: bool) -> Result<String, String> {
+        let prefix = if both { "release" } else { "web" };
+        let scene = self.compile_for_playback()?;
+        for i in 1..=9999 {
+            let out = self.draft_dir.join(format!("{prefix}-{i}"));
+            match out.symlink_metadata() {
+                Ok(_) => continue,
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+                Err(e) => return Err(e.to_string()),
+            }
+            if both {
+                vetorim_format::web::export_pair(&scene, &out)?;
+                return Ok(format!("Player + web: {}", out.display()));
+            }
+            vetorim_format::web::export(&scene, &out)?;
+            return Ok(format!("Web export: {}", out.join("index.html").display()));
+        }
+        Err(format!("No free {prefix} directory number"))
     }
     fn save_in(&mut self, dir: &std::path::Path, export: bool) -> Result<String, String> {
         let ext = if export { "vplay" } else { "json" };
@@ -174,6 +373,163 @@ impl Studio {
         }
         Ok(())
     }
+    fn offset_copy(&self, i: usize, copy: &mut Object) -> Result<(), String> {
+        // Pick an offset in stage space, then apply it in parent space.
+        let world = self.engine.world_pos(i).ok_or("Invalid selection")?;
+        let shift = |local: i32, origin: i32, size: i32, limit: i32| {
+            if origin >= limit || origin + size <= 0 {
+                return (local + if origin >= limit { -16 } else { 16 }).clamp(-10000, 10000);
+            }
+            let low = (-10000 - local).max(-origin);
+            let high = (10000 - local).min(limit - size - origin);
+            if low <= high {
+                let preferred = if high >= 16 {
+                    16
+                } else if low <= -16 {
+                    -16
+                } else if high > 0 {
+                    high
+                } else {
+                    low
+                };
+                local + preferred.clamp(low, high)
+            } else {
+                // Oversized shapes or an extreme parent offset may leave no
+                // fully visible placement. Keep at least the original overlap.
+                let preferred = if origin + 16 >= limit { -16 } else { 16 };
+                let moved = (local + preferred).clamp(-10000, 10000);
+                let start = origin + moved - local;
+                if start < limit && start + size > 0 {
+                    moved
+                } else {
+                    local
+                }
+            }
+        };
+        copy.pos.x = shift(copy.pos.x, world.x, copy.size.x, 900);
+        copy.pos.y = shift(copy.pos.y, world.y, copy.size.y, 540);
+        Ok(())
+    }
+
+    fn tree_members(&self, root: usize) -> Result<Vec<usize>, String> {
+        let parents = self.source.parent_indices()?;
+        // The loaded scene is acyclic. Paint order is independent of ancestry.
+        Ok((0..parents.len())
+            .filter(|&i| std::iter::successors(Some(i), |&j| parents[j]).any(|j| j == root))
+            .collect())
+    }
+
+    fn stack_tree(&mut self, front: bool) -> Result<(), String> {
+        let root = self.selected.ok_or("Select a layer first")?;
+        let members = self.tree_members(root)?;
+        let mut inside = vec![false; self.source.objects.len()];
+        for i in members {
+            inside[i] = true;
+        }
+        // Stable partition keeps the relative order of both sets of layers.
+        let mut order: Vec<_> = (0..inside.len()).collect();
+        order.sort_by_key(|&i| inside[i] == front);
+        if order.is_sorted() {
+            return Ok(());
+        }
+        let selected = order
+            .iter()
+            .position(|&i| i == root)
+            .ok_or("Invalid selection")?;
+        let mut next = self.source.clone();
+        let mut layers = next.objects.into_iter().map(Some).collect::<Vec<_>>();
+        next.objects = order
+            .into_iter()
+            .map(|i| layers[i].take().unwrap())
+            .collect();
+        self.commit_tree(next, selected)
+    }
+
+    fn duplicate_tree(&mut self, prefix: Option<&str>) -> Result<(), String> {
+        use std::collections::HashMap;
+        let root = self.selected.ok_or("Select a layer first")?;
+        let objects = &self.source.objects;
+        let members = self.tree_members(root)?;
+        let auto;
+        let prefix = match prefix {
+            Some(p) => p,
+            None => {
+                auto = (1..)
+                    .map(|n| format!("copy{n}_"))
+                    .find(|p| !objects.iter().any(|o| o.id.starts_with(p)))
+                    .unwrap();
+                &auto
+            }
+        };
+        if !vetorim_format::valid_id(prefix) {
+            return Err("Invalid copy prefix".into());
+        }
+        let names: HashMap<_, _> = members
+            .iter()
+            .map(|&i| {
+                let id = objects[i].id.as_str();
+                (id, format!("{prefix}{id}"))
+            })
+            .collect();
+        let mut next = self.source.clone();
+        let selected = objects.len() + members.partition_point(|&i| i < root);
+        for i in members {
+            let mut copy = objects[i].clone();
+            copy.id = names[copy.id.as_str()].clone();
+            copy.key = None;
+            if i == root {
+                self.offset_copy(i, &mut copy)?;
+            } else {
+                copy.parent = copy.parent.as_deref().map(|id| names[id].clone());
+            }
+            if let Some(action) = &mut copy.on_click {
+                *action = vetorim_compiler::remap_targets(action, |id| {
+                    names.get(id).map(String::as_str)
+                })?;
+            }
+            next.objects.push(copy);
+        }
+        self.commit_tree(next, selected)
+    }
+
+    fn set_opacity(&mut self, index: usize, value: u8) -> Result<(), String> {
+        if value > 100 {
+            return Err("Expected opacity from 0 through 100".into());
+        }
+        let mut next = self.source.clone();
+        next.objects[index].opacity = value;
+        self.commit_tree(next, index)?;
+        self.message = format!("Opacity {value}% | [ decrease | ] increase");
+        Ok(())
+    }
+
+    fn commit_tree(&mut self, next: Scene, selected: usize) -> Result<(), String> {
+        let engine = load(&next)?;
+        next.write_to(&mut std::io::sink())?;
+        self.engine = engine;
+        let previous = std::mem::replace(&mut self.source, next);
+        self.remember((previous, self.selected));
+        self.selected = Some(selected);
+        self.active_stop = None;
+        self.message.clear();
+        Ok(())
+    }
+
+    #[cfg(any(windows, test))]
+    fn rename_with(
+        &mut self,
+        choose: impl FnOnce(&str) -> Result<Option<String>, String>,
+    ) -> Result<(), String> {
+        if self.preview {
+            return Err("Leave preview before renaming a layer".into());
+        }
+        let index = self.selected.ok_or("Select a layer first")?;
+        let Some(id) = choose(&self.source.objects[index].id)? else {
+            return Ok(());
+        };
+        self.rename_selected(&id)?;
+        self.select_layer(index)
+    }
     fn rename_selected(&mut self, id: &str) -> Result<(), String> {
         let index = self.selected.ok_or("Select a layer first")?;
         let old = &self.source.objects[index].id;
@@ -195,7 +551,10 @@ impl Studio {
                 *action = vetorim_compiler::rename_target(action, old, id)?;
             }
         }
-        self.engine = load(&next)?;
+        let compiled = next.compile(vetorim_compiler::compile)?;
+        next.write_to(&mut std::io::sink())?;
+        compiled.write_to(&mut std::io::sink())?;
+        self.engine = Engine::new(compiled)?;
         let previous = std::mem::replace(&mut self.source, next);
         self.remember((previous, self.selected));
         self.message.clear();
@@ -277,6 +636,85 @@ impl Studio {
         self.active_stop = Some(number - 1);
         self.message.clear();
         Ok(())
+    }
+    fn destination_ms(motion: &Motion, index: usize) -> Option<u64> {
+        if index > motion.waypoints.len() || !motion.playing {
+            return None;
+        }
+        // Include the closing leg in the denominator. Round once, with half ties up.
+        let weight = |i| u64::from(motion.leg_weight(i));
+        let total: u64 = (0..motion.waypoints.len() + 2).map(weight).sum();
+        let arrival: u64 = (0..=index).map(weight).sum();
+        let period = u64::from(motion.period_ms);
+        let ms = (period * arrival + total / 2) / total;
+        (ms > 0 && ms < period).then_some(ms)
+    }
+
+    fn inspect_stop(&mut self, stop: Option<usize>) -> Result<(), String> {
+        let motion = self
+            .selected
+            .and_then(|i| self.source.objects[i].motion.as_ref())
+            .ok_or("Select an animated object first")?;
+        if !motion.playing {
+            return Err("Enable autoplay to inspect this destination".into());
+        }
+        let index = stop.unwrap_or(motion.waypoints.len());
+        let ms = Self::destination_ms(motion, index)
+            .ok_or("Destination rounds to a loop boundary. Lengthen the period")?;
+        if self
+            .source
+            .time_limit_ms
+            .is_some_and(|limit| ms >= u64::from(limit))
+        {
+            return Err("Destination must come before the round ends".into());
+        }
+        if !self.preview && self.controller.is_some() {
+            self.engine = Engine::new(self.compile_for_playback()?)?;
+        } else {
+            self.engine.restart();
+        }
+        self.engine.advance(ms);
+        self.preview = true;
+        self.paused = true;
+        self.inspected_stop = Some(index);
+        self.active_stop = None;
+        self.message.clear();
+        Ok(())
+    }
+    fn change_stop(&mut self, number: usize, edit: StopEdit) -> Result<(), String> {
+        let count = self.stop_count()?;
+        if !(1..=count).contains(&number) {
+            return Err(format!("Expected a destination from 1 to {count}"));
+        }
+        let index = number - 1;
+        let selected = match edit {
+            StopEdit::Earlier if index == 0 => return Err("Already the first destination".into()),
+            StopEdit::Later if number == count => return Err("Already the last destination".into()),
+            StopEdit::Remove if count == 1 => return Err("Keep at least one destination".into()),
+            StopEdit::Earlier => index - 1,
+            StopEdit::Later => index + 1,
+            StopEdit::Remove => index.min(count - 2),
+        };
+        self.edit_motion(|m| {
+            // Treat delta and waypoints as a single list. The return leg has no editable stop.
+            m.waypoints.insert(0, m.delta);
+            match edit {
+                StopEdit::Remove => {
+                    m.waypoints.remove(index);
+                    if !m.weights.is_empty() {
+                        m.weights.remove(index);
+                    }
+                }
+                _ => {
+                    m.waypoints.swap(index, selected);
+                    if !m.weights.is_empty() {
+                        m.weights.swap(index, selected);
+                    }
+                }
+            }
+            m.delta = m.waypoints.remove(0);
+        })?;
+        self.choose_stop(selected + 1)
     }
     fn set_weights(&mut self, weights: Vec<u8>) -> Result<(), String> {
         let count = self.stop_count()? + 1;
@@ -374,6 +812,55 @@ impl Studio {
         );
         Ok(())
     }
+    fn game_rules(&self) -> String {
+        let Some(controls) = self.engine.collection_controls() else {
+            return "No targets   |   Select a shape and press G to add a collectible".into();
+        };
+        let goal = if self.source.collection_goal.is_some() {
+            format!(
+                "Fixed {} of {}",
+                controls.required,
+                self.engine.target_count()
+            )
+        } else {
+            format!("All {} targets", controls.required)
+        };
+        let limit = self
+            .source
+            .time_limit_ms
+            .map_or_else(|| "Untimed".into(), |ms| format!("{ms} ms"));
+        let arrows = if controls.arrows.is_empty() {
+            "None".into()
+        } else {
+            controls
+                .arrows
+                .iter()
+                .map(|key| format!("{key:?}"))
+                .collect::<Vec<_>>()
+                .join(" ")
+        };
+        format!(
+            "{goal} | {limit} | Arrows: {arrows} | Minimum clicks: {}",
+            controls.minimum_pointer_collections
+        )
+    }
+    fn set_goal(&mut self, goal: Option<u16>) -> Result<(), String> {
+        let mut next = self.source.clone();
+        next.collection_goal = goal;
+        self.engine = load(&next)?;
+        let old = std::mem::replace(&mut self.source, next);
+        self.remember((old, self.selected));
+        self.message = goal.map_or_else(
+            || "Collect all targets   |   Shift+G   Next goal".into(),
+            |n| {
+                format!(
+                    "Goal: {n} of {} targets   |   Shift+G   Next goal",
+                    self.engine.target_count()
+                )
+            },
+        );
+        Ok(())
+    }
     fn set_limit(&mut self, limit: Option<u32>) -> Result<(), String> {
         let mut next = self.source.clone();
         next.time_limit_ms = limit;
@@ -399,7 +886,180 @@ impl Studio {
         );
         Ok(())
     }
+    fn click_details(&self) -> Result<(String, usize), String> {
+        let index = self.selected.ok_or("Select a layer first")?;
+        let selected = &self.source.objects[index].id;
+        let mut handlers = std::collections::HashMap::new();
+        let scene = if let Some(text) = &self.controller {
+            self.source.link_script(|objects| {
+                let located = vetorim_compiler::compile_with_locations(
+                    text,
+                    objects.iter().map(|o| (o.id.as_str(), o.motion.is_some())),
+                )?;
+                handlers = located.handlers;
+                Ok(located.bindings)
+            })?
+        } else {
+            self.compile_for_playback()?
+        };
+        let engine = Engine::new(scene)?;
+        let Some(owner) = engine.click_owner(index) else {
+            return Ok((format!("No click handler for {selected}"), 1));
+        };
+        let action = if let Some(location) = handlers.get(&owner.id) {
+            format!("L{} {}", location.line, location.method)
+        } else {
+            let inline = self
+                .source
+                .objects
+                .iter()
+                .find(|o| o.id == owner.id)
+                .and_then(|o| o.on_click.as_deref())
+                .ok_or("Missing click action")?;
+            format!(
+                "Inline {}",
+                inline.split_whitespace().collect::<Vec<_>>().join(" ")
+            )
+        };
+        let arrow = owner
+            .key
+            .map_or_else(String::new, |key| format!(" | {key:?}"));
+        let via = if owner.id == *selected {
+            String::new()
+        } else {
+            format!(" | from {selected}")
+        };
+        Ok((
+            format!("{action}{arrow} | owner {}{via}", owner.id),
+            handlers.get(&owner.id).map_or(1, |location| location.line),
+        ))
+    }
+
+    fn inspection_duration(&self) -> Option<u64> {
+        let period = |i: usize| self.source.objects[i].motion.as_ref().map(|m| m.period_ms);
+        self.source
+            .time_limit_ms
+            .or_else(|| self.selected.and_then(period))
+            .or_else(|| (0..self.source.objects.len()).filter_map(period).max())
+            .filter(|&ms| ms > 0)
+            .map(u64::from)
+    }
+
+    fn timeline_range(&self) -> Option<(u64, u64)> {
+        if !self.preview {
+            return None;
+        }
+        let duration = self.inspection_duration()?;
+        let elapsed = self.engine.elapsed_ms();
+        let time = if self.source.time_limit_ms.is_some() {
+            elapsed.min(duration)
+        } else {
+            elapsed % duration
+        };
+        Some((time, duration))
+    }
+
+    fn timeline_position(&self) -> Option<u16> {
+        let (time, duration) = self.timeline_range()?;
+        Some(((time * 1000 + duration / 2) / duration) as u16)
+    }
+
+    fn seek_and_pause(&mut self, time: u64) {
+        self.inspected_stop = None;
+        self.engine.restart();
+        self.engine.advance(time);
+        self.paused = true;
+        self.message.clear();
+    }
+
+    fn keyframes(&self) -> Option<vetorim_render::Keyframes> {
+        let layer = self.selected?;
+        let o = self.source.objects.get(layer)?;
+        let m = o.motion.as_ref()?;
+        Some(vetorim_render::Keyframes {
+            layer,
+            id: o.id.clone(),
+            period: m.period_ms,
+            weights: (0..m.waypoints.len() + 2)
+                .map(|i| m.leg_weight(i))
+                .collect(),
+            active: self.active_stop.unwrap_or(m.waypoints.len()),
+        })
+    }
+
+    fn preview_timeline(&self) -> Option<vetorim_render::PreviewTimeline> {
+        let position = self.timeline_position()?;
+        let mut destinations = Vec::new();
+        if let Some(motion) = self
+            .selected
+            .and_then(|i| self.source.objects[i].motion.as_ref())
+        {
+            let duration = self.inspection_duration()?;
+            for index in 0..=motion.waypoints.len() {
+                if let Some(ms) = Self::destination_ms(motion, index)
+                    && ms < duration
+                {
+                    destinations.push((index, ((ms * 1000 + duration / 2) / duration) as u16));
+                }
+            }
+        }
+        Some(vetorim_render::PreviewTimeline {
+            position,
+            destinations,
+        })
+    }
+
     fn handle(&mut self, input: &Input) -> Result<(), String> {
+        if let Input::InspectDestination(index) = *input {
+            if self.preview {
+                return self.inspect_stop(Some(index));
+            }
+            return Ok(());
+        }
+        if matches!(input, Input::Key(114)) {
+            if !self.preview
+                && self.drag.is_none()
+                && self.drag_start.is_none()
+                && !self.targeting
+                && !self.choosing_parent
+                && self.choosing_action.is_none()
+                && self.pending_stop.is_none()
+            {
+                self.message = format!(
+                    "F3 | {}",
+                    self.click_details()
+                        .map(|(text, _)| text)
+                        .unwrap_or_else(|e| e)
+                );
+            }
+            return Ok(());
+        }
+        if self.message.starts_with("F3 | ")
+            && !matches!(input, Input::Up | Input::Drag(_) | Input::TargetDrag(_))
+        {
+            self.message.clear();
+        }
+        if matches!(input, Input::Key(118)) {
+            self.message = self.copy_project()?;
+            return Ok(());
+        }
+        if matches!(input, Input::Key(117 | 122)) {
+            self.message = self.export_folder(matches!(input, Input::Key(122)))?;
+            return Ok(());
+        }
+        if matches!(input, Input::Key(116)) {
+            if self.preview && self.controller_path.is_none() {
+                return Ok(());
+            }
+            return self
+                .reload_controller()
+                .map_err(|e| format!("Reload failed: {e}"));
+        }
+        if let Input::ShiftDown(p) = *input
+            && (self.preview || self.choosing_parent || self.choosing_action.is_some())
+        {
+            return self.handle(&Input::Down(p));
+        }
         if let Input::Arrow(key) = *input {
             if self.preview {
                 if !self.paused {
@@ -413,20 +1073,87 @@ impl Studio {
                 _ => Ok(()),
             };
         }
-        if *input == Input::Capture {
-            self.message = self.capture_with(vetorim_render::choose_output, render_capture)?;
+        if matches!(input, Input::Capture | Input::ShiftKey(86)) {
+            #[cfg(target_os = "linux")]
+            let destination = |ext: &str| self.numbered_frame(ext, 9999);
+            #[cfg(not(target_os = "linux"))]
+            let destination = vetorim_render::choose_output;
+            self.message = if *input == Input::Capture {
+                self.capture_with(destination, render_capture)?
+            } else {
+                self.capture_svg(destination)?
+            };
+            return Ok(());
+        }
+        if let Input::Key(key @ (188 | 190)) | Input::ShiftKey(key @ (188 | 190)) = *input {
+            if let Some((time, duration)) = self.timeline_range() {
+                let step = if matches!(input, Input::ShiftKey(_)) {
+                    10
+                } else {
+                    1
+                };
+                let end = duration - u64::from(self.source.time_limit_ms.is_none());
+                self.seek_and_pause(if key == 188 {
+                    time.saturating_sub(step)
+                } else {
+                    (time + step).min(end)
+                });
+            }
+            return Ok(());
+        }
+        if matches!(input, Input::SeekTenth(_) | Input::SeekPermille(_)) {
+            let fraction = match *input {
+                Input::SeekTenth(digit) if digit < 10 => u64::from(digit) * 100,
+                Input::SeekPermille(value) if value <= 1000 => u64::from(value),
+                _ => return Ok(()),
+            };
+            if self.preview {
+                let duration = self
+                    .inspection_duration()
+                    .ok_or("No motion or deadline to inspect")?;
+                let time = if fraction == 1000 && self.source.time_limit_ms.is_none() {
+                    duration - 1
+                } else {
+                    duration * fraction / 1000
+                };
+                self.seek_and_pause(time);
+            }
             return Ok(());
         }
         if let Input::Key(66) = input {
             if self.preview {
+                self.inspected_stop = None;
                 self.engine.restart();
                 self.paused = true;
                 self.message.clear();
             }
             return Ok(());
         }
+        if matches!(input, Input::ShiftKey(89)) {
+            if self.preview {
+                if self.selected.is_none() {
+                    self.message = Self::SELECT_FOR_INPUT.into();
+                } else {
+                    self.input_watch = !self.input_watch;
+                    self.watch = None;
+                    self.message.clear();
+                }
+            }
+            return Ok(());
+        }
+        if self.preview && matches!(input, Input::Key(89)) {
+            self.input_watch = false;
+            let next = self.watch.map_or(0, |i| i + 1);
+            self.watch = self.engine.script_fields().nth(next).map(|_| next);
+            self.message.clear();
+            if next == 0 && self.watch.is_none() {
+                self.message = "No script variables to watch".into();
+            }
+            return Ok(());
+        }
         if let Input::Key(70 | 78) = input {
             if self.preview && !self.engine.finished() {
+                self.inspected_stop = None;
                 if matches!(input, Input::Key(78)) {
                     self.engine.advance(100);
                     self.paused = !self.engine.finished();
@@ -441,7 +1168,7 @@ impl Studio {
             && !matches!(
                 k,
                 8 | 9 | 27 | 32 | 33 | 34 | 36 | 37 | 39 | 46 | 48
-                    ..=57 | 65 | 67 | 68 | 69 | 71..=77 | 79..=88 | 187 | 189
+                    ..=57 | 65 | 67 | 68 | 69 | 71..=77 | 79..=88 | 113 | 187 | 189 | 219 | 221
             )
         {
             return Ok(());
@@ -466,8 +1193,8 @@ impl Studio {
         ) {
             self.active_stop = None;
         }
-        if self.adding_point && !matches!(input, Input::Target(_) | Input::Up) {
-            self.adding_point = false;
+        if self.pending_stop.is_some() && !matches!(input, Input::Target(_) | Input::Up) {
+            self.pending_stop = None;
             self.message.clear();
         }
         if let Some(action) = self.choosing_action {
@@ -505,14 +1232,23 @@ impl Studio {
 
         match *input {
             Input::Key(32) => {
+                let engine = if self.preview {
+                    load(&self.source)?
+                } else {
+                    Engine::new(self.compile_for_playback()?)?
+                };
+                self.active_stop = self.inspected_stop.take();
+                self.watch = None;
+                self.input_watch = false;
                 self.preview = !self.preview;
                 self.paused = false;
-                self.engine = load(&self.source)?;
+                self.engine = engine;
                 self.drag = None;
                 self.message.clear();
             }
             Input::Key(82) if self.preview => {
                 self.paused = false;
+                self.inspected_stop = None;
                 self.engine.restart();
                 self.message.clear()
             }
@@ -523,8 +1259,88 @@ impl Studio {
             Input::Key(k @ (83 | 69)) => {
                 self.message = self.save_in(&self.draft_dir.clone(), k == 69)?;
             }
-            Input::Capture | Input::New | Input::Open | Input::Undo | Input::Redo => unreachable!(),
+            #[cfg(windows)]
+            Input::SaveComponent
+            | Input::InsertComponent
+            | Input::OpenProject
+            | Input::NewTemplate(_)
+            | Input::AttachController
+            | Input::DetachController => {
+                unreachable!()
+            }
+            Input::SeekTenth(_)
+            | Input::SeekPermille(_)
+            | Input::InspectDestination(_)
+            | Input::Capture
+            | Input::InsertPanel
+            | Input::BindPanel
+            | Input::New
+            | Input::Open
+            | Input::Undo
+            | Input::Redo => unreachable!(),
+            Input::Key(key @ (74 | 76)) if !self.preview || self.inspected_stop.is_some() => {
+                let n = self.stop_count()?;
+                let from = self.inspected_stop.or(self.active_stop).unwrap_or(n - 1);
+                let to = if key == 74 {
+                    (from + n - 1) % n
+                } else {
+                    (from + 1) % n
+                };
+                if self.preview {
+                    return self.inspect_stop(Some(to));
+                }
+                return self.choose_stop(to + 1);
+            }
             _ if self.preview => {}
+            Input::Key(52..=55 | 71 | 81) | Input::ShiftKey(52..=55 | 81)
+                if self.controller.is_some() =>
+            {
+                return Err("Define behavior in the attached .vts controller".into());
+            }
+            #[cfg(windows)]
+            Input::Key(113) => return self.rename_with(vetorim_render::choose_layer_id),
+            Input::ShiftKey(66) => return self.inspect_stop(self.active_stop),
+            Input::ShiftKey(key @ (67 | 78 | 80)) => {
+                let i = self.selected.ok_or("Select a layer first")?;
+                let parents = self.source.parent_indices()?;
+                let index = match key {
+                    80 => parents[i].ok_or("This layer has no parent")?,
+                    67 => parents
+                        .iter()
+                        .rposition(|&p| p == Some(i))
+                        .ok_or("This layer has no children")?,
+                    // Follow Tab order, skipping layers outside this sibling set.
+                    _ => (0..i)
+                        .rev()
+                        .chain((i + 1..parents.len()).rev())
+                        .find(|&j| parents[j] == parents[i])
+                        .ok_or("This layer has no siblings")?,
+                };
+                return self.select_layer(index);
+            }
+            Input::ShiftKey(68) => return self.duplicate_tree(None),
+            Input::ShiftKey(k @ (33 | 34)) => return self.stack_tree(k == 33),
+            Input::SelectLayer(index) => self.select_layer(index)?,
+            Input::TimeMarker { index, position } => {
+                let track = self.keyframes().ok_or("Select a motion track")?;
+                if index >= track.weights.len() - 1 {
+                    return Err("Invalid timing marker".into());
+                }
+                if let Some(position) = position {
+                    let weights = track.retimed(index, position);
+                    if weights != track.weights {
+                        self.set_weights(weights)?;
+                    }
+                }
+                self.choose_stop(index + 1)?;
+                let track = self.keyframes().unwrap();
+                self.message = format!(
+                    "Stop {}   |   {} / {} ms   |   Drag a diamond to retime",
+                    index + 1,
+                    track.arrival(index),
+                    track.period
+                );
+            }
             Input::Arrow(_) => unreachable!(),
             Input::Resize(direction) => {
                 let i = self.selected.ok_or("Select a layer first")?;
@@ -537,6 +1353,22 @@ impl Studio {
                 }
                 return self.resize(size);
             }
+            Input::ShiftKey(84) => self.message = self.game_rules(),
+            Input::AllTargets => {
+                if self.source.collection_goal.is_some() {
+                    self.set_goal(None)?;
+                }
+                self.message = self.game_rules();
+            }
+            Input::ShiftKey(71) => {
+                let count = self.engine.target_count();
+                if count == 0 {
+                    return Err("Add a collectible with G first".into());
+                }
+                let current = self.source.collection_goal.unwrap_or(0);
+                let next = (usize::from(current) < count).then_some(current + 1);
+                return self.set_goal(next);
+            }
             Input::Key(84) => {
                 let next = match self.source.time_limit_ms {
                     None => Some(5000),
@@ -547,6 +1379,7 @@ impl Studio {
                 };
                 return self.set_limit(next);
             }
+            Input::ShiftKey(87) => return self.assign_free_arrows(),
             Input::Key(87) => {
                 let i = self.selected.ok_or("Select a layer first")?;
                 let current = self.source.objects[i].key;
@@ -570,6 +1403,11 @@ impl Studio {
                 } else {
                     (None, &self.source.background)
                 };
+                #[cfg(any(target_os = "linux", test))]
+                if self.inline_colors {
+                    self.color_edit = Some(browser::ColorEdit::new(layer, current));
+                    return Ok(());
+                }
                 let initial =
                     u32::from_str_radix(&current[1..], 16).map_err(|_| "Invalid RGB color")?;
                 if let Some(rgb) = (self.picker)(initial)? {
@@ -686,36 +1524,53 @@ impl Studio {
                 };
                 return self.set_weights(weights);
             }
-            Input::ShiftKey(_) => return Ok(()),
-            Input::Key(key @ (74 | 76)) => {
-                let n = self.stop_count()?;
-                let from = self.active_stop.unwrap_or(n - 1);
-                let to = if key == 74 {
-                    (from + n - 1) % n
-                } else {
-                    (from + 1) % n
+            Input::ShiftKey(key @ (8 | 74 | 76)) => {
+                let number = self.active_stop.map_or(self.stop_count()?, |i| i + 1);
+                let edit = match key {
+                    8 => StopEdit::Remove,
+                    74 => StopEdit::Earlier,
+                    _ => StopEdit::Later,
                 };
-                return self.choose_stop(to + 1);
+                return self.change_stop(number, edit);
             }
-            Input::Key(75) => {
-                let m = self
-                    .selected
-                    .and_then(|i| self.source.objects[i].motion.as_ref())
-                    .ok_or("Select an animated object first")?;
-                if m.waypoints.len() >= Motion::MAX_WAYPOINTS {
+            Input::ShiftKey(75) | Input::Key(75) => {
+                let count = self.stop_count()?;
+                if count > Motion::MAX_WAYPOINTS {
                     return Err("Motion limit reached (16 destinations)".into());
                 }
-                self.adding_point = true;
-                self.message = "Right-drag to add a destination   |   Esc to cancel".into();
+                let index = if matches!(input, Input::ShiftKey(75)) {
+                    self.active_stop.unwrap_or(count - 1)
+                } else {
+                    count
+                };
+                self.pending_stop = Some(index);
+                self.message = if index == count {
+                    "Right-drag to add a destination   |   Esc to cancel".into()
+                } else {
+                    format!(
+                        "Right-drag to insert before destination {}   |   Esc to cancel",
+                        index + 1
+                    )
+                };
             }
+            Input::ShiftKey(_) => return Ok(()),
             Input::Key(80) if self.selected.is_some() => {
                 self.choosing_parent = true;
                 self.message = "Click a parent object   |   Esc to cancel".into();
             }
             Input::Key(85) if self.selected.is_some() => return self.reparent(None),
-            Input::Down(p) => {
+            Input::Down(p) | Input::ShiftDown(p) => {
                 self.message.clear();
-                self.selected = self.engine.pick(p);
+                if matches!(input, Input::ShiftDown(_)) {
+                    if let Some(i) = self.engine.pick_next(p, self.selected) {
+                        self.select_layer(i)?;
+                    } else {
+                        self.selected = None;
+                        self.active_stop = None;
+                    }
+                } else {
+                    self.selected = self.engine.pick(p);
+                }
                 self.drag = self.selected.map(|i| {
                     let q = self.source.objects[i].pos;
                     Point {
@@ -740,12 +1595,18 @@ impl Studio {
                             x: (p.x - origin.x - o.size.x / 2).clamp(-10000, 10000),
                             y: (p.y - origin.y - o.size.y / 2).clamp(-10000, 10000),
                         };
-                        if self.adding_point {
+                        if let Some(index) = self.pending_stop.take() {
                             if !m.weights.is_empty() {
-                                m.weights.insert(m.weights.len() - 1, 1);
+                                m.weights.insert(index, 1);
                             }
-                            m.waypoints.push(target);
-                            self.adding_point = false;
+                            if index == 0 {
+                                m.waypoints
+                                    .insert(0, std::mem::replace(&mut m.delta, target));
+                            } else {
+                                m.waypoints.insert(index - 1, target);
+                            }
+                            // An append keeps the implicit last-stop selection.
+                            self.active_stop = (index < m.waypoints.len()).then_some(index);
                         } else {
                             let index = self.active_stop.unwrap_or(m.waypoints.len());
                             if index == 0 {
@@ -764,6 +1625,7 @@ impl Studio {
                     if self.drag_start.is_none() {
                         self.drag_start = Some((self.source.clone(), self.selected));
                     }
+                    self.message.clear();
                     let q = p.offset(d);
                     self.source.objects[i].pos = Point {
                         x: q.x.clamp(-10000, 10000),
@@ -777,6 +1639,18 @@ impl Studio {
                 self.drag = None;
                 let mut next = self.source.clone();
                 let mut selected = self.selected;
+                if matches!(k, 219 | 221) {
+                    let i = selected.ok_or("Select a layer to change opacity")?;
+                    let old = self.source.objects[i].opacity;
+                    return self.set_opacity(
+                        i,
+                        if k == 219 {
+                            old.saturating_sub(10)
+                        } else {
+                            (old + 10).min(100)
+                        },
+                    );
+                }
                 if k == 77 {
                     return self.edit_motion(|m| {
                         m.easing = match m.easing {
@@ -799,46 +1673,13 @@ impl Studio {
                         }
                         copy.id = id;
                         copy.key = None;
-                        // Pick an offset in stage space, then apply it in parent space.
-                        let world = self.engine.world_pos(i).ok_or("Invalid selection")?;
-                        let shift = |local: i32, origin: i32, size: i32, limit: i32| {
-                            if origin >= limit || origin + size <= 0 {
-                                return (local + if origin >= limit { -16 } else { 16 })
-                                    .clamp(-10000, 10000);
-                            }
-                            let low = (-10000 - local).max(-origin);
-                            let high = (10000 - local).min(limit - size - origin);
-                            if low <= high {
-                                let preferred = if high >= 16 {
-                                    16
-                                } else if low <= -16 {
-                                    -16
-                                } else if high > 0 {
-                                    high
-                                } else {
-                                    low
-                                };
-                                local + preferred.clamp(low, high)
-                            } else {
-                                // Oversized shapes or an extreme parent offset may leave no
-                                // fully visible placement. Keep at least the original overlap.
-                                let preferred = if origin + 16 >= limit { -16 } else { 16 };
-                                let moved = (local + preferred).clamp(-10000, 10000);
-                                let start = origin + moved - local;
-                                if start < limit && start + size > 0 {
-                                    moved
-                                } else {
-                                    local
-                                }
-                            }
-                        };
-                        copy.pos.x = shift(copy.pos.x, world.x, copy.size.x, 900);
-                        copy.pos.y = shift(copy.pos.y, world.y, copy.size.y, 540);
+                        self.offset_copy(i, &mut copy)?;
                         next.objects.insert(i + 1, copy);
                         selected = Some(i + 1);
                     } else {
                         selected = Some(next.objects.len());
                         next.objects.push(Object {
+                            opacity: 100,
                             id,
                             parent: None,
                             shape: match k {
@@ -939,7 +1780,7 @@ impl Studio {
                                     waypoints: Vec::new(),
                                     playing: true,
                                 });
-                                if o.on_click.is_none() {
+                                if self.controller.is_none() && o.on_click.is_none() {
                                     o.on_click = Some(format!("toggle {}", o.id))
                                 }
                             }
@@ -960,16 +1801,122 @@ impl Studio {
         }
         Ok(())
     }
-    fn recovery_warning(&self, error: &str) -> String {
+    fn game_clock(&self) -> Option<String> {
+        let label = self.engine.game_status()?;
+        Some(if self.paused {
+            format!("{} ms   {label}", self.engine.elapsed_ms())
+        } else {
+            label
+        })
+    }
+    fn watched_value(&self) -> Option<String> {
+        use vetorim_engine::ScriptValue;
         if !self.preview {
+            return None;
+        }
+        if self.input_watch {
+            let id = &self.source.objects.get(self.selected?)?.id;
+            let state = self.engine.input_state(id)?;
+            let why = state
+                .blocked_by
+                .map_or_else(String::new, |name| format!(" by {name}"));
+            return Some(format!(
+                "{id} | local={} enabled={}{why} visible={}",
+                state.local_enabled,
+                state.blocked_by.is_none(),
+                state.visible
+            ));
+        }
+        let (name, value) = self.engine.script_fields().nth(self.watch?)?;
+        Some(match value {
+            ScriptValue::Boolean(v) => format!("{name}:Boolean = {v}"),
+            ScriptValue::Text(v) => format!("{name}:String = {v:?}"),
+            ScriptValue::Int(v) => format!("{name}:int = {v}"),
+        })
+    }
+    const SELECT_FOR_INPUT: &'static str = "Select a layer in design mode before watching input";
+
+    fn recovery_warning(&self, error: &str) -> String {
+        if self.vertices.is_some() {
+            return format!(
+                "Recovery failed | Points: Enter apply or Esc cancel, then S | {}",
+                self.message
+            );
+        }
+        if self.pen.is_some() {
+            let hint = if self.message.is_empty() {
+                "Click or drag. Backspace removes."
+            } else {
+                &self.message
+            };
+            return format!("Recovery failed | Pen: Enter finish or Esc cancel, then S | {hint}");
+        }
+        #[cfg(any(target_os = "linux", test))]
+        if let Some(edit) = &self.color_edit {
+            return format!("Recovery failed. {}", edit.hint());
+        }
+
+        if self.message.starts_with("Player + web")
+            || self.message.starts_with("Web export:")
+            || self.message.starts_with("Web export failed:")
+            || self.message.starts_with("Project copy")
+            || self.message.starts_with("Created project-")
+            || self.message.starts_with("Controller creation failed:")
+            || self.message.starts_with("Controller edit")
+            || self.message == Self::SELECT_FOR_INPUT
+            || self.message.starts_with("Playback panel")
+            || self.message.starts_with("F3 | ")
+        {
+            let state = if self.preview && self.paused {
+                "PAUSED "
+            } else {
+                ""
+            };
+            let watch = self
+                .watched_value()
+                .map_or_else(String::new, |value| format!(" | {value}"));
+            return format!(
+                "{state}Recovery failed. Press S to save. {}{watch}",
+                self.message
+            );
+        }
+        if self.controller.is_some() && self.message.starts_with("Reload failed:") {
+            let state = if self.preview && self.paused {
+                "PAUSED "
+            } else {
+                ""
+            };
+            return format!(
+                "VTS | {state}Recovery failed. Press S to save. {}",
+                self.message
+            );
+        }
+        if !self.preview {
+            if !self.message.is_empty() && self.message == self.game_rules() {
+                return format!("Recovery failed. Press S to save. {}", self.message);
+            }
             return format!("Recovery failed. Press S to save. {error}");
         }
         let clock = self
-            .engine
-            .game_status()
+            .game_clock()
             .unwrap_or_else(|| format!("{} ms", self.engine.elapsed_ms()));
         let state = if self.paused { "PAUSED " } else { "" };
-        format!("{state}{clock}    •    Recovery failed. Press S to save.")
+        let stop = self
+            .inspected_stop
+            .map_or_else(String::new, |i| format!("Stop {}   ", i + 1));
+        if let Some(shown) = self.watched_value() {
+            return format!("{state}Recovery failed. Press S to save. | {shown} | {stop}{clock}");
+        }
+        format!("{state}{stop}{clock}    •    Recovery failed. Press S to save.")
+    }
+    fn can_switch(&self) -> Result<bool, String> {
+        if self.preview {
+            return Ok(false);
+        }
+        if self.recovered || self.saved != self.source {
+            return Err("Save your changes with S before opening another project".into());
+        }
+        Ok(true)
     }
     fn switch_document(
         &mut self,
@@ -977,11 +1924,41 @@ impl Studio {
         backup: &mut recovery::Backup,
         choose: impl FnOnce() -> Result<Option<std::path::PathBuf>, String>,
     ) -> Result<bool, String> {
-        if self.preview {
+        if !self.can_switch()? {
             return Ok(false);
         }
-        if self.recovered || self.saved != self.source {
-            return Err("Save your changes with S before opening another project".into());
+        #[cfg(windows)]
+        if let Input::NewTemplate(name) = command {
+            let dir = starter::new_template(name, &self.draft_dir)?;
+            let label = dir.file_name().unwrap().to_string_lossy();
+            let drawing = dir.join("scene.json");
+            let mut open = || -> Result<Self, String> {
+                let mut next = Self::new(Scene::read(&drawing)?)?
+                    .with_controller(&dir.join("controller.vts"))?;
+                next.draft_dir.clone_from(&self.draft_dir);
+                next.message = format!("Created {label} • Space to preview • F4 to edit script");
+                backup.switch(project_key(&drawing)?)?;
+                Ok(next)
+            };
+            *self = open().map_err(|e| format!("Created {label} but could not open it: {e}"))?;
+            return Ok(true);
+        }
+        #[cfg(windows)]
+        if command == Input::OpenProject {
+            let Some(path) = choose()? else {
+                return Ok(false);
+            };
+            let hint = "Choose scene.json inside a .vproj folder";
+            let dir = path.parent().ok_or(hint)?;
+            if path.file_name() != Some(std::ffi::OsStr::new("scene.json")) {
+                return Err(hint.into());
+            }
+            let [drawing, script] = vetorim_format::project_files(dir)?.ok_or(hint)?;
+            let mut next = Self::new(Scene::read(&drawing)?)?.with_controller(&script)?;
+            next.draft_dir.clone_from(&self.draft_dir);
+            backup.switch(project_key(&drawing)?)?;
+            *self = next;
+            return Ok(true);
         }
         let (mut next, key) = if command == Input::New {
             let mut blank = Self::new(Scene::parse(EMPTY)?)?;
@@ -994,12 +1971,24 @@ impl Studio {
             if !path
                 .extension()
                 .is_some_and(|ext| ext.eq_ignore_ascii_case("json"))
-                || !path.is_file()
             {
                 return Err("Choose an existing .json source file".into());
             }
             let key = project_key(&path)?;
-            let mut next = Self::new(Scene::read(&path)?)?;
+            #[cfg(target_os = "linux")]
+            let scene = browser::read_regular(&path)?;
+            #[cfg(not(target_os = "linux"))]
+            let scene = {
+                if !path.is_file() {
+                    return Err("Choose an existing .json source file".into());
+                }
+                Scene::read(&path)?
+            };
+            let mut next = Self::new(scene)?;
+            #[cfg(any(target_os = "linux", test))]
+            if path.is_relative() {
+                browser::confirm_launch(&self.draft_dir)?;
+            }
             next.message = format!("Opened {}", path.display());
             (next, key)
         };
@@ -1018,16 +2007,143 @@ impl Studio {
         ms: u64,
         mut switch: impl FnMut(&mut Self, Input) -> Result<bool, String>,
     ) -> Frame {
-        let timed = self.source.time_limit_ms.is_some();
+        let timed = self.engine.advance_before_input();
         if timed
             && self.preview
             && !self.paused
-            && !matches!(inputs.first(), Some(Input::Key(66 | 78 | 82)))
+            && !matches!(
+                // A release or modifier may precede a transport key in the same
+                // Windows batch. Gameplay presses still consume the tick first.
+                inputs.iter().find(|input| !matches!(input,
+                    Input::Up | Input::Drag(_) | Input::TargetDrag(_) |
+                    Input::Key(16..=18 | 160..=165)
+                )),
+                Some(
+                    Input::Key(66 | 78 | 82 | 188 | 190)
+                        | Input::ShiftKey(188 | 190)
+                        | Input::SeekTenth(0..=9)
+                        | Input::SeekPermille(0..=1000)
+                        | Input::InspectDestination(_)
+                )
+            )
         {
             self.engine.advance(ms);
         }
         let mut tick = true;
+        let mut export_requested = false;
         for input in inputs {
+            // Discard queued edits after export, but finish captured gestures.
+            if export_requested && !matches!(input, Input::Up) {
+                continue;
+            }
+            #[cfg(any(target_os = "linux", test))]
+            if let Some(edit) = self.color_edit.take() {
+                if edit.consume(self, *input) {
+                    break;
+                }
+                continue;
+            }
+            if self.vertices.is_some()
+                || (self.pen.is_none() && !self.preview && *input == Input::Key(89))
+            {
+                if let Err(message) = self.vertex_input(*input) {
+                    self.message = message;
+                }
+                continue;
+            }
+            if self.pen.is_some() || (!self.preview && *input == Input::Key(90)) {
+                if let Err(message) = self.pen_input(*input) {
+                    self.message = message;
+                }
+                continue;
+            }
+            #[cfg(windows)]
+            if matches!(input, Input::Key(115)) {
+                self.message = self
+                    .edit_controller_with(|text, note, position, drawing| {
+                        let drawing = drawing.clone();
+                        vetorim_render::edit_script_checked(
+                            text,
+                            note,
+                            position,
+                            Some(Box::new(move |draft| Self::check_draft(&drawing, draft))),
+                        )
+                    })
+                    .unwrap_or_else(|e| format!("Controller edit failed: {e}"));
+                export_requested = true;
+                continue;
+            }
+            #[cfg(windows)]
+            if matches!(input, Input::SaveComponent | Input::InsertComponent) {
+                let insert = matches!(input, Input::InsertComponent);
+                self.message = self
+                    .component_dialog(insert, |ext| {
+                        if insert {
+                            vetorim_render::choose_component()
+                        } else {
+                            vetorim_render::choose_output(ext)
+                        }
+                    })
+                    .unwrap_or_else(|e| format!("Component failed: {e}"));
+                export_requested = true;
+                continue;
+            }
+            if matches!(input, Input::InsertPanel | Input::BindPanel) {
+                self.message = if *input == Input::InsertPanel {
+                    self.insert_panel()
+                } else {
+                    self.bind_panel()
+                }
+                .unwrap_or_else(|error| format!("Playback panel failed: {error}"));
+                export_requested = true;
+                continue;
+            }
+            if matches!(input, Input::Key(119 | 120)) {
+                self.message = self
+                    .generate_controller(matches!(input, Input::Key(120)))
+                    .unwrap_or_else(|e| format!("Controller creation failed: {e}"));
+                export_requested = true;
+                continue;
+            }
+            if matches!(input, Input::Key(117 | 118 | 122)) {
+                if let Err(error) = self.handle(input) {
+                    let action = match input {
+                        Input::Key(118) => "Project copy",
+                        Input::Key(122) => "Player + web",
+                        _ => "Web export",
+                    };
+                    self.message = format!("{action} failed: {error}");
+                }
+                export_requested = true;
+                continue;
+            }
+            if matches!(input, Input::Key(116)) && self.controller_path.is_some() {
+                if let Err(e) = self.handle(input) {
+                    self.message = e;
+                }
+                tick = false;
+                break;
+            }
+            #[cfg(windows)]
+            if matches!(input, Input::AttachController | Input::DetachController) {
+                if let Err(error) = self.controller_menu(*input) {
+                    self.message = error;
+                }
+                break;
+            }
+            #[cfg(windows)]
+            if matches!(input, Input::OpenProject | Input::NewTemplate(_)) {
+                if self.drag.is_some() || self.drag_start.is_some() {
+                    continue;
+                }
+                if !self.preview {
+                    if let Err(error) = switch(self, *input) {
+                        self.message = error;
+                    }
+                    break;
+                }
+                continue;
+            }
             if matches!(input, Input::New | Input::Open) {
                 match switch(self, *input) {
                     // Do not replay queued edits against the replacement document.
@@ -1042,12 +2158,29 @@ impl Studio {
                 tick = false;
             }
             if let Err(e) = self.handle(input) {
-                self.message = e
+                self.message = e;
+                // Discard input intended for a preview that failed to start.
+                if self.controller.is_some()
+                    && !self.preview
+                    && matches!(input, Input::Key(32) | Input::ShiftKey(66))
+                {
+                    break;
+                }
+                #[cfg(any(target_os = "linux", test))]
+                if self.inline_colors && matches!(input, Input::Key(73 | 79)) {
+                    break;
+                }
             }
         }
         // Editing, undo or redo can change the timing mode in this input batch.
-        if self.preview && !self.paused && tick && self.source.time_limit_ms.is_none() {
+        if self.preview && !self.paused && tick && !self.engine.advance_before_input() {
             self.engine.advance(ms)
+        }
+        if let Some(edit) = &self.vertices {
+            return edit.frame(self);
+        }
+        if let Some(pen) = &self.pen {
+            return pen.frame(self);
         }
         let track = self.selected.filter(|_| !self.preview).and_then(|i| {
             let o = &self.source.objects[i];
@@ -1060,7 +2193,7 @@ impl Studio {
             Some((a, m))
         });
         let status = if self.preview {
-            let clock = self.engine.game_status().unwrap_or_else(|| {
+            let clock = self.game_clock().unwrap_or_else(|| {
                 format!(
                     "Preview    {} ms    •    R   Restart",
                     self.engine.elapsed_ms()
@@ -1074,11 +2207,33 @@ impl Studio {
                 "F Pause   N +100 ms    •    "
             };
             let hint = if self.message.is_empty() {
-                "Space Edit"
+                if self.source.time_limit_ms.is_some()
+                    || self.source.objects.iter().any(|o| o.motion.is_some())
+                {
+                    if cfg!(windows) && self.paused {
+                        ",/. Seek   Space Edit"
+                    } else {
+                        "Ctrl+0-9 Seek   Space Edit"
+                    }
+                } else {
+                    "Space Edit"
+                }
             } else {
                 &self.message
             };
-            format!("{clock}    •    {controls}{hint}")
+            if let Some(stop) = self.inspected_stop {
+                let action = if self.message.is_empty() {
+                    "J/L Browse   Space Edit"
+                } else {
+                    &self.message
+                };
+                format!("PAUSED   Stop {}   |   {clock}   |   {action}", stop + 1)
+            } else if self.message.is_empty() {
+                format!("{clock}    •    {controls}{hint}")
+            } else {
+                let state = if self.paused { "PAUSED " } else { "" };
+                format!("{state}{hint}    •    {clock}")
+            }
         } else if !self.message.is_empty() {
             self.message.clone()
         } else if let Some((_, m)) = track {
@@ -1104,12 +2259,37 @@ impl Studio {
                 "{id}    |    1 2 3   Shape      C   Color      +/−   Size      G   Target    A   Animate    4–7 Q   Action    Space   Preview"
             )
         };
+        let status = if (self.message.is_empty()
+            || self.message.starts_with("Web export:")
+            || self.message.starts_with("Player + web:")
+            || self.message.starts_with("Project copy:"))
+            && let Some(shown) = self.watched_value()
+        {
+            let hint = if self.input_watch {
+                "Shift+Y Off"
+            } else {
+                "Y Next"
+            };
+            format!("{shown}  |  {hint}  |  {status}")
+        } else {
+            status
+        };
         let dirty = self.recovered || self.saved != self.source;
+        #[cfg(any(target_os = "linux", test))]
+        let status = self
+            .color_edit
+            .as_ref()
+            .map_or(status, browser::ColorEdit::hint);
+        let status = if self.controller.is_some() {
+            format!("VTS  |  {status}")
+        } else {
+            status
+        };
         let status = if dirty { format!("* {status}") } else { status };
         Frame {
             dirty,
             active_point: track.and_then(|(origin, m)| {
-                if self.adding_point {
+                if self.pending_stop.is_some() {
                     return None;
                 }
                 let index = self.active_stop.unwrap_or(m.waypoints.len());
@@ -1142,8 +2322,142 @@ fn project_key(path: &std::path::Path) -> Result<String, String> {
         .into_string()
         .map_err(|_| "Invalid project path".into())
 }
+fn controller_arg(
+    path: Option<&std::ffi::OsStr>,
+    rest: &[std::ffi::OsString],
+) -> Result<Option<std::path::PathBuf>, String> {
+    match rest {
+        [] if path.is_none_or(|p| p != "--script") => Ok(None),
+        [flag, script]
+            if flag == "--script"
+                && path.is_some_and(|p| p != "--new" && p != "--script")
+                && !script.as_encoded_bytes().starts_with(b"--")
+                && !script.is_empty() =>
+        {
+            Ok(Some(script.into()))
+        }
+        _ => Err(
+            "Usage: vetorim-studio [--recover] [--new | name.vproj | scene.json [--script behavior.vts]]".into(),
+        ),
+    }
+}
+fn startup(
+    mut path: Option<std::ffi::OsString>,
+    mut controller: Option<std::path::PathBuf>,
+    recover: bool,
+) -> Result<(Studio, recovery::Backup), String> {
+    if let Some(input) = &path
+        && let Some([drawing, script]) = vetorim_format::project_files(input.as_ref())?
+    {
+        if controller.is_some() {
+            return Err("A .vproj project already specifies its controller".into());
+        }
+        path = Some(drawing.into_os_string());
+        controller = Some(script);
+    }
+    let key = match &path {
+        Some(p) if p == "--new" => BLANK_KEY.to_owned(),
+        Some(p) => project_key(p.as_ref())?,
+        // Stable key for snapshots created before the example was renamed.
+        None => "demo:lago".into(),
+    };
+    let backup = recovery::Backup::new(
+        std::path::absolute(".vetorim-recovery").map_err(|e| e.to_string())?,
+        key,
+    );
+    let mut studio = if recover {
+        let mut s = Studio::new(backup.recover()?)?;
+        s.recovered = true;
+        s.message = "Recovered a snapshot. Press S to save a new JSON file.".into();
+        s
+    } else {
+        Studio::new(match path {
+            Some(p) if p == "--new" => Scene::parse(EMPTY)?,
+            Some(p) => Scene::read(p)?,
+            None => Scene::parse(DEMO)?,
+        })?
+    };
+    if let Some(path) = controller {
+        studio = studio.with_controller(&path)?;
+    }
+    Ok((studio, backup))
+}
 fn run() -> Result<(), String> {
     let mut args = std::env::args_os().skip(1).peekable();
+    if args.peek().is_some_and(|p| p == "--insert-component") {
+        args.next();
+        let paths: Vec<std::path::PathBuf> = args.map(Into::into).collect();
+        let [source, component, out] = paths.as_slice() else {
+            return Err(
+                "Usage: vetorim-studio --insert-component scene.json part.vcomp new.json".into(),
+            );
+        };
+        if !out
+            .extension()
+            .is_some_and(|ext| ext.eq_ignore_ascii_case("json"))
+        {
+            return Err("Choose a new .json drawing".into());
+        }
+        let mut studio = Studio::new(Scene::read(source)?)?;
+        studio.component_dialog(true, |_| Ok(Some(component.clone())))?;
+        studio.source.save_new(out)?;
+        println!("Created {}", out.display());
+        return Ok(());
+    }
+    if args.peek().is_some_and(|p| p == "--template") {
+        args.next();
+        let usage = "Usage: vetorim-studio --template <starlock|tidepost> new.vproj";
+        let name = args.next().ok_or(usage)?;
+        let out = args.next().ok_or(usage)?;
+        if args.next().is_some() {
+            return Err(usage.into());
+        }
+        return starter::template(name.to_str().ok_or(usage)?, out.as_ref());
+    }
+    if args.peek().is_some_and(|p| p == "--project") {
+        args.next();
+        let paths: Vec<_> = args.collect();
+        let [drawing, script, out] = paths.as_slice() else {
+            return Err(
+                "Usage: vetorim-studio --project scene.json controller.vts new.vproj".into(),
+            );
+        };
+        return starter::project(drawing.as_ref(), script.as_ref(), out.as_ref());
+    }
+    if args.peek().is_some_and(|p| p == "--starter-controls") {
+        args.next();
+        let usage = "Usage: vetorim-studio --starter-controls scene.json new.vproj";
+        let source = args.next().ok_or(usage)?;
+        let out = args.next().ok_or(usage)?;
+        if args.next().is_some() {
+            return Err(usage.into());
+        }
+        return starter::controls(source.as_ref(), out.as_ref());
+    }
+    if args.peek().is_some_and(|p| p == "--starter-group") {
+        args.next();
+        let usage =
+            "Usage: vetorim-studio --starter-group scene.json layer layer [layer ...] new.vproj";
+        let source = args.next().ok_or(usage)?;
+        let mut rest: Vec<_> = args.collect();
+        let out = rest.pop().ok_or(usage)?;
+        let layers = rest
+            .iter()
+            .map(|id| id.to_str().ok_or(usage))
+            .collect::<Result<Vec<_>, _>>()?;
+        return starter::group(source.as_ref(), &layers, out.as_ref());
+    }
+    if args.peek().is_some_and(|p| p == "--starter") {
+        args.next();
+        let usage = "Usage: vetorim-studio --starter scene.json layer new.vproj";
+        let source = args.next().ok_or(usage)?;
+        let layer = args.next().ok_or(usage)?;
+        let out = args.next().ok_or(usage)?;
+        if args.next().is_some() {
+            return Err(usage.into());
+        }
+        return starter::run(source.as_ref(), layer.to_str().ok_or(usage)?, out.as_ref());
+    }
     if args.peek().is_some_and(|p| p == "--edit") {
         args.next();
         let usage = "Usage: vetorim-studio --edit source.json edits.recipe new.json";
@@ -1160,45 +2474,28 @@ fn run() -> Result<(), String> {
         args.next();
     }
     let path = args.next();
-    if args.next().is_some() {
-        return Err("Usage: vetorim-studio [--recover] [--new | scene.json]".into());
-    }
-    let key = match &path {
-        Some(p) if p == "--new" => BLANK_KEY.to_owned(),
-        Some(p) => project_key(p.as_ref())?,
-        // Stable key for snapshots created before the example was renamed.
-        None => "demo:lago".into(),
-    };
-    let mut backup = recovery::Backup::new(
-        std::path::absolute(".vetorim-recovery").map_err(|e| e.to_string())?,
-        key,
-    );
-    let mut studio = if recover {
-        let mut s = Studio::new(backup.recover()?)?;
-        s.recovered = true;
-        s.message = "Recovered a snapshot. Press S to save a new JSON file.".into();
-        s
-    } else {
-        Studio::new(match path {
-            Some(p) if p == "--new" => Scene::parse(EMPTY)?,
-            Some(p) => Scene::read(p)?,
-            None => Scene::parse(DEMO)?,
-        })?
-    };
+    let controller = controller_arg(path.as_deref(), &args.collect::<Vec<_>>())?;
+    let (mut studio, mut backup) = startup(path, controller, recover)?;
     let mut warning = None;
-    vetorim_render::run_with_menus("Vetorim Studio", menus::STUDIO, |inputs, ms| {
+    #[cfg(target_os = "linux")]
+    let mut browser = browser::Browser::default();
+    vetorim_render::run_with_workspace("Vetorim Studio", menus::STUDIO, |inputs, ms| {
+        #[cfg(target_os = "linux")]
+        let mut frame = browser.update(&mut studio, &mut backup, inputs, ms);
+        #[cfg(not(target_os = "linux"))]
         let mut frame = studio.update_with(inputs, ms, |s, cmd| {
             s.switch_document(cmd, &mut backup, vetorim_render::choose_source)
         });
-        match backup.tick(&studio.source, frame.dirty, ms) {
+        let committed_dirty = studio.recovered || studio.saved != studio.source;
+        match backup.tick(&studio.source, committed_dirty, ms) {
             Err(e) => warning = Some(e),
-            Ok(()) if !frame.dirty || backup.current(&studio.source) => warning = None,
+            Ok(()) if !committed_dirty || backup.current(&studio.source) => warning = None,
             _ => {}
         }
         if let Some(e) = &warning {
             frame.status = studio.recovery_warning(e);
         }
-        frame
+        (frame, studio.preview_timeline(), menus::workspace(&studio))
     })?;
     backup.finish()
 }
@@ -1212,10 +2509,13 @@ fn main() {
 #[cfg(test)]
 mod tests {
     use super::*;
-    fn capture_dir() -> std::path::PathBuf {
+    pub(super) fn capture_dir() -> std::path::PathBuf {
+        use std::sync::atomic::{AtomicUsize, Ordering};
+        static NEXT: AtomicUsize = AtomicUsize::new(0);
         let dir = std::env::temp_dir().join(format!(
-            "vetorim-capture-{}-{}",
+            "vetorim-capture-{}-{}-{}",
             std::process::id(),
+            NEXT.fetch_add(1, Ordering::Relaxed),
             std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)
                 .unwrap()
@@ -1225,12 +2525,1884 @@ mod tests {
         dir
     }
     #[test]
+    fn parallel_capture_directories() {
+        let threads: Vec<_> = (0..8).map(|_| std::thread::spawn(capture_dir)).collect();
+        let dirs: Vec<_> = threads.into_iter().map(|t| t.join().unwrap()).collect();
+        for dir in dirs {
+            std::fs::remove_dir(dir).unwrap();
+        }
+    }
+    #[test]
+    fn workspace_game_and_animation() {
+        use std::fs;
+        for (name, other) in [("starlock", "tidepost"), ("tidepost", "starlock")] {
+            let dir = capture_dir();
+            let drawing = dir.join(format!("{name}.json"));
+            let script = dir.join(format!("{name}.vts"));
+            let scene = fs::read(format!("../../examples/{name}.json")).unwrap();
+            let code = fs::read(format!("../../examples/{name}.vts")).unwrap();
+            fs::write(&drawing, &scene).unwrap();
+            fs::write(&script, &code).unwrap();
+            let path = Some(drawing.clone().into_os_string());
+            let wrong = format!("../../examples/{other}.vts");
+            assert!(startup(path.clone(), Some(wrong.into()), false).is_err());
+            let (mut s, _) = startup(path, Some(script.clone()), false).unwrap();
+            s.draft_dir.clone_from(&dir);
+            let compiled = s.compile_for_playback().unwrap();
+            assert!(!s.preview);
+            s.update(&[Input::Key(32)], 0);
+            assert!(s.preview);
+            if name == "starlock" {
+                s.update(&[Input::Arrow("up".parse().unwrap())], 0);
+                assert_eq!(
+                    s.engine.active_position("ship"),
+                    Some(Point { x: 63, y: 304 })
+                );
+            } else {
+                assert_eq!(s.engine.visible("sun"), Some(true));
+                s.update(&[Input::Down(Point { x: 742, y: 86 }), Input::Up], 0);
+                assert_eq!(s.engine.visible("sun"), Some(false));
+                assert_eq!(s.engine.visible("moon"), Some(true));
+            }
+            s.update(&[Input::Key(32)], 0);
+            s.update(&[Input::Key(118)], 0);
+            let project = dir.join("project-1.vproj");
+            let (copy, _) = startup(Some(project.into_os_string()), None, false).unwrap();
+            assert!(copy.compile_for_playback().unwrap() == compiled);
+            assert_eq!(fs::read(drawing).unwrap(), scene);
+            assert_eq!(fs::read(script).unwrap(), code);
+            fs::remove_dir_all(dir).unwrap();
+        }
+    }
+    #[test]
+    fn grid_formulas_round_trip() {
+        use Input::Key;
+        use std::fs;
+        let dir = capture_dir();
+        let original = include_str!("../../../examples/grid-formulas.vts");
+        let drawing = include_bytes!("../../../examples/starlock.json");
+        let script = dir.join("formulas.vts");
+        let source = dir.join("starlock.json");
+        fs::write(&script, original).unwrap();
+        fs::write(&source, drawing).unwrap();
+        let (mut s, _) = startup(
+            Some(source.clone().into_os_string()),
+            Some(script.clone()),
+            false,
+        )
+        .unwrap();
+        s.draft_dir.clone_from(&dir);
+        let baseline = s.compile_for_playback().unwrap();
+        s.update(&[Key(118)], 0);
+        drop(s);
+        let open = |number| {
+            let path = dir.join(format!("project-{number}.vproj"));
+            let (mut studio, _) = startup(Some(path.into_os_string()), None, false).unwrap();
+            studio.draft_dir.clone_from(&dir);
+            studio
+        };
+        let mut s = open(1);
+        let draft = dir.join("project-1.vproj/controller.vts");
+        assert_eq!(fs::read_to_string(&draft).unwrap(), original);
+        let scale = |value| original.replace("SCALE:int = 4", &format!("SCALE:int = {value}"));
+        fs::write(&draft, scale(i32::MAX)).unwrap();
+        let error = s.update(&[Key(116)], 0);
+        assert!(error.status.contains("overflow") && !s.preview);
+        assert!(s.compile_for_playback().unwrap() == baseline && s.undo.is_empty());
+        fs::write(&draft, scale(3)).unwrap();
+        s.update(&[Key(116)], 0);
+        assert!(s.preview);
+        let check_step = |studio: &mut Studio, step| {
+            for (direction, dx, dy) in [
+                (Arrow::Up, 0, -1),
+                (Arrow::Right, 1, -1),
+                (Arrow::Left, 0, -1),
+                (Arrow::Down, 0, 0),
+            ] {
+                studio.update(&[Input::Arrow(direction)], 0);
+                assert_eq!(
+                    studio.engine.active_position("ship"),
+                    Some(Point {
+                        x: 63 + step * dx,
+                        y: 404 + step * dy
+                    })
+                );
+                assert_eq!(
+                    studio.engine.active_position("cockpit"),
+                    Some(Point {
+                        x: 81 + step * dx,
+                        y: 384 + step * dy
+                    })
+                );
+            }
+        };
+        check_step(&mut s, 75);
+        s.update(&[Key(32), Key(118)], 0);
+        drop(s);
+        let mut s = open(2);
+        assert_eq!(s.controller.as_deref(), Some(scale(3).as_str()));
+        s.update(&[Key(32)], 0);
+        check_step(&mut s, 75);
+        s.update(&[Key(32), Key(122)], 0);
+        drop(s);
+        fs::write(&draft, original).unwrap();
+        let mut restored = open(1);
+        assert!(restored.compile_for_playback().unwrap() == baseline);
+        restored.update(&[Key(32)], 0);
+        check_step(&mut restored, 100);
+        restored.update(&[Key(32), Key(122)], 0);
+        let expected = dir.join("expected");
+        vetorim_format::web::export_pair(&baseline, &expected).unwrap();
+        for file in [
+            "project.vplay",
+            "Web/index.html",
+            "Web/style.css",
+            "Web/player.js",
+        ] {
+            assert_eq!(
+                fs::read(dir.join("release-2").join(file)).unwrap(),
+                fs::read(expected.join(file)).unwrap()
+            );
+        }
+        assert_ne!(
+            fs::read(dir.join("release-1/project.vplay")).unwrap(),
+            fs::read(expected.join("project.vplay")).unwrap()
+        );
+        assert_eq!(
+            fs::read_to_string(dir.join("project-2.vproj/controller.vts")).unwrap(),
+            scale(3)
+        );
+        assert_eq!(fs::read_to_string(script).unwrap(), original);
+        assert_eq!(fs::read(source).unwrap(), drawing);
+        fs::remove_dir_all(dir).unwrap();
+    }
+    #[test]
+    fn boarding_preview() {
+        scripted_flight(
+            "boarding",
+            include_str!("../../../examples/boarding.replay"),
+            14,
+        );
+    }
+    #[test]
+    fn movement_limits() {
+        let mut s = flight();
+        s.controller = Some(include_str!("../../../examples/pilot.vts").replace(
+            "envelope.moveBy(40, 0);",
+            "envelope.moveBy(10000,-10000); envelope.moveBy(10000,-10000); envelope.moveBy(-5,6);",
+        ));
+        s.update(&[Input::Key(32), Input::Arrow(Arrow::Right)], 0);
+        assert_eq!(
+            s.engine.active_position("envelope"),
+            Some(Point { x: 10095, y: -9912 })
+        );
+        assert_eq!(
+            s.engine.active_position("badge"),
+            Some(Point { x: 10169, y: -9696 })
+        );
+        s.update(&[Input::Key(82)], 0);
+        assert_eq!(
+            s.engine.active_position("envelope"),
+            Some(Point { x: 100, y: 82 })
+        );
+    }
+    #[test]
+    fn docking_preview() {
+        scripted_flight(
+            "docking",
+            include_str!("../../../examples/docking.replay"),
+            21,
+        );
+    }
+    #[test]
+    fn pilot_preview() {
+        scripted_flight("pilot", include_str!("../../../examples/pilot.replay"), 22);
+    }
+    #[test]
+    fn helm_preview() {
+        scripted_flight("helm", include_str!("../../../examples/helm.replay"), 24);
+    }
+    #[test]
+    fn frame_precedes_simultaneous_arrow() {
+        let mut s = flight()
+            .with_controller(std::path::Path::new("../../examples/sun-clock.vts"))
+            .unwrap();
+        s.update(&[Input::Key(32)], 0);
+        s.update(&[], 19);
+        s.update(&[Input::Arrow("right".parse().unwrap())], 1);
+        assert_eq!(
+            s.engine.active_position("sun"),
+            Some(Point { x: 674, y: 45 })
+        );
+        assert_eq!(s.engine.elapsed_ms(), 20);
+        s.update(&[], 20);
+        assert_eq!(
+            s.engine.active_position("sun"),
+            Some(Point { x: 674, y: 45 })
+        );
+        assert_eq!(s.engine.elapsed_ms(), 40);
+    }
+
+    #[test]
+    fn inspect_string_state() {
+        let mut s = flight()
+            .with_controller(std::path::Path::new("../../examples/launch-state.vts"))
+            .unwrap();
+        s.update(&[Input::Key(32)], 0);
+        s.update(&[Input::Arrow("right".parse().unwrap())], 0);
+        s.watch = s.engine.script_fields().position(|(id, _)| id == "phase");
+        assert_eq!(
+            s.watched_value().as_deref(),
+            Some("phase:String = \"Running\"")
+        );
+        s.update(&[Input::Key(82)], 0);
+        s.watch = s.engine.script_fields().position(|(id, _)| id == "phase");
+        assert_eq!(
+            s.watched_value().as_deref(),
+            Some("phase:String = \"Ready\"")
+        );
+    }
+    #[test]
+    fn preview_inherits_alpha() {
+        let mut s = flight()
+            .with_controller(std::path::Path::new("../../examples/fade.vts"))
+            .unwrap();
+        s.update(&[Input::Key(32), Input::Key(89)], 0);
+        let opacity = |s: &Studio| {
+            s.engine
+                .frame()
+                .into_iter()
+                .map(|f| f.alpha)
+                .collect::<Vec<_>>()
+        };
+        assert!(opacity(&s).iter().all(|&a| a == 255));
+        s.update(&[Input::Arrow("right".parse().unwrap())], 0);
+        let a = opacity(&s);
+        assert_eq!(a[0], 128);
+        assert_eq!(&a[15..], &[128, 128, 128, 128, 128, 64, 64, 64]);
+        s.update(&[Input::Arrow("right".parse().unwrap())], 0);
+        assert_eq!(&opacity(&s)[15..], &[0; 8]);
+        s.engine.restart();
+        assert!(opacity(&s).iter().all(|&a| a == 255));
+    }
+    #[test]
+    fn timed_and_numeric_previews() {
+        for (name, replay, count) in [
+            ("trail", include_str!("../../../examples/trail.replay"), 28),
+            (
+                "undo-steps",
+                include_str!("../../../examples/undo-steps.replay"),
+                27,
+            ),
+            (
+                "acceleration",
+                include_str!("../../../examples/acceleration.replay"),
+                27,
+            ),
+            (
+                "speed-limit",
+                include_str!("../../../examples/speed-limit.replay"),
+                22,
+            ),
+            (
+                "shuttle",
+                include_str!("../../../examples/shuttle.replay"),
+                20,
+            ),
+            (
+                "launch-state",
+                include_str!("../../../examples/launch-state.replay"),
+                19,
+            ),
+            (
+                "local-steps",
+                include_str!("../../../examples/local-steps.replay"),
+                20,
+            ),
+            (
+                "scaled-steps",
+                include_str!("../../../examples/scaled-steps.replay"),
+                19,
+            ),
+            (
+                "path-sum",
+                include_str!("../../../examples/path-sum.replay"),
+                19,
+            ),
+            (
+                "local-position",
+                include_str!("../../../examples/local-position.replay"),
+                19,
+            ),
+            ("fade", include_str!("../../../examples/fade.replay"), 14),
+            ("pivot", include_str!("../../../examples/pivot.replay"), 22),
+            (
+                "twin-drift",
+                include_str!("../../../examples/twin-drift.replay"),
+                23,
+            ),
+            (
+                "flight-crew",
+                include_str!("../../../examples/flight-crew.replay"),
+                20,
+            ),
+            (
+                "sun-clock",
+                include_str!("../../../examples/sun-clock.replay"),
+                30,
+            ),
+        ] {
+            flight_replay(name, replay, count, true);
+        }
+    }
+    fn scripted_flight(name: &str, replay: &str, expected: usize) {
+        flight_replay(name, replay, expected, false);
+    }
+    fn flight_replay(name: &str, replay: &str, expected: usize, select_counter: bool) {
+        let scene = if name == "glass" {
+            Studio::new(Scene::parse(include_bytes!("../../../examples/glass.json")).unwrap())
+                .unwrap()
+        } else if name == "harbor" {
+            Studio::new(Scene::parse(include_bytes!("../../../examples/harbor.json")).unwrap())
+                .unwrap()
+        } else {
+            flight()
+        };
+        let mut s = scene
+            .with_controller(std::path::Path::new(&format!("../../examples/{name}.vts")))
+            .unwrap();
+        let original = s.source.clone();
+        s.update(&[Input::Key(32), Input::Key(89)], 0);
+        let mut checks = 0;
+        for line in replay.lines() {
+            let fields: Vec<_> = line.split_whitespace().collect();
+            match fields.as_slice() {
+                ["press", key] => {
+                    s.update(&[Input::Arrow(key.parse().unwrap())], 0);
+                }
+                ["space"] => {
+                    s.update(&[Input::Key(70)], 0);
+                }
+                ["visible", id, value] => {
+                    assert_eq!(s.engine.visible(id), Some(value.parse().unwrap()), "{line}");
+                    checks += 1;
+                }
+                ["click", x, y] => {
+                    s.update(
+                        &[
+                            Input::Down(Point {
+                                x: x.parse().unwrap(),
+                                y: y.parse().unwrap(),
+                            }),
+                            Input::Up,
+                        ],
+                        0,
+                    );
+                }
+                ["advance", ms] => {
+                    s.update(&[], ms.parse().unwrap());
+                }
+                ["restart"] => {
+                    s.update(&[Input::Key(82)], 0);
+                }
+                ["counter", name, value] => {
+                    if select_counter {
+                        s.watch = s.engine.script_fields().position(|(id, _)| id == *name);
+                    }
+                    assert_eq!(
+                        s.watched_value(),
+                        Some(format!("{name}:int = {value}")),
+                        "{line}"
+                    );
+                    checks += 1;
+                }
+                ["position", id, x, y] => {
+                    assert_eq!(
+                        s.engine.active_position(id),
+                        Some(Point {
+                            x: x.parse().unwrap(),
+                            y: y.parse().unwrap()
+                        }),
+                        "{line}"
+                    );
+                    checks += 1;
+                }
+                _ => panic!("{line}"),
+            }
+        }
+        assert_eq!(checks, expected);
+        s.update(&[Input::Key(32)], 0);
+        assert!(s.source == original && s.saved == original && !s.preview);
+    }
+    #[test]
+    fn glass_preview() {
+        flight_replay(
+            "glass",
+            include_str!("../../../examples/glass.replay"),
+            9,
+            true,
+        );
+    }
+
+    #[test]
+    fn opacity_history_and_limits() {
+        let source = Scene::parse(include_bytes!("../../../examples/glass.json")).unwrap();
+        for bad in ["-1", "+5", "101", "0.5", "256"] {
+            assert!(
+                recipe::apply(source.clone(), &format!("select-id pane\nopacity {bad}")).is_err()
+            );
+        }
+        let mut s = recipe::apply(source, "select-id pane\nopacity 37").unwrap();
+        assert_eq!(s.source.objects[0].opacity, 37);
+        s.handle(&Input::Key(219)).unwrap();
+        assert_eq!(s.source.objects[0].opacity, 27);
+        s.restore(false).unwrap();
+        assert_eq!(s.source.objects[0].opacity, 37);
+        s.restore(true).unwrap();
+        assert_eq!(s.source.objects[0].opacity, 27);
+        for (key, end) in [(219, 0), (221, 100)] {
+            for _ in 0..12 {
+                s.handle(&Input::Key(key)).unwrap();
+            }
+            assert_eq!(s.source.objects[0].opacity, end);
+            assert_eq!(s.source.objects[1].opacity, 50);
+        }
+        s.handle(&Input::Key(32)).unwrap();
+        s.handle(&Input::Key(219)).unwrap();
+        assert_eq!(s.source.objects[0].opacity, 100);
+    }
+
+    #[test]
+    fn harbor_path_preview() {
+        flight_replay(
+            "harbor",
+            include_str!("../../../examples/harbor.replay"),
+            9,
+            true,
+        );
+    }
+    #[test]
+    fn comparison_preview() {
+        let tickets = include_str!("../../../examples/tickets.vts");
+        for (start, condition, expected) in [
+            (
+                i32::MAX,
+                "tickets > 2147483647 || tickets !== 2147483647",
+                i32::MAX,
+            ),
+            (
+                i32::MIN,
+                "tickets < -2147483648 || tickets <= -2147483648",
+                0,
+            ),
+            (-1, "tickets != -1 || tickets === -1 && tickets > -2", 0),
+            (1, "tickets < 0 || tickets <= 0 && tickets !== 0", 1),
+        ] {
+            let mut s = flight();
+            s.controller = Some(
+                tickets
+                    .replace("int = 0", &format!("int = {start}"))
+                    .replace("tickets >= 2 && !envelope.playing", condition),
+            );
+            s.update(
+                &[
+                    Input::Key(32),
+                    Input::Key(89),
+                    Input::Down(Point { x: 185, y: 173 }),
+                    Input::Up,
+                ],
+                0,
+            );
+            assert_eq!(
+                s.watched_value(),
+                Some(format!("tickets:int = {expected}")),
+                "{condition}"
+            );
+        }
+    }
+
+    #[test]
+    fn portable_project_startup() {
+        let root = capture_dir();
+        let project = root.join("My harbor.vproj");
+        std::fs::create_dir(&project).unwrap();
+        let draw = project.join("scene.json");
+        let script = project.join("controller.vts");
+        let open = || startup(Some(project.clone().into_os_string()), None, false);
+        std::fs::write(&draw, include_bytes!("../../../examples/tidepost.json")).unwrap();
+        assert!(open().is_err());
+        std::fs::write(&script, include_bytes!("../../../examples/flight.vts")).unwrap();
+        assert!(open().is_err());
+        std::fs::write(&script, include_bytes!("../../../examples/tidepost.vts")).unwrap();
+        assert!(
+            startup(
+                Some(project.clone().into_os_string()),
+                Some(script.clone()),
+                false
+            )
+            .is_err()
+        );
+        let (s, _) = open().unwrap();
+        let (explicit, _) = startup(Some(draw.into_os_string()), Some(script), false).unwrap();
+        assert!(s.controller_path == explicit.controller_path && s.controller.is_some());
+        assert!(s.compile_for_playback().unwrap() == explicit.compile_for_playback().unwrap());
+        std::fs::remove_dir_all(root).unwrap();
+    }
+    fn flight() -> Studio {
+        Studio::new(Scene::parse(include_bytes!("../../../examples/flight.json")).unwrap()).unwrap()
+    }
+    #[cfg(windows)]
+    #[test]
+    fn controller_menu_transaction() {
+        use Input::{AttachController as Attach, DetachController as Detach, Key};
+        fn pick(name: &str) -> std::path::PathBuf {
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join("../../examples")
+                .join(name)
+        }
+        let mut s = flight();
+        s.selected = Some(0);
+        s.update(&[Key(67)], 0);
+        let plain = s.compile_for_playback().unwrap();
+        let before = (s.source.clone(), s.saved.clone(), s.undo.clone());
+        s.controller_picker = || Ok(Some(pick("flight.vts")));
+        s.recovered = true;
+        let frame = s.update(&[Attach, Key(46)], 0);
+        assert!(frame.dirty && frame.status.contains("VTS") && !s.preview);
+        let linked = s.compile_for_playback().unwrap();
+        assert!(linked != plain);
+        let old_path = s.controller_path.clone();
+        for i in 0..5 {
+            s.controller_picker = match i {
+                0 => || Ok(None),
+                1 => || Err("dialog".into()),
+                2 => || Ok(Some(pick("flight.json"))),
+                3 => || Ok(Some(pick("missing.vts"))),
+                _ => || Ok(Some(pick("sunvault.vts"))),
+            };
+            s.update(&[Attach, Input::Undo], 0);
+            assert_eq!(s.controller_path, old_path);
+            assert!(s.compile_for_playback().unwrap() == linked);
+        }
+        s.controller_picker = || Ok(Some(pick("clearance.vts")));
+        s.update(&[Attach, Key(32)], 0);
+        assert!(!s.preview && s.controller_path != old_path);
+        let replacement = s.compile_for_playback().unwrap();
+        assert!(replacement != linked && replacement != plain);
+        s.update(&[Key(116)], 0);
+        assert!(s.preview && s.compile_for_playback().unwrap() == replacement);
+        s.controller_picker = || panic!("unexpected picker");
+        s.update(&[Attach], 0);
+        s.update(&[Detach], 0);
+        assert!(s.controller.is_some());
+        s.update(&[Key(32)], 0);
+        s.choosing_parent = true;
+        s.update(&[Attach], 0);
+        s.choosing_parent = false;
+        let frame = s.update(&[Detach, Key(46)], 0);
+        assert!(frame.dirty && !frame.status.contains("VTS"));
+        assert!(s.controller_path.is_none() && s.compile_for_playback().unwrap() == plain);
+        assert!(s.recovered && (s.source, s.saved, s.undo) == before);
+    }
+
+    #[test]
+    fn reload_controller_transaction() {
+        let dir = capture_dir();
+        let script = dir.join("Flight controller.vts");
+        let old = include_bytes!("../../../examples/flight.vts");
+        let replacement = include_bytes!("../../../examples/clearance.vts");
+        std::fs::write(&script, old).unwrap();
+        let mut s = flight().with_controller(&script).unwrap();
+        s.selected = Some(0);
+        s.handle(&Input::Key(67)).unwrap();
+        let original = s.source.clone();
+        let saved = s.saved.clone();
+        let history = s.undo.clone();
+        let snapshot = s.compile_for_playback().unwrap();
+        let f5 = Input::Key(116);
+        let panel = Input::Down(Point { x: 185, y: 173 });
+        let sun = Input::Down(Point { x: 740, y: 110 });
+        let key = Input::Key;
+        std::fs::write(&script, b"invalid script").unwrap();
+        let f = s.update(&[f5, key(46), Input::Undo], 500);
+        assert!(f.dirty && f.status.contains("Reload failed") && !s.preview);
+        let warning = s.recovery_warning("access denied");
+        for expected in ["VTS", "Recovery failed", "Press S", "Reload failed: 1:1"] {
+            assert!(warning.contains(expected), "{warning}");
+        }
+        assert!(
+            s.undo == history && s.source == original && s.saved == saved && s.selected == Some(0)
+        );
+        s.inline_colors = true;
+        for code in [73, 79] {
+            s.update(&[key(code)], 0);
+            let modal = s.recovery_warning("access denied");
+            assert!(
+                modal.contains("Esc cancel") && !modal.contains("Press S"),
+                "{modal}"
+            );
+            s.update(&[key(27)], 0);
+            assert_eq!(s.recovery_warning("access denied"), warning);
+        }
+        s.update(&[key(32), panel, Input::Up], 800);
+        assert_eq!(
+            s.engine.active_position("badge"),
+            Some(Point { x: 174, y: 304 })
+        );
+        assert!(s.compile_for_playback().unwrap() == snapshot);
+        std::fs::write(&script, replacement).unwrap();
+        s.update(&[f5, key(32), sun, Input::Up], 4000);
+        assert!(s.preview && !s.paused && s.engine.elapsed_ms() == 0);
+        assert!(s.compile_for_playback().unwrap() != snapshot);
+        s.update(&[panel, Input::Up], 800);
+        assert_eq!(
+            s.engine.active_position("badge"),
+            Some(Point { x: 174, y: 298 })
+        );
+        s.update(&[sun, Input::Up, key(70)], 0);
+        assert!(s.paused);
+        let accepted = s.compile_for_playback().unwrap();
+        let broken = std::str::from_utf8(replacement)
+            .unwrap()
+            .replace("basket", "unknown");
+        for bad in [broken.as_bytes(), &[255u8], &vec![b' '; 65537], &[]] {
+            std::fs::write(&script, bad).unwrap();
+            let result = s.update(&[f5, key(82), key(32)], 5000);
+            assert!(result.status.contains("Reload failed"), "{}", result.status);
+            let warning = s.recovery_warning("access denied");
+            for expected in [
+                "VTS",
+                "PAUSED",
+                "Recovery failed",
+                "Press S",
+                "Reload failed:",
+                s.message.as_str(),
+            ] {
+                assert!(warning.contains(expected), "{warning}");
+            }
+            assert!(s.engine.elapsed_ms() == 800 && s.preview && s.paused);
+            assert!(s.compile_for_playback().unwrap() == accepted);
+        }
+        std::fs::remove_file(&script).unwrap();
+        assert!(
+            s.update(&[f5, key(32)], 10)
+                .status
+                .contains("Reload failed")
+        );
+        s.update(&[key(70), panel, Input::Up], 0);
+        s.update(&[], 4100);
+        assert_eq!(
+            s.engine.active_position("envelope"),
+            Some(Point { x: 564, y: 142 })
+        );
+        let out = dir.join("last-good.vplay");
+        s.save_to(&out, true).unwrap();
+        assert!(Scene::read(&out).unwrap() == accepted);
+        s.update(&[key(32)], 0);
+        assert!(
+            s.undo == history && s.source == original && s.saved == saved && s.selected == Some(0)
+        );
+        std::fs::write(&script, old).unwrap();
+        s.update(&[f5, Input::Undo], 500);
+        assert!(
+            s.preview
+                && s.engine.elapsed_ms() == 0
+                && s.compile_for_playback().unwrap() == snapshot
+        );
+        assert_eq!(std::fs::read(&script).unwrap(), old);
+        std::fs::remove_file(out).unwrap();
+        std::fs::remove_file(script).unwrap();
+        std::fs::remove_dir(dir).unwrap();
+    }
+    #[test]
+    fn compound_preview_precedence() {
+        let original = include_str!("../../../examples/safety.vts");
+        let grouped = original.replace(
+            "overrideOnce || !envelope.playing",
+            "(overrideOnce || !envelope.playing)",
+        );
+        for (script, expected) in [(original, 564), (grouped.as_str(), 100)] {
+            let mut s = flight();
+            s.controller = Some(script.into());
+            s.update(
+                &[
+                    Input::Key(32),
+                    Input::Down(Point { x: 740, y: 110 }),
+                    Input::Up,
+                    Input::Down(Point { x: 185, y: 173 }),
+                    Input::Up,
+                ],
+                4100,
+            );
+            assert_eq!(s.engine.active_position("envelope").unwrap().x, expected);
+        }
+    }
+    #[test]
+    fn web_export_finishes_drag() {
+        let start = Point { x: 740, y: 110 };
+        let end = Point { x: 450, y: 180 };
+        for right in [false, true] {
+            for invalid in [false, true] {
+                let mut s = flight();
+                let root = capture_dir();
+                s.draft_dir.clone_from(&root);
+                let original = s.source.clone();
+                let index = s
+                    .source
+                    .objects
+                    .iter()
+                    .position(|o| o.id == "envelope")
+                    .unwrap();
+                s.selected = Some(index);
+                if invalid {
+                    s.controller = Some("bad".into());
+                }
+                let (begin, movement) = if right {
+                    (Input::Target(start), Input::TargetDrag(end))
+                } else {
+                    (Input::Down(start), Input::Drag(end))
+                };
+                let frame = s.update(
+                    &[
+                        begin,
+                        movement,
+                        Input::Key(117),
+                        Input::Key(46),
+                        Input::Up,
+                        Input::Undo,
+                    ],
+                    0,
+                );
+                assert!(
+                    frame.dirty
+                        && frame.status.contains(if invalid {
+                            "Web export failed"
+                        } else {
+                            "web-1"
+                        })
+                );
+                assert!(s.drag.is_none() && s.drag_start.is_none() && !s.targeting);
+                assert!(s.undo.len() == 1 && s.source.objects.len() == original.objects.len());
+                #[cfg(windows)]
+                {
+                    s.controller_picker = || Ok(Some("../../examples/tickets.vts".into()));
+                    s.update(&[Input::AttachController], 0);
+                    assert!(s.controller_path.is_some());
+                }
+                s.update(&[Input::Undo], 0);
+                assert!(s.source == original);
+                if !invalid {
+                    let out = root.join("web-1");
+                    for file in ["index.html", "style.css", "player.js"] {
+                        std::fs::remove_file(out.join(file)).unwrap();
+                    }
+                    std::fs::remove_dir(out).unwrap();
+                }
+                std::fs::remove_dir(root).unwrap();
+            }
+        }
+    }
+    #[test]
+    #[cfg(windows)]
+    fn native_script_correction() {
+        use Input::Key;
+        use std::fs;
+        for name in ["starlock", "tidepost"] {
+            let root = capture_dir();
+            let project = root.join("Original.vproj");
+            starter::template(name, &project).unwrap();
+            let drawing = project.join("scene.json");
+            let script = project.join("controller.vts");
+            let original = fs::read(&drawing).unwrap();
+            let code = fs::read_to_string(&script).unwrap();
+            let (mut studio, _) = startup(Some(project.into_os_string()), None, false).unwrap();
+            studio.draft_dir.clone_from(&root);
+            let before = studio.compile_for_playback().unwrap();
+            let (draft, location, token) = if name == "starlock" {
+                (
+                    code.replace("Keyboard.UP);", "Keyboard.TEMP)")
+                        .replace("Keyboard.DOWN", "Keyboard.UP")
+                        .replace("Keyboard.TEMP", "Keyboard.DOWN"),
+                    "16:9:",
+                    "south.addEventListener",
+                )
+            } else {
+                (
+                    code.replace("light.visible = true;", "light.visible = false"),
+                    "19:5:",
+                    "}\n\n    private function dawn",
+                )
+            };
+            let corrected = draft
+                .replace("\r\n", "\n")
+                .replacen(token, &format!(";{token}"), 1);
+            let copy = root.join("project-1.vproj");
+            for save in [false, true] {
+                let feedback = vetorim_render::exercise_draft(&draft, save, || {
+                    studio.update(&[Key(115)], 0);
+                });
+                assert_eq!(feedback.len(), 3, "{name}: {feedback:?}");
+                assert_eq!(feedback[0], format!("{location} expected ';'"));
+                assert!(feedback[1].starts_with("Draft changed."), "{feedback:?}");
+                assert!(
+                    feedback[2].contains("Script valid for this scene"),
+                    "{feedback:?}"
+                );
+                assert_eq!(fs::read(&drawing).unwrap(), original);
+                assert_eq!(fs::read_to_string(&script).unwrap(), code);
+                if !save {
+                    assert_eq!(fs::read_dir(&root).unwrap().count(), 1);
+                    assert_eq!(studio.controller_path.as_ref(), Some(&script));
+                    assert!(studio.compile_for_playback().unwrap() == before);
+                }
+            }
+            assert_eq!(studio.controller_path, Some(copy.join("controller.vts")));
+            assert_eq!(
+                fs::read_to_string(copy.join("controller.vts")).unwrap(),
+                corrected
+            );
+            assert_eq!(fs::read(copy.join("scene.json")).unwrap(), original);
+            let (reopened, _) = startup(Some(copy.into_os_string()), None, false).unwrap();
+            let compiled = reopened.compile_for_playback().unwrap();
+            assert!(compiled != before && compiled == studio.compile_for_playback().unwrap());
+            studio.update(&[Key(32)], 0);
+            assert!(studio.preview);
+            if name == "starlock" {
+                studio.update(&[Input::Arrow("down".parse().unwrap())], 0);
+                assert_eq!(
+                    studio.engine.active_position("ship"),
+                    Some(Point { x: 63, y: 304 })
+                );
+            } else {
+                assert_eq!(studio.engine.visible("light"), Some(true));
+                studio.update(&[Input::Down(Point { x: 742, y: 86 }), Input::Up], 0);
+                assert_eq!(studio.engine.visible("light"), Some(false));
+            }
+            studio.update(&[Key(122)], 0);
+            let expected = root.join("expected");
+            vetorim_format::web::export_pair(&compiled, &expected).unwrap();
+            for file in [
+                "project.vplay",
+                "Web/index.html",
+                "Web/style.css",
+                "Web/player.js",
+            ] {
+                assert_eq!(
+                    fs::read(root.join("release-1").join(file)).unwrap(),
+                    fs::read(expected.join(file)).unwrap()
+                );
+            }
+            fs::remove_dir_all(root).unwrap();
+        }
+    }
+
+    #[test]
+    #[cfg(windows)]
+    fn native_template_workflow() {
+        use Input::Key;
+        use std::fs;
+        use vetorim_render::dispatch_file_item;
+        assert!(
+            dispatch_file_item(menus::STUDIO, "Missing template")
+                .unwrap()
+                .is_empty()
+        );
+        for (label, name) in [
+            ("New Starlock game", "starlock"),
+            ("New Tidepost animation", "tidepost"),
+        ] {
+            let events = dispatch_file_item(menus::STUDIO, label).unwrap();
+            assert_eq!(events, [Input::NewTemplate(name)]);
+            let root = capture_dir();
+            let mut s = flight();
+            s.draft_dir.clone_from(&root);
+            let mut backup = recovery::Backup::new(root.join("backup"), "original".into());
+            s.update_with(&events, 0, |s, event| {
+                s.switch_document(event, &mut backup, || unreachable!())
+            });
+            let project = root.join("project-1.vproj");
+            let drawing = project.join("scene.json");
+            let original = fs::read(&drawing).unwrap();
+            let script = project.join("controller.vts");
+            let code = fs::read_to_string(&script).unwrap();
+            let before = s.compile_for_playback().unwrap();
+            fs::write(&script, "invalid").unwrap();
+            assert!(s.update(&[Key(116)], 0).status.contains("Reload failed"));
+            assert!(!s.preview && s.compile_for_playback().unwrap() == before);
+            let edited = if name == "starlock" {
+                code.replace("Keyboard.UP", "Keyboard.TEMP")
+                    .replace("Keyboard.DOWN", "Keyboard.UP")
+                    .replace("Keyboard.TEMP", "Keyboard.DOWN")
+            } else {
+                code.replace("light.visible = true;", "light.visible = false;")
+            };
+            assert_ne!(edited, code);
+            fs::write(&script, &edited).unwrap();
+            s.update(&[Key(116)], 0);
+            assert!(s.preview && s.compile_for_playback().unwrap() != before);
+            if name == "starlock" {
+                s.update(&[Input::Arrow("down".parse().unwrap())], 0);
+                assert_eq!(
+                    s.engine.active_position("ship"),
+                    Some(Point { x: 63, y: 304 })
+                );
+            } else {
+                assert_eq!(s.engine.visible("light"), Some(true));
+                s.update(&[Input::Down(Point { x: 742, y: 86 }), Input::Up], 0);
+                assert_eq!(s.engine.visible("light"), Some(false));
+            }
+            s.update(&[Key(32)], 0);
+            s.update(&[Key(118)], 0);
+            s.update(&[Key(122)], 0);
+            assert_eq!(fs::read(&drawing).unwrap(), original);
+            let copy = root.join("project-2.vproj");
+            assert_eq!(
+                fs::read_to_string(copy.join("controller.vts")).unwrap(),
+                edited
+            );
+            let (reopened, _) = startup(Some(copy.into_os_string()), None, false).unwrap();
+            let compiled = reopened.compile_for_playback().unwrap();
+            assert!(compiled == s.compile_for_playback().unwrap());
+            let expected = root.join("expected");
+            vetorim_format::web::export_pair(&compiled, &expected).unwrap();
+            for file in [
+                "project.vplay",
+                "Web/index.html",
+                "Web/style.css",
+                "Web/player.js",
+            ] {
+                assert_eq!(
+                    fs::read(root.join("release-1").join(file)).unwrap(),
+                    fs::read(expected.join(file)).unwrap()
+                );
+            }
+            fs::remove_dir_all(root).unwrap();
+        }
+    }
+    #[test]
+    #[cfg(windows)]
+    fn template_menu() {
+        use Input::{Key, NewTemplate};
+        use std::fs;
+        let root = capture_dir();
+        let backups = root.join("backup");
+        let mut backup = recovery::Backup::new(backups.clone(), "original".into());
+        let mut s = flight();
+        s.draft_dir.clone_from(&root);
+        let command = NewTemplate("starlock");
+        let mut create = |studio: &mut Studio, input| {
+            studio.update_with(&[input, Key(49)], 0, |s, c| {
+                s.switch_document(c, &mut backup, || panic!("Unexpected picker"))
+            })
+        };
+        s.recovered = true;
+        assert!(create(&mut s, command).status.contains("Save your changes"));
+        s.recovered = false;
+        s.update(&[Key(49)], 0);
+        assert!(create(&mut s, command).status.contains("Save your changes"));
+        s.update(&[Input::Undo, Key(32)], 0);
+        assert!(s.preview);
+        s.update(&[command, Key(32)], 0);
+        s.update(&[Input::Down(Point { x: 740, y: 110 })], 0);
+        assert!(s.drag.is_some() || s.drag_start.is_some());
+        s.update(&[command, Input::Up], 0);
+        assert!(fs::read_dir(&root).unwrap().next().is_none());
+        fs::write(root.join("project-1.vproj"), "keep").unwrap();
+        fs::create_dir(root.join("project-2.vproj")).unwrap();
+        s.draft_dir = root.join("project-1.vproj");
+        let before = s.source.clone();
+        create(&mut s, command);
+        assert!(s.source == before && s.controller.is_none());
+        s.draft_dir.clone_from(&root);
+        for (name, index) in [("starlock", 3), ("tidepost", 4)] {
+            let label = format!("project-{index}.vproj");
+            let frame = create(&mut s, NewTemplate(name));
+            assert!(frame.status.contains(&label), "{}", frame.status);
+            let dir = root.join(label);
+            assert!(s.controller_path == Some(dir.join("controller.vts")));
+            assert!(s.source == s.saved && s.undo.is_empty() && !s.preview);
+            let (copy, _) = startup(Some(dir.into_os_string()), None, false).unwrap();
+            assert!(copy.compile_for_playback().unwrap() == s.compile_for_playback().unwrap());
+            assert_eq!(
+                s.controller.as_deref().unwrap(),
+                fs::read_to_string(format!("../../examples/{name}.vts")).unwrap()
+            );
+        }
+        assert_eq!(
+            fs::read_to_string(root.join("project-1.vproj")).unwrap(),
+            "keep"
+        );
+        assert_eq!(
+            fs::read_dir(root.join("project-2.vproj")).unwrap().count(),
+            0
+        );
+        backup.tick(&s.source, true, 2000).unwrap();
+        let session = fs::read_dir(backups)
+            .unwrap()
+            .next()
+            .unwrap()
+            .unwrap()
+            .path();
+        assert_eq!(
+            fs::read_to_string(session.join("project")).unwrap(),
+            project_key(&root.join("project-4.vproj/scene.json")).unwrap()
+        );
+        backup.finish().unwrap();
+        fs::remove_dir_all(root).unwrap();
+    }
+    #[test]
+    #[cfg(windows)]
+    fn open_project_menu() {
+        use Input::{Key, OpenProject};
+        use std::fs;
+        let root = capture_dir();
+        let mut backup = recovery::Backup::new(root.join("backup"), "original".into());
+        let mut s = flight()
+            .with_controller(std::path::Path::new("../../examples/flight.vts"))
+            .unwrap();
+        s.draft_dir.clone_from(&root);
+        s.update(&[Key(118)], 0);
+        let project = root.join("project-1.vproj");
+        let scene = project.join("scene.json");
+        let script = project.join("controller.vts");
+        let text = fs::read(&script).unwrap();
+        let mut current = flight()
+            .with_controller(std::path::Path::new("../../examples/tickets.vts"))
+            .unwrap();
+        current.draft_dir.clone_from(&root);
+        let before = current.compile_for_playback().unwrap();
+        let original = current.controller_path.clone();
+        current.update(&[Key(32)], 0);
+        current.update_with(&[OpenProject], 0, |_, _| panic!("preview picker"));
+        current.update(&[Key(32), Key(49)], 0);
+        assert!(current.source != current.saved);
+        assert!(
+            current
+                .switch_document(OpenProject, &mut backup, || panic!("dirty picker"))
+                .is_err()
+        );
+        current.update(&[Input::Undo], 0);
+        fs::write(&script, "invalid").unwrap();
+        for choice in [
+            None,
+            Some(root.join("scene.json")),
+            Some(project.join("other.json")),
+            Some(scene.clone()),
+        ] {
+            current.update_with(&[OpenProject, Key(49)], 0, |s, c| {
+                s.switch_document(c, &mut backup, || Ok(choice.clone()))
+            });
+            assert!(
+                current.controller_path == original
+                    && current.compile_for_playback().unwrap() == before
+            );
+        }
+        fs::write(&script, text).unwrap();
+        current.update_with(&[OpenProject, Key(49)], 0, |s, c| {
+            s.switch_document(c, &mut backup, || Ok(Some(scene.clone())))
+        });
+        assert!(current.controller_path.as_ref() == Some(&script) && current.draft_dir == root);
+        assert!(current.compile_for_playback().unwrap() == s.compile_for_playback().unwrap());
+        assert!(
+            current
+                .switch_document(Input::Open, &mut backup, || Ok(Some(scene)))
+                .unwrap()
+        );
+        assert!(current.controller.is_none() && current.source == s.source);
+        backup.finish().unwrap();
+        std::fs::remove_dir_all(root).unwrap();
+    }
+    #[test]
+    fn save_project_snapshot() {
+        use std::fs;
+        let root = capture_dir();
+        let script = root.join("tickets.vts");
+        let original = include_bytes!("../../../examples/tickets.vts");
+        fs::write(&script, original).unwrap();
+        let mut s = flight();
+        s.draft_dir.clone_from(&root);
+        let f7 = Input::Key(118);
+        assert!(s.update(&[f7], 0).status.contains("Attach a controller"));
+        assert!(!root.join("project-1.vproj").exists());
+        s.attach_controller(&script).unwrap();
+        fs::write(&script, "external edit").unwrap();
+        fs::write(root.join("project-1.vproj"), "keep").unwrap();
+        fs::create_dir(root.join("project-2.vproj")).unwrap();
+        s.selected = Some(0);
+        s.update(&[Input::Key(67)], 0);
+        let compiled = s.compile_for_playback().unwrap();
+        let before = (
+            s.source.clone(),
+            s.saved.clone(),
+            s.undo.clone(),
+            s.redo.clone(),
+            s.controller_path.clone(),
+        );
+        s.update(&[Input::Key(32), Input::Key(70)], 0);
+        let frame = s.update(&[f7, Input::Key(32)], 0);
+        assert!(
+            frame.dirty && s.preview && s.paused && frame.status.contains("project-3.vproj"),
+            "{}",
+            frame.status
+        );
+        assert!(s.recovery_warning("denied").contains("project-3.vproj"));
+        assert!(
+            before
+                == (
+                    s.source.clone(),
+                    s.saved.clone(),
+                    s.undo.clone(),
+                    s.redo.clone(),
+                    s.controller_path.clone()
+                )
+        );
+        assert_eq!(fs::read_to_string(script).unwrap(), "external edit");
+        assert_eq!(
+            fs::read_to_string(root.join("project-1.vproj")).unwrap(),
+            "keep"
+        );
+        assert_eq!(
+            fs::read_dir(root.join("project-2.vproj")).unwrap().count(),
+            0
+        );
+        let project = root.join("project-3.vproj");
+        assert_eq!(fs::read(project.join("controller.vts")).unwrap(), original);
+        let (copy, _) = startup(Some(project.into_os_string()), None, false).unwrap();
+        assert!(copy.source == s.source && copy.compile_for_playback().unwrap() == compiled);
+        s.update(&[Input::Key(32)], 0);
+        s.selected = s.source.objects.iter().position(|o| o.id == "sun");
+        s.rename_selected("renamedSun").unwrap();
+        assert!(s.update(&[f7], 0).status.contains("Project copy failed"));
+        assert!(!root.join("project-4.vproj").exists());
+        std::fs::remove_dir_all(root).unwrap();
+    }
+    #[test]
+    fn combined_export_from_studio() {
+        use Input::Key;
+        use std::fs;
+        let root = capture_dir();
+        let script = root.join("tickets.vts");
+        fs::write(&script, include_bytes!("../../../examples/tickets.vts")).unwrap();
+        let mut s = flight().with_controller(&script).unwrap();
+        s.draft_dir.clone_from(&root);
+        fs::write(root.join("release-1"), "keep").unwrap();
+        fs::create_dir(root.join("release-2")).unwrap();
+        fs::write(root.join("release-2/project.vplay"), "keep").unwrap();
+        let down = Input::Down(Point { x: 740, y: 110 });
+        let drag = Input::Drag(Point { x: 450, y: 180 });
+        let frame = s.update(&[down, drag, Key(122), Key(46), Input::Up, Input::Undo], 0);
+        assert!(frame.dirty && frame.status.contains("release-3"));
+        assert!(s.drag.is_none() && s.drag_start.is_none() && s.undo.len() == 1);
+        let before = (
+            s.source.clone(),
+            s.saved.clone(),
+            s.selected,
+            s.undo.clone(),
+            s.redo.clone(),
+        );
+        let compiled = s.compile_for_playback().unwrap();
+        let expected = root.join("expected");
+        vetorim_format::web::export(&compiled, &expected).unwrap();
+        let mut bytes = Vec::new();
+        compiled.write_to(&mut bytes).unwrap();
+        fs::write(&script, "bad revision").unwrap();
+        s.update(
+            &[
+                Key(32),
+                Input::Down(Point { x: 450, y: 180 }),
+                Input::Up,
+                Key(70),
+                Key(89),
+            ],
+            0,
+        );
+        let frame = s.update(&[Key(122), Key(32)], 300);
+        assert!(frame.dirty && s.preview && s.paused && frame.status.contains("release-4"));
+        for hint in ["tickets:int = 1", "PAUSED", "release-4"] {
+            assert!(frame.status.contains(hint), "{}", frame.status);
+            assert!(s.recovery_warning("denied").contains(hint));
+        }
+        assert!(
+            before
+                == (
+                    s.source.clone(),
+                    s.saved.clone(),
+                    s.selected,
+                    s.undo.clone(),
+                    s.redo.clone()
+                )
+        );
+        for name in ["release-3", "release-4"] {
+            let out = root.join(name);
+            assert_eq!(fs::read(out.join("project.vplay")).unwrap(), bytes);
+            for page in ["index.html", "player.js", "style.css"] {
+                assert_eq!(
+                    fs::read(out.join("Web").join(page)).unwrap(),
+                    fs::read(expected.join(page)).unwrap()
+                );
+            }
+        }
+        assert_eq!(fs::read_to_string(root.join("release-1")).unwrap(), "keep");
+        assert_eq!(
+            fs::read_to_string(root.join("release-2/project.vplay")).unwrap(),
+            "keep"
+        );
+        assert_eq!(fs::read_to_string(&script).unwrap(), "bad revision");
+        s.update(&[Key(32)], 0);
+        s.controller = Some("invalid".into());
+        let failed = s.update(&[Key(122)], 0);
+        assert!(failed.status.contains("Player + web failed") && !root.join("release-5").exists());
+        assert!(s.recovery_warning("denied").contains("Player + web failed"));
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn web_export_from_studio() {
+        use std::fs;
+        let root = capture_dir();
+        let script = root.join("tickets.vts");
+        fs::write(&script, include_bytes!("../../../examples/tickets.vts")).unwrap();
+        let mut s = flight().with_controller(&script).unwrap();
+        s.draft_dir.clone_from(&root);
+        let f6 = Input::Key(117);
+        s.selected = Some(0);
+        s.update(&[Input::Key(67)], 0);
+        let saved = s.saved.clone();
+        let source = s.source.clone();
+        let history = s.undo.clone();
+        let compiled = s.compile_for_playback().unwrap();
+        let expected = root.join("expected");
+        vetorim_format::web::export(&compiled, &expected).unwrap();
+        fs::write(root.join("web-1"), "untouched").unwrap();
+        fs::create_dir(root.join("web-2")).unwrap();
+        fs::write(root.join("web-2/index.html"), "untouched").unwrap();
+        fs::write(&script, "bad revision").unwrap();
+        s.update(
+            &[
+                Input::Key(32),
+                Input::Down(Point { x: 740, y: 110 }),
+                Input::Up,
+                Input::Key(70),
+            ],
+            0,
+        );
+        assert!(
+            s.update(&[Input::Key(89)], 0)
+                .status
+                .contains("tickets:int = 1")
+        );
+        let frame = s.update(&[f6, Input::Key(32)], 0);
+        assert!(frame.dirty && frame.status.contains("web-3") && s.preview && s.paused);
+        assert!(s.recovery_warning("denied").contains("web-3"));
+        assert!(s.recovery_warning("denied").contains("tickets:int = 1"));
+        assert!(frame.status.contains("tickets:int = 1"));
+        assert_eq!(s.watched_value().as_deref(), Some("tickets:int = 1"));
+        assert!(s.source == source && s.saved == saved && s.undo == history);
+        assert_eq!(fs::read_to_string(root.join("web-1")).unwrap(), "untouched");
+        assert_eq!(
+            fs::read_to_string(root.join("web-2/index.html")).unwrap(),
+            "untouched"
+        );
+        assert_eq!(fs::read_to_string(&script).unwrap(), "bad revision");
+        let actual = root.join("web-3");
+        assert_eq!(fs::read_dir(&actual).unwrap().count(), 3);
+        for file in ["index.html", "style.css", "player.js"] {
+            assert_eq!(
+                fs::read(actual.join(file)).unwrap(),
+                fs::read(expected.join(file)).unwrap()
+            );
+        }
+        s.update(&[Input::Key(32)], 0);
+        s.source.objects[0].id = "renamed".into();
+        let error = s.update(&[f6, Input::Key(46)], 0);
+        assert!(error.status.contains("Web export failed:") && !root.join("web-4").exists());
+        assert!(s.recovery_warning("denied").contains("Web export failed:"));
+        assert_eq!(s.source.objects[0].id, "renamed");
+        let mut inline =
+            Studio::new(Scene::parse(include_bytes!("../../../examples/balloon.json")).unwrap())
+                .unwrap();
+        inline.draft_dir.clone_from(&root);
+        let frame = inline.update(&[f6], 0);
+        assert!(!frame.dirty && frame.status.contains("web-4"));
+        let js = fs::read_to_string(root.join("web-4/player.js")).unwrap();
+        assert!(js.contains("\"op\":\"toggle\"") && !js.contains("on_click"));
+        for dir in [actual, expected, root.join("web-4")] {
+            for file in ["index.html", "style.css", "player.js"] {
+                fs::remove_file(dir.join(file)).unwrap();
+            }
+            fs::remove_dir(dir).unwrap();
+        }
+        fs::remove_file(script).unwrap();
+        fs::remove_file(root.join("web-1")).unwrap();
+        fs::remove_file(root.join("web-2/index.html")).unwrap();
+        fs::remove_dir(root.join("web-2")).unwrap();
+        fs::remove_dir(root).unwrap();
+    }
+
+    #[test]
+    fn lantern_local_visibility() {
+        let mut s = flight()
+            .with_controller(std::path::Path::new("../../examples/lantern.vts"))
+            .unwrap();
+        let sun = Input::Down(Point { x: 740, y: 110 });
+        let up = Input::Up;
+        s.update(&[Input::Key(32), sun, up], 4100);
+        assert_eq!(s.engine.visible("badge"), Some(false));
+        s.update(&[sun, up], 4100);
+        assert_eq!(
+            s.engine.active_position("envelope"),
+            Some(Point { x: 564, y: 142 })
+        );
+        s.update(
+            &[Input::Down(Point { x: 649, y: 233 }), up, sun, up, sun, up],
+            4100,
+        );
+        assert_eq!(s.engine.visible("badge"), Some(false));
+        assert_eq!(
+            s.engine.active_position("envelope"),
+            Some(Point { x: 564, y: 142 })
+        );
+    }
+
+    #[test]
+    fn eclipse_preview() {
+        let mut s = flight()
+            .with_controller(std::path::Path::new("../../examples/eclipse.vts"))
+            .unwrap();
+        let source = s.source.clone();
+        let linked = s.compile_for_playback().unwrap();
+        let key = Input::Key;
+        let sun = Input::Down(Point { x: 740, y: 110 });
+        let before = s.update(&[key(32)], 0).figures.len();
+        let hidden = s.update(&[sun, Input::Up], 4100);
+        assert_eq!(hidden.figures.len() + 8, before);
+        assert_eq!(s.engine.visible("badge"), Some(false));
+        assert_eq!(
+            s.engine.active_position("envelope"),
+            Some(Point { x: 564, y: 142 })
+        );
+        assert!(s.compile_for_playback().unwrap() == linked);
+        assert_eq!(s.update(&[key(82)], 0).figures.len(), before);
+        let edit = s.update(&[sun, Input::Up, key(32)], 0);
+        assert_eq!(edit.figures.len(), before);
+        assert!(!edit.dirty && s.source == source && s.undo.is_empty());
+    }
+
+    #[test]
+    fn inspect_click_owner() {
+        let mut s = flight();
+        let select = |s: &mut Studio, id: &str| {
+            s.selected = s.source.objects.iter().position(|o| o.id == id)
+        };
+        let inspect = |s: &mut Studio| s.update(&[Input::Key(114)], 0).status;
+        s.selected = None;
+        assert!(inspect(&mut s).contains("Select a layer"));
+        select(&mut s, "badge");
+        assert!(inspect(&mut s).contains("No click handler"));
+        let original = s.source.clone();
+        let text = include_str!("../../../examples/dispatch.vts");
+        s.controller = Some(text.into());
+        s.controller_path = Some("does-not-exist.vts".into());
+        assert!(inspect(&mut s).contains("L15 toggleTrack | Left | owner basket | from badge"));
+        assert!(s.source == original && s.undo.is_empty() && s.redo.is_empty());
+        assert_eq!(s.controller.as_deref(), Some(text));
+        assert!(!s.preview && !s.update(&[], 0).dirty);
+        select(&mut s, "envelope");
+        assert!(inspect(&mut s).contains("L15 toggleTrack | Right | owner envelope"));
+        select(&mut s, "panel");
+        assert!(inspect(&mut s).contains("owner envelope | from panel"));
+        select(&mut s, "sun");
+        assert!(inspect(&mut s).contains("L20 home | owner sun"));
+        s.targeting = true;
+        s.message = "busy".into();
+        assert!(inspect(&mut s).contains("busy") && s.targeting);
+        s.targeting = false;
+        s.update(&[Input::Key(32)], 0);
+        assert!(!inspect(&mut s).contains("F3 |") && s.preview);
+        s.update(&[Input::Key(32)], 0);
+        s.recovered = true;
+        let frame = s.update(&[Input::Key(114)], 0);
+        assert!(frame.dirty && frame.status.contains("L20 home"));
+        let warning = s.recovery_warning("denied");
+        assert!(warning.contains("Press S to save") && warning.contains("F3 | L20 home"));
+        s.recovered = false;
+        s.rename_selected("sunset").unwrap();
+        assert!(inspect(&mut s).contains("unknown scene object sun"));
+        let warning = s.recovery_warning("denied");
+        assert!(
+            warning.contains("Press S to save") && warning.contains("unknown scene object sun")
+        );
+        assert!(!s.update(&[Input::Undo], 0).status.contains("F3 |"));
+        assert!(inspect(&mut s).contains("L20 home"));
+        let mut inline =
+            Studio::new(Scene::parse(include_bytes!("../../../examples/balloon.json")).unwrap())
+                .unwrap();
+        select(&mut inline, "envelope");
+        assert!(inspect(&mut inline).contains("Inline toggle envelope"));
+    }
+
+    #[test]
+    fn public_score_in_preview() {
+        let mut s = flight();
+        let sun = Input::Down(Point { x: 740, y: 110 });
+        let script = include_str!("../../../examples/airmail.vts");
+        s.controller = Some(script.replace(
+            "public var points",
+            "private var hidden:int = 42; public var points",
+        ));
+        let first = s.update(&[Input::Key(32)], 0);
+        assert!(first.status.contains("lives: 3   points: 0"));
+        assert!(!first.status.contains("hidden"));
+        assert!(s.update(&[sun, Input::Up], 0).status.contains("points: 25"));
+        let paused = s.update(&[Input::Key(70), sun, Input::Up], 0);
+        assert!(paused.status.contains("PAUSED") && paused.status.contains("points: 25"));
+        assert!(s.update(&[Input::Key(82)], 0).status.contains("points: 0"));
+    }
+
+    #[test]
+    fn watch_layer_input() {
+        use Input::{Arrow as Press, Key, ShiftKey};
+        let mut s = flight();
+        s.insert_panel().unwrap();
+        let root = capture_dir();
+        s.draft_dir.clone_from(&root);
+        s.bind_panel().unwrap();
+        let watch = ShiftKey(89);
+        let space = Key(32);
+        let left = Press(Arrow::Left);
+        let right = Press(Arrow::Right);
+        s.selected = None;
+        assert!(
+            s.update(&[space, watch], 0)
+                .status
+                .contains("Select a layer")
+        );
+        let warning = s.recovery_warning("denied");
+        for hint in [
+            "Recovery failed",
+            "Press S to save",
+            Studio::SELECT_FOR_INPUT,
+        ] {
+            assert!(warning.contains(hint), "{warning}");
+        }
+        s.update(&[space], 0);
+        s.selected = s.source.objects.iter().position(|o| o.id == "bar1");
+        let before = (s.selected, s.source.clone(), s.undo.clone(), s.redo.clone());
+        let state = |s: &mut Studio, events: &[Input]| s.update(events, 0).status;
+        assert!(
+            state(&mut s, &[watch, space, watch])
+                .contains("bar1 | local=true enabled=true visible=true")
+        );
+        let blocked = "bar1 | local=true enabled=false by pausePad visible=true";
+        assert!(state(&mut s, &[left]).contains(blocked));
+        assert!(state(&mut s, &[Key(70), right]).contains(blocked));
+        let warning = s.recovery_warning("denied");
+        assert!(
+            warning.contains(blocked) && warning.contains("Press S") && warning.contains("PAUSED")
+        );
+        assert!(state(&mut s, &[Key(70), right]).contains("enabled=true"));
+        assert!(state(&mut s, &[left, Key(82)]).contains("enabled=true"));
+        assert!(state(&mut s, &[Key(89)]).contains("pauses:int = 0"));
+        assert!(state(&mut s, &[watch, left]).contains(blocked));
+        assert!(!state(&mut s, &[watch]).contains("enabled="));
+        state(&mut s, &[watch, Key(116)]);
+        assert!(s.preview && !s.input_watch);
+        state(&mut s, &[watch, space]);
+        assert!(!s.input_watch && !s.preview);
+        assert!(before == (s.selected, s.source.clone(), s.undo.clone(), s.redo.clone()));
+        for (id, expected) in [
+            (
+                "pausePad",
+                "local=false enabled=false by pausePad visible=true",
+            ),
+            (
+                "amber",
+                "local=true enabled=false by pausePad visible=false",
+            ),
+        ] {
+            s.selected = s.source.objects.iter().position(|o| o.id == id);
+            assert!(state(&mut s, &[space, watch, left]).contains(expected));
+            state(&mut s, &[space]);
+        }
+        std::fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn watch_controller_fields() {
+        let mut s = flight();
+        let y = Input::Key(89);
+        let space = Input::Key(32);
+        let sun = Input::Down(Point { x: 740, y: 110 });
+        let f5 = Input::Key(116);
+        let clear = Input::Up;
+        let original = s.source.clone();
+        assert!(
+            s.update(&[space, y], 0)
+                .status
+                .contains("No script variables")
+        );
+        s.update(&[space], 0);
+        s.controller=Some(include_str!("../../../examples/tickets.vts")
+            .replace("private var tickets", "private var z:Boolean = true; private var a:Boolean = false; private var tickets")
+            .replace("tickets++;", "tickets++; a = !a;"));
+        let compiled = s.compile_for_playback().unwrap();
+        assert!(s.update(&[y], 0).status.contains("VTS"));
+        assert!(s.watch.is_none());
+        assert!(
+            s.update(&[space, y], 0)
+                .status
+                .contains("a:Boolean = false")
+        );
+        assert!(
+            s.update(&[sun, clear], 100)
+                .status
+                .contains("a:Boolean = true")
+        );
+        assert_eq!(s.engine.elapsed_ms(), 100);
+        assert!(s.update(&[y], 0).status.contains("z:Boolean = true"));
+        assert!(s.update(&[y], 0).status.contains("tickets:int = 1"));
+        let paused = s.update(&[Input::Key(70), sun, clear], 900);
+        assert!(paused.status.contains("PAUSED") && paused.status.contains("tickets:int = 1"));
+        assert!(
+            s.update(&[Input::Key(82)], 0)
+                .status
+                .contains("tickets:int = 0")
+        );
+        assert!(!s.update(&[y], 0).status.contains("Y Next"));
+        s.update(&[y, space], 0);
+        assert!(s.watch.is_none() && s.undo.is_empty() && s.source == original);
+        assert!(s.compile_for_playback().unwrap() == compiled);
+        s.update(&[space, y], 0);
+        s.controller_path = Some("../../examples/empty.json".into());
+        assert!(s.update(&[f5], 0).status.contains("Reload failed"));
+        assert_eq!(s.watch, Some(0));
+        s.controller_path = Some("../../examples/tickets.vts".into());
+        let frame = s.update(&[f5], 0);
+        assert!(s.watch.is_none() && !frame.dirty && !frame.status.contains("Reload failed"));
+        assert!(s.update(&[y], 0).status.contains("tickets:int = 0"));
+    }
+
+    #[test]
+    fn controller_ticket_sessions() {
+        let mut studio = flight();
+        let tickets = include_str!("../../../examples/tickets.vts");
+        studio.controller = Some(tickets.into());
+        let sun = Input::Down(Point { x: 740, y: 110 });
+        let balloon = Input::Down(Point { x: 185, y: 173 });
+        let origin = Some(Point { x: 100, y: 82 });
+        let far = Some(Point { x: 564, y: 142 });
+        let original = studio.source.clone();
+        let mut second = Engine::new(studio.compile_for_playback().unwrap()).unwrap();
+        studio.update(
+            &[
+                Input::Key(32),
+                balloon,
+                Input::Up,
+                sun,
+                Input::Up,
+                sun,
+                Input::Up,
+                balloon,
+                Input::Up,
+            ],
+            4100,
+        );
+        assert_eq!(studio.engine.active_position("envelope"), far);
+        second.click(Point { x: 185, y: 173 });
+        second.click(Point { x: 185, y: 173 });
+        second.advance(4100);
+        assert_eq!(second.active_position("envelope"), origin);
+        studio.update(&[sun, Input::Up, sun, Input::Up, Input::Key(82)], 0);
+        studio.update(&[balloon, Input::Up, balloon, Input::Up], 4100);
+        assert_eq!(studio.engine.active_position("envelope"), origin);
+        assert!(studio.source == original);
+        for (start, op, end) in [
+            ("2147483647", "++", "-2147483648"),
+            ("-2147483648", "--", "2147483647"),
+        ] {
+            let mut scene = flight();
+            scene.controller = Some(
+                tickets
+                    .replace("int = 0", &format!("int = {start}"))
+                    .replace("tickets++;", &format!("tickets{op};"))
+                    .replace("tickets >= 2", &format!("tickets == {end}")),
+            );
+            scene.update(
+                &[
+                    Input::Key(32),
+                    balloon,
+                    Input::Up,
+                    sun,
+                    Input::Up,
+                    balloon,
+                    Input::Up,
+                ],
+                4100,
+            );
+            assert_eq!(scene.engine.active_position("envelope"), far);
+        }
+    }
+    #[test]
+    fn controller_boolean_sessions() {
+        let script = std::path::Path::new("../../examples/clearance.vts");
+        let mut s = flight().with_controller(script).unwrap();
+        let original = s.source.clone();
+        let compiled = s.compile_for_playback().unwrap();
+        let mut independent = Engine::new(compiled.clone()).unwrap();
+        let panel = Point { x: 185, y: 173 };
+        let sun = Point { x: 740, y: 110 };
+        let origin = Some(Point { x: 100, y: 82 });
+        let far = Some(Point { x: 564, y: 142 });
+        s.update(&[Input::Key(32), Input::Down(sun), Input::Up], 0);
+        independent.click(panel);
+        independent.advance(4100);
+        assert_eq!(independent.active_position("envelope"), origin);
+        let dir = capture_dir();
+        let out = dir.join("fresh.vplay");
+        s.save_to(&out, true).unwrap();
+        assert!(Scene::read(&out).unwrap() == compiled && s.source == original);
+        std::fs::remove_file(out).unwrap();
+        std::fs::remove_dir(dir).unwrap();
+        s.update(&[Input::Down(panel), Input::Up], 4100);
+        assert_eq!(s.engine.active_position("envelope"), far);
+        s.update(
+            &[Input::Down(sun), Input::Up, Input::Key(32), Input::Key(32)],
+            0,
+        );
+        s.update(&[Input::Down(panel), Input::Up], 4100);
+        assert_eq!(s.engine.active_position("envelope"), origin);
+        let mut initial = flight();
+        initial.controller = Some(
+            include_str!("../../../examples/clearance.vts")
+                .replace("Boolean = false", "Boolean = true"),
+        );
+        initial.update(&[Input::Key(32), Input::Down(panel), Input::Up], 4100);
+        assert_eq!(initial.engine.active_position("envelope"), far);
+        initial.update(&[Input::Key(82)], 0);
+        initial.update(&[Input::Down(panel), Input::Up], 4100);
+        assert_eq!(initial.engine.active_position("envelope"), far);
+    }
+    #[test]
+    fn controller_branch_preview() {
+        let mut s = flight()
+            .with_controller(std::path::Path::new("../../examples/mooring.vts"))
+            .unwrap();
+        s.handle(&Input::Key(32)).unwrap();
+        let click = [Input::Down(Point { x: 185, y: 173 }), Input::Up];
+        s.update(&click, 800);
+        assert_eq!(
+            s.engine.active_position("badge"),
+            Some(Point { x: 174, y: 298 })
+        );
+        s.update(&click, 4100);
+        assert_eq!(
+            s.engine.active_position("badge"),
+            Some(Point { x: 638, y: 364 })
+        );
+        s.update(&[Input::Down(Point { x: 650, y: 230 }), Input::Up], 800);
+        assert_eq!(
+            s.engine.active_position("envelope"),
+            Some(Point { x: 564, y: 142 })
+        );
+        s.handle(&Input::Key(82)).unwrap();
+        s.update(&[], 4100);
+        assert_eq!(
+            s.engine.active_position("badge"),
+            Some(Point { x: 638, y: 364 })
+        );
+    }
+    #[test]
+    fn controller_arguments() {
+        let parse = |p: &str, tail: &[&str]| {
+            controller_arg(
+                Some(p.as_ref()),
+                &tail
+                    .iter()
+                    .map(std::ffi::OsString::from)
+                    .collect::<Vec<_>>(),
+            )
+        };
+        assert_eq!(
+            parse("file.json", &["--script", "my script.vts"])
+                .unwrap()
+                .unwrap(),
+            std::path::Path::new("my script.vts")
+        );
+        assert!(parse("file.json", &[]).unwrap().is_none());
+        for tail in [
+            &["--script"][..],
+            &["--script", "--script"],
+            &["--other", "file"],
+            &["--script", "file", "extra"],
+        ] {
+            assert!(parse("file.json", tail).is_err());
+        }
+        assert!(parse("--new", &["--script", "file"]).is_err());
+        assert!(parse("--script", &[]).is_err());
+    }
+    #[test]
+    fn controller_preview_and_export() {
+        let dir = capture_dir();
+        let script = dir.join("Flight.vts");
+        std::fs::write(&script, include_bytes!("../../../examples/flight.vts")).unwrap();
+        let mut s = flight().with_controller(&script).unwrap();
+        let original = s.source.clone();
+        std::fs::write(&script, b"changed by editor").unwrap();
+        assert!(flight().with_controller(&script).is_err());
+        assert!(s.update(&[Input::Key(32)], 0).status.contains("VTS"));
+        assert!(s.preview);
+        let click = Input::Down(Point { x: 185, y: 173 });
+        s.update(&[click, Input::Up], 800);
+        assert_eq!(
+            s.engine.active_position("envelope"),
+            Some(Point { x: 100, y: 82 })
+        );
+        assert_eq!(
+            s.engine.active_position("badge"),
+            Some(Point { x: 174, y: 304 })
+        );
+        s.update(&[Input::Down(Point { x: 740, y: 110 }), Input::Up], 0);
+        assert_eq!(
+            s.engine.active_position("badge"),
+            Some(Point { x: 174, y: 298 })
+        );
+        s.update(&[], 4100);
+        assert_eq!(
+            s.engine.active_position("envelope"),
+            Some(Point { x: 564, y: 142 })
+        );
+        let out = dir.join("flight.vplay");
+        let json = dir.join("visual.json");
+        s.save_to(&out, true).unwrap();
+        assert!(s.save_to(&out, true).is_err());
+        s.save_to(&json, false).unwrap();
+        assert!(Scene::read(&json).unwrap() == original && s.source == original);
+        let mut player = Engine::new(Scene::read(&out).unwrap()).unwrap();
+        player.click(Point { x: 185, y: 173 });
+        player.advance(800);
+        assert_eq!(
+            player.active_position("badge"),
+            Some(Point { x: 174, y: 304 })
+        );
+        s.handle(&Input::Key(32)).unwrap();
+        assert!(!s.preview && s.undo.is_empty());
+        let i = s
+            .source
+            .objects
+            .iter()
+            .position(|o| o.id == "envelope")
+            .unwrap();
+        s.selected = Some(i);
+        s.handle(&Input::ShiftKey(66)).unwrap();
+        assert!(s.preview && s.paused);
+        s.handle(&Input::Key(82)).unwrap();
+        s.update(&[click, Input::Up], 800);
+        assert_eq!(
+            s.engine.active_position("envelope"),
+            Some(Point { x: 100, y: 82 })
+        );
+        assert_eq!(std::fs::read(&script).unwrap(), b"changed by editor");
+        for file in [json, out, script] {
+            std::fs::remove_file(file).unwrap();
+        }
+        std::fs::remove_dir(dir).unwrap();
+    }
+
+    #[test]
+    fn controller_relink_undo_and_switch() {
+        let script = std::path::Path::new("../../examples/flight.vts");
+        let mut mixed = flight();
+        mixed.source.objects[0].on_click = Some("toggle envelope".into());
+        assert!(mixed.with_controller(script).is_err());
+        let mut s = flight().with_controller(script).unwrap();
+        let dir = capture_dir();
+        let mut backup = recovery::Backup::new(dir.clone(), "flight".into());
+        s.selected = Some(0);
+        for k in [71, 52, 81] {
+            assert!(s.handle(&Input::Key(k)).is_err());
+        }
+        s.handle(&Input::Key(65)).unwrap();
+        assert!(s.source.objects[0].motion.is_some() && s.source.objects[0].on_click.is_none());
+        s.handle(&Input::Undo).unwrap();
+        s.rename_selected("sunset").unwrap();
+        let broken = s.source.clone();
+        let before = s.undo.len();
+        s.selected = s.source.objects.iter().position(|o| o.id == "envelope");
+        for input in [Input::Key(32), Input::ShiftKey(66)] {
+            assert!(s.handle(&input).unwrap_err().contains("sun"));
+            assert!(!s.preview && s.source == broken && s.undo.len() == before);
+            let status = s
+                .update(&[input, Input::Arrow(Arrow::Left), Input::Undo], 0)
+                .status;
+            assert!(status.contains("sun"), "{status}");
+            assert!(
+                !s.preview && s.source == broken && s.undo.len() == before && s.redo.is_empty()
+            );
+        }
+        let out = dir.join("broken.vplay");
+        assert!(s.save_to(&out, true).is_err() && !out.exists());
+        s.handle(&Input::Undo).unwrap();
+        s.handle(&Input::Key(32)).unwrap();
+        assert!(s.preview);
+        s.handle(&Input::Key(32)).unwrap();
+        assert!(
+            !s.switch_document(Input::Open, &mut backup, || Ok(None))
+                .unwrap()
+        );
+        assert!(s.controller.is_some());
+        assert!(
+            s.switch_document(Input::New, &mut backup, || unreachable!())
+                .unwrap()
+        );
+        assert!(s.controller.is_none() && s.controller_path.is_none());
+        assert!(s.handle(&Input::Key(116)).is_err());
+        std::fs::remove_dir(dir).unwrap();
+    }
+    #[test]
+    fn svg_capture_inspection() {
+        let scene = Scene::parse(include_bytes!("../../../examples/orbit.json")).unwrap();
+        let probe = scene.objects.iter().position(|o| o.id == "probe").unwrap();
+        let mut s = Studio::new(scene).unwrap();
+        s.select_layer(probe).unwrap();
+        assert!(s.handle(&Input::ShiftKey(86)).is_err());
+        s.update(&[Input::Key(76), Input::ShiftKey(66)], 9999);
+        assert!(s.paused && s.inspected_stop.is_some());
+        let before = (s.inspected_stop, s.engine.elapsed_ms(), s.selected);
+        let dir = capture_dir();
+        s.draft_dir = dir.clone();
+        let choose = |ext: &str| {
+            assert_eq!(ext, "svg");
+            s.numbered_frame(ext, 2)
+        };
+        assert_eq!(s.capture_svg(|_| Ok(None)).unwrap(), "Capture canceled");
+        assert!(s.capture_svg(|_| Ok(Some(dir.join("wrong.bmp")))).is_err());
+        assert!(!dir.join("wrong.bmp").exists());
+        let first = dir.join("frame-1.svg");
+        std::fs::write(&first, b"keep").unwrap();
+        assert!(s.capture_svg(|_| Ok(Some(first.clone()))).is_err());
+        assert_eq!(std::fs::read(&first).unwrap(), b"keep");
+        s.capture_svg(choose).unwrap();
+        assert!(choose("svg").is_err());
+        assert_eq!(
+            s.numbered_frame("bmp", 1).unwrap(),
+            Some(dir.join("frame-1.bmp"))
+        );
+        let svg = std::fs::read_to_string(dir.join("frame-2.svg")).unwrap();
+        assert!(svg.contains(r##"translate(426 71)" fill="#F4C753""##));
+        assert_eq!(
+            before,
+            (s.inspected_stop, s.engine.elapsed_ms(), s.selected)
+        );
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+    #[test]
     fn capture_preserves_preview() {
         let mut s = Studio::new(Scene::parse(EMPTY).unwrap()).unwrap();
         let no_dialog = |_: &str| panic!("Unexpected dialog");
         let no_render = |_: &Engine| panic!("Unexpected render");
         assert!(s.capture_with(no_dialog, no_render).is_err());
         s.update(&[Input::Key(50), Input::Key(71), Input::Key(32)], 230);
+        assert!(s.handle(&Input::ShiftKey(86)).is_err());
         assert!(s.capture_with(no_dialog, no_render).is_err());
         s.update(&[Input::Key(70)], 0);
         s.recovered = true;
@@ -1288,6 +4460,10 @@ mod tests {
         s.update(&[Input::Key(70), Input::Down(Point { x: 450, y: 270 })], 0);
         assert!(!s.paused && s.engine.won());
         let won = state(&s);
+        s.capture_svg(|_| Ok(Some(dir.join("Victory")))).unwrap();
+        let svg = std::fs::read_to_string(dir.join("Victory.svg")).unwrap();
+        assert!(!svg.contains("translate("));
+        assert!(state(&s) == won);
         s.capture_with(
             |_| Ok(Some(dir.join("win.BMP"))),
             |e| {
@@ -1299,7 +4475,70 @@ mod tests {
         assert!(state(&s) == won);
         std::fs::remove_dir_all(dir).unwrap();
     }
-    #[cfg(windows)]
+    #[test]
+    fn capture_status_strip() {
+        let mut s = Studio::new(Scene::parse(EMPTY).unwrap()).unwrap();
+        s.update(
+            &[
+                Input::Key(49),
+                Input::Key(71),
+                Input::Key(84),
+                Input::Key(32),
+                Input::SeekTenth(6),
+            ],
+            0,
+        );
+        for message in ["Captured frame-9999.bmp", "Frame capture limit reached"] {
+            s.message = message.into();
+            let visible: String = s.update(&[], 0).status.chars().take(120).collect();
+            for part in [message, "PAUSED", "3000 ms", "0/1"] {
+                assert!(visible.contains(part), "{visible}");
+            }
+        }
+    }
+    #[test]
+    fn numbered_capture() {
+        let mut s = Studio::new(Scene::parse(EMPTY).unwrap()).unwrap();
+        let dir = capture_dir();
+        s.draft_dir = dir.clone();
+        let first = dir.join("frame-1.bmp");
+        std::fs::write(&first, b"original").unwrap();
+        std::fs::create_dir(dir.join("frame-2.bmp")).unwrap();
+        assert!(s.numbered_frame("bmp", 2).is_err());
+        let output = dir.join("frame-3.bmp");
+        s.update(
+            &[
+                Input::Key(49),
+                Input::Key(65),
+                Input::Key(32),
+                Input::SeekTenth(5),
+            ],
+            0,
+        );
+        let before = s.source.clone();
+        let choose = |_: &str| s.numbered_frame("bmp", 9999);
+        assert!(
+            s.capture_with(choose, |_| Err("No adapter".into()))
+                .is_err()
+        );
+        assert!(!output.exists());
+        s.capture_with(choose, |_| Ok(vec![0; 900 * 540 * 4]))
+            .unwrap();
+        assert!(std::fs::read(&output).unwrap().starts_with(b"BM"));
+        assert_eq!(std::fs::read(&first).unwrap(), b"original");
+        assert!(s.paused && s.engine.elapsed_ms() == 1000 && s.source == before);
+        let race = s.capture_with(choose, |_| {
+            std::fs::write(dir.join("frame-4.bmp"), b"other writer").unwrap();
+            Ok(vec![0; 900 * 540 * 4])
+        });
+        assert!(race.is_err());
+        assert_eq!(
+            std::fs::read(dir.join("frame-4.bmp")).unwrap(),
+            b"other writer"
+        );
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+    #[cfg(any(windows, target_os = "linux"))]
     #[test]
     #[ignore = "requires a graphics adapter"]
     fn capture_stage() {
@@ -1317,9 +4556,13 @@ mod tests {
             s.update(&[Input::Key(78)], 0);
         }
         let dir = capture_dir();
-        let output = dir.join("frame.bmp");
+        s.draft_dir = dir.clone();
+        let output = dir.join("frame-1.bmp");
+        #[cfg(windows)]
         s.capture_with(|_| Ok(Some(output.clone())), render_capture)
             .unwrap();
+        #[cfg(target_os = "linux")]
+        s.handle(&Input::Capture).unwrap();
         assert!(s.paused && s.engine.elapsed_ms() == 1000);
         let data = std::fs::read(output).unwrap();
         let pixel = |x: usize, y: usize| {
@@ -1329,6 +4572,29 @@ mod tests {
         assert_eq!(pixel(450, 190), [0x66, 0x79, 0xff]);
         assert_eq!(pixel(450, 270), [0x39, 0x24, 0x18]);
         assert_eq!(pixel(450, 350), [0x39, 0x24, 0x18]);
+        let mut scene = Scene::parse(include_bytes!("../../../examples/orbit.json")).unwrap();
+        let probe = scene.objects.iter().position(|o| o.id == "probe").unwrap();
+        scene.objects[probe].motion.as_mut().unwrap().weights = vec![1, 2, 1, 2];
+        let mut orbit = Studio::new(scene).unwrap();
+        orbit.select_layer(probe).unwrap();
+        orbit.update(&[Input::Key(76), Input::ShiftKey(66)], 9999);
+        assert!(orbit.paused && orbit.engine.elapsed_ms() == 800);
+        let inspected = dir.join("inspected.bmp");
+        orbit
+            .capture_with(|_| Ok(Some(inspected.clone())), render_capture)
+            .unwrap();
+        let data = std::fs::read(inspected).unwrap();
+        let i = 54 + ((539 - 78) * 900 + 450) * 3;
+        assert_eq!(data[i..i + 3], [0x53, 0xc7, 0xf4]);
+        orbit.update(&[Input::Key(76)], 9999);
+        assert!(orbit.paused && orbit.engine.elapsed_ms() == 2400);
+        let next = dir.join("next-stop.bmp");
+        orbit
+            .capture_with(|_| Ok(Some(next.clone())), render_capture)
+            .unwrap();
+        let data = std::fs::read(next).unwrap();
+        let i = 54 + ((539 - 253) * 900 + 756) * 3;
+        assert_eq!(data[i..i + 3], [0x53, 0xc7, 0xf4]);
         std::fs::remove_dir_all(dir).unwrap();
     }
     #[test]
@@ -1477,6 +4743,173 @@ mod tests {
         assert!(!child.dirty && s.undo.is_empty());
     }
     #[test]
+    fn toolbar_layer_tree() {
+        let mut s =
+            Studio::new(Scene::parse(include_bytes!("../../../examples/starlock.json")).unwrap())
+                .unwrap();
+        let before = s.source.clone();
+        let mut seen = Vec::new();
+        let mut pages = 0;
+        loop {
+            let page = menus::workspace(&s).layers.unwrap();
+            assert_eq!(page.page, pages);
+            assert_eq!(page.count, 39);
+            assert_eq!(page.previous.is_none(), pages == 0);
+            for row in page.rows {
+                assert!(!seen.contains(&row.index));
+                let object = &s.source.objects[row.index];
+                assert_eq!(object.id, row.id);
+                if let Some(parent) = &object.parent {
+                    assert!(
+                        seen.iter()
+                            .any(|&i: &usize| s.source.objects[i].id == *parent)
+                    );
+                    assert!(row.depth > 0);
+                } else {
+                    assert_eq!(row.depth, 0);
+                }
+                seen.push(row.index);
+                s.update(&[Input::SelectLayer(row.index)], 0);
+                let ui = menus::workspace(&s);
+                assert_eq!(ui.properties.unwrap().id, row.id);
+                assert_eq!(
+                    ui.layers
+                        .unwrap()
+                        .rows
+                        .iter()
+                        .filter(|r| r.selected)
+                        .count(),
+                    1
+                );
+            }
+            pages += 1;
+            if let Some(next) = page.next {
+                s.update(&[Input::SelectLayer(next)], 0);
+            } else {
+                break;
+            }
+        }
+        assert_eq!(seen.len(), 232);
+        for parent in [None, Some("ship")] {
+            let siblings: Vec<_> = seen
+                .iter()
+                .copied()
+                .filter(|&i| s.source.objects[i].parent.as_deref() == parent)
+                .collect();
+            assert!(siblings.windows(2).all(|pair| pair[0] > pair[1]));
+        }
+        assert_eq!(menus::workspace(&s).layers.unwrap().rows.len(), 4);
+        while let Some(prev) = menus::workspace(&s).layers.unwrap().previous {
+            s.update(&[Input::SelectLayer(prev)], 0);
+            pages -= 1;
+        }
+        assert_eq!(pages, 1);
+        assert!(s.source == before && s.undo.is_empty());
+        let selected = s.selected;
+        s.update(&[Input::Key(32), Input::SelectLayer(0)], 0);
+        assert!(menus::workspace(&s).layers.is_none() && s.selected == selected);
+        let mut scene = before;
+        scene.objects.reverse();
+        let mut s = Studio::new(scene).unwrap();
+        let cockpit = s
+            .source
+            .objects
+            .iter()
+            .position(|o| o.id == "cockpit")
+            .unwrap();
+        let ship = s
+            .source
+            .objects
+            .iter()
+            .position(|o| o.id == "ship")
+            .unwrap();
+        assert!(ship > cockpit);
+        let depth = |s: &Studio| {
+            menus::workspace(s)
+                .layers
+                .unwrap()
+                .rows
+                .into_iter()
+                .find(|r| r.selected)
+                .unwrap()
+                .depth
+        };
+        s.update(&[Input::SelectLayer(cockpit)], 0);
+        assert_eq!(depth(&s), 1);
+        s.update(&[Input::Key(85)], 0);
+        assert_eq!(depth(&s), 0);
+        s.update(&[Input::Undo], 0);
+        assert_eq!(depth(&s), 1);
+    }
+    #[test]
+    fn toolbar_properties_roundtrip() {
+        let mut s =
+            Studio::new(Scene::parse(include_bytes!("../../../examples/starlock.json")).unwrap())
+                .unwrap();
+        assert!(menus::workspace(&s).properties.is_none());
+        let i = s
+            .source
+            .objects
+            .iter()
+            .position(|o| o.id == "cockpit")
+            .unwrap();
+        s.select_layer(i).unwrap();
+        let before = s.source.clone();
+        let panel = menus::workspace(&s).properties.unwrap();
+        assert_eq!(panel.position, Point { x: 18, y: -20 });
+        assert_eq!(panel.parent.as_deref(), Some("ship"));
+        assert_eq!(panel.shape, "Ellipse");
+        assert_eq!(panel.actions[9], Input::Key(113));
+        s.picker = |rgb| {
+            assert_eq!(rgb, 0x86fff0);
+            Ok(Some(0x123456))
+        };
+        for n in [1, 2, 5, 6, 8] {
+            s.update(&[panel.actions[n]], 0);
+        }
+        let edited = menus::workspace(&s).properties.unwrap();
+        assert_eq!(edited.position, Point { x: 19, y: -21 });
+        assert_eq!(edited.size, Point { x: 58, y: 30 });
+        assert_eq!(edited.color, 0x123456);
+        assert_eq!(s.engine.world_pos(i), Some(Point { x: 82, y: 383 }));
+        assert!(s.source.objects[i].motion == before.objects[i].motion);
+        s.rename_with(|_| Ok(Some("canopy".into()))).unwrap();
+        assert_eq!(menus::workspace(&s).properties.unwrap().id, "canopy");
+        let final_scene = s.source.clone();
+        assert_eq!(s.undo.len(), 6);
+        s.update(&[Input::Undo; 6], 0);
+        assert!(s.source == before);
+        s.update(&[Input::Redo; 6], 0);
+        assert!(s.source == final_scene);
+        let dir = capture_dir();
+        let path = dir.join("edited.json");
+        s.source.save_new(&path).unwrap();
+        assert!(Scene::read(path).unwrap() == final_scene);
+        std::fs::remove_dir_all(dir).unwrap();
+        s.update(&[Input::Key(32)], 0);
+        assert!(menus::workspace(&s).properties.is_none());
+        s.update(&[Input::Key(32), Input::Key(9)], 0);
+        assert_ne!(menus::workspace(&s).properties.unwrap().id, "canopy");
+    }
+    #[test]
+    fn toolbar_stage_history() {
+        let a = Point { x: 450, y: 100 };
+        let b = Point { x: 480, y: 125 };
+        for gesture in [
+            [Input::Down(a), Input::Drag(b), Input::Up],
+            [Input::Target(a), Input::TargetDrag(b), Input::Up],
+        ] {
+            let mut s = demo();
+            s.update(&[Input::Down(a), Input::Up], 0);
+            let original = s.source.clone();
+            s.update(&gesture, 0);
+            assert_eq!(s.undo.len(), 1);
+            assert!(s.source != original);
+            s.update(&[Input::Undo], 0);
+            assert!(s.source == original);
+        }
+    }
+    #[test]
     fn drag_and_history() {
         let mut a = demo();
         let start = a.source.clone();
@@ -1595,6 +5028,178 @@ mod tests {
         assert!(reopened.source == a.source);
     }
     #[test]
+    fn navigate_relatives_without_editing() {
+        let mut scene = Scene::parse(include_bytes!("../../../examples/ball.json")).unwrap();
+        let mut child = scene.objects[1].clone();
+        child.id = "front".into();
+        child.parent = Some("ball".into());
+        child.pos.x = 1200;
+        scene.objects[1].parent = child.parent.clone();
+        let mut other = child.clone();
+        other.id = "other".into();
+        other.parent = None;
+        scene.objects.swap(0, 1);
+        scene.objects.insert(1, other);
+        scene.objects.push(child);
+        let mut s = Studio::new(scene.clone()).unwrap();
+        let [parent, child, sibling] = [80, 67, 78].map(Input::ShiftKey);
+        for event in [parent, child, sibling] {
+            assert!(s.handle(&event).is_err());
+        }
+        s.select_layer(2).unwrap();
+        s.handle(&Input::ShiftKey(37)).unwrap();
+        s.handle(&Input::Undo).unwrap();
+        s.active_stop = Some(0);
+        assert!(s.handle(&parent).is_err());
+        assert_eq!(s.active_stop, Some(0));
+        s.handle(&Input::Key(80)).unwrap();
+        s.handle(&child).unwrap();
+        assert!(s.message.contains("Offstage") && s.message.contains("front"));
+        assert!(!s.choosing_parent && s.active_stop.is_none());
+        assert!(s.handle(&child).is_err());
+        assert_eq!(s.selected, Some(3));
+        for (event, index) in [
+            (sibling, 0),
+            (sibling, 3),
+            (parent, 2),
+            (sibling, 1),
+            (sibling, 2),
+        ] {
+            s.handle(&event).unwrap();
+            assert_eq!(s.selected, Some(index));
+        }
+        assert!(!s.update(&[Input::Key(32), child, sibling, parent], 0).dirty);
+        assert!(s.preview && s.selected == Some(2) && s.source == scene && s.undo.is_empty());
+        s.update(&[Input::Key(32), Input::Redo], 0);
+        assert_eq!(s.source.objects[2].pos.x, 179);
+    }
+    #[test]
+    fn only_child_has_no_sibling() {
+        let mut scene = Scene::parse(include_bytes!("../../../examples/ball.json")).unwrap();
+        scene.objects[1].parent = Some("ball".into());
+        let mut s = Studio::new(scene).unwrap();
+        for i in 0..2 {
+            s.select_layer(i).unwrap();
+            assert!(s.handle(&Input::ShiftKey(78)).is_err());
+            assert_eq!(s.selected, Some(i));
+        }
+    }
+    #[test]
+    fn duplicated_collectible_has_its_own_score() {
+        let mut s = Studio::new(Scene::parse(EMPTY).unwrap()).unwrap();
+        for event in [
+            Input::Key(49),
+            Input::Key(71),
+            Input::ShiftKey(68),
+            Input::Key(32),
+        ] {
+            s.handle(&event).unwrap();
+        }
+        let p = Point { x: 450, y: 270 };
+        assert_eq!(s.engine.score(), (0, 2));
+        s.engine.click(p);
+        assert_eq!(s.engine.score(), (1, 2));
+        assert_eq!(s.engine.pick(p), Some(0));
+        s.engine.click(p);
+        assert!(s.engine.won());
+    }
+    #[test]
+    fn stack_tree_in_paint_order() {
+        let mut scene = Scene::parse(include_bytes!("../../../examples/ball.json")).unwrap();
+        let mut child = scene.objects[1].clone();
+        child.id = "child".into();
+        child.parent = Some("ball".into());
+        child.pos = Point { x: 0, y: 0 };
+        let mut leaf = child.clone();
+        leaf.id = "leaf".into();
+        leaf.parent = Some("child".into());
+        scene.objects[0].key = Some(Arrow::Right);
+        scene.objects[1].pos = scene.objects[0].pos;
+        let mut outside = scene.objects[1].clone();
+        outside.id = "outside".into();
+        scene.objects.insert(0, leaf);
+        scene.objects.insert(1, outside);
+        scene.objects.insert(2, child);
+        let mut s = Studio::new(scene.clone()).unwrap();
+        let front = Input::ShiftKey(33);
+        let back = Input::ShiftKey(34);
+        let hit = Point { x: 230, y: 240 };
+        assert!(s.handle(&front).is_err());
+        s.selected = Some(3);
+        assert_eq!(s.engine.pick(hit), Some(4));
+        let check = |s: &Studio, order: [usize; 5]| {
+            for (i, original) in order.into_iter().enumerate() {
+                assert!(s.source.objects[i] == scene.objects[original]);
+                assert_eq!(s.engine.world_pos(i), Some(Point { x: 180, y: 220 }));
+            }
+            assert_eq!(s.source.objects[s.selected.unwrap()].id, "ball");
+        };
+        s.handle(&front).unwrap();
+        check(&s, [1, 4, 0, 2, 3]);
+        assert_eq!(s.engine.pick(hit), Some(4));
+        s.handle(&front).unwrap();
+        assert_eq!(s.undo.len(), 1);
+        s.handle(&back).unwrap();
+        check(&s, [0, 2, 3, 1, 4]);
+        s.handle(&Input::Undo).unwrap();
+        check(&s, [1, 4, 0, 2, 3]);
+        s.handle(&front).unwrap();
+        s.handle(&Input::Redo).unwrap();
+        check(&s, [0, 2, 3, 1, 4]);
+        assert_eq!(s.engine.pick(hit), Some(4));
+        s.handle(&Input::Undo).unwrap();
+        s.handle(&Input::Undo).unwrap();
+        check(&s, [0, 1, 2, 3, 4]);
+        s.update(&[Input::Key(32), front, back], 0);
+        assert!(s.source == scene && s.undo.is_empty());
+    }
+    #[test]
+    fn duplicate_tree_in_paint_order() {
+        let mut scene = Scene::parse(include_bytes!("../../../examples/ball.json")).unwrap();
+        let mut outside = scene.objects[0].clone();
+        outside.id = "copy1_ball".into();
+        scene.objects[0].parent = Some(outside.id.clone());
+        scene.objects[0].key = Some(Arrow::Right);
+        scene.objects[1].parent = Some("ball".into());
+        scene.objects[1].on_click = Some(" reset  ball ; play copy1_ball".into());
+        let mut leaf = scene.objects[1].clone();
+        leaf.id = "leaf".into();
+        leaf.parent = Some("resetButton".into());
+        scene.objects.insert(0, leaf);
+        scene.objects.insert(1, outside);
+        let mut s = Studio::new(scene.clone()).unwrap();
+        assert!(s.handle(&Input::ShiftKey(68)).is_err());
+        s.selected = Some(2);
+        s.handle(&Input::ShiftKey(68)).unwrap();
+        let cloned = s.source.clone();
+        let o = &cloned.objects;
+        assert!(o[..4] == scene.objects);
+        assert_eq!(o.len(), 7);
+        assert_eq!(s.selected, Some(5));
+        assert_eq!(o[4].parent.as_deref(), Some("copy2_resetButton"));
+        assert_eq!(o[4].pos, o[0].pos);
+        assert_eq!(o[5].parent, o[2].parent);
+        assert_eq!(o[5].pos, Point { x: 196, y: 204 });
+        assert_eq!(s.engine.world_pos(5), Some(Point { x: 376, y: 424 }));
+        assert!(o[5].motion == o[2].motion && o[5].key.is_none());
+        assert_eq!(o[5].on_click.as_deref(), Some("toggle copy2_ball"));
+        assert_eq!(o[6].parent.as_deref(), Some("copy2_ball"));
+        assert_eq!(
+            o[6].on_click.as_deref(),
+            Some(" reset  copy2_ball ; play copy1_ball")
+        );
+        s.handle(&Input::Undo).unwrap();
+        assert!(s.source == scene && s.selected == Some(2));
+        for bad in ["copy1_", "bad-", &"a".repeat(64)] {
+            assert!(s.duplicate_tree(Some(bad)).is_err());
+            assert!(s.source == scene && s.undo.is_empty() && s.selected == Some(2));
+        }
+        s.handle(&Input::Redo).unwrap();
+        assert!(s.source == cloned && s.selected == Some(5));
+        s.update(&[Input::Key(32), Input::ShiftKey(68)], 0);
+        assert!(s.preview && s.source == cloned);
+    }
+    #[test]
     fn duplicate_at_limit() {
         let mut scene = Scene::parse(include_bytes!("../../../examples/ball.json")).unwrap();
         scene.objects[0].pos = Point {
@@ -1612,6 +5217,7 @@ mod tests {
         assert_eq!(a.source.objects[1].pos, Point { x: 9984, y: -9984 });
         let snapshot = a.source.clone();
         assert!(a.handle(&Input::Key(68)).is_err());
+        assert!(a.handle(&Input::ShiftKey(68)).is_err());
         assert!(snapshot == a.source);
         assert_eq!(a.selected, Some(1));
         assert_eq!(a.undo.len(), 1);
@@ -1867,6 +5473,52 @@ mod tests {
         assert!(s.handle(&Input::Key(53)).is_err());
     }
     #[test]
+    fn visual_timing_round_trip() {
+        let source = Scene::parse(include_bytes!("../../../examples/orbit.json")).unwrap();
+        let mut s = Studio::new(source.clone()).unwrap();
+        let i = source.objects.iter().position(|o| o.id == "probe").unwrap();
+        s.select_layer(i).unwrap();
+        let marker = |position| Input::TimeMarker { index: 0, position };
+        s.update(&[marker(None)], 0);
+        assert_eq!(s.active_stop, Some(0));
+        assert!(s.source == source && s.undo.is_empty());
+        let frame = s.update(&[marker(Some(375))], 0);
+        assert!(frame.status.contains("1800 / 4800 ms"), "{}", frame.status);
+        let mut expected = source.clone();
+        expected.objects[i].motion.as_mut().unwrap().weights = vec![3, 1, 2, 2];
+        assert!(s.source == expected && s.undo.len() == 1);
+        s.update(&[Input::Undo], 0);
+        assert!(s.source == source);
+        s.update(&[Input::Redo], 0);
+        assert!(s.source == expected);
+        let dir = capture_dir();
+        s.draft_dir.clone_from(&dir);
+        s.update(&[Input::Key(122)], 0);
+        let mut player =
+            Engine::new(Scene::read(dir.join("release-1/project.vplay")).unwrap()).unwrap();
+        assert!(dir.join("release-1/Web/player.js").is_file());
+        let mut bytes = Vec::new();
+        s.source.write_to(&mut bytes).unwrap();
+        assert!(Scene::parse(&bytes).unwrap() == expected);
+        s.update(&[Input::Key(32), marker(Some(200))], 0);
+        assert!(s.source == expected && s.undo.len() == 1);
+        for (ms, x, y) in [
+            (1800, 426, 71),
+            (600, 732, 246),
+            (1200, 426, 421),
+            (1200, 120, 246),
+        ] {
+            player.advance(ms);
+            s.update(&[], ms);
+            assert_eq!(player.active_position("probe"), Some(Point { x, y }));
+            assert_eq!(
+                player.active_position("probe"),
+                s.engine.active_position("probe")
+            );
+        }
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+    #[test]
     fn weighted_edit_history() {
         let source = Scene::parse(include_bytes!("../../../examples/orbit.json")).unwrap();
         let i = source.objects.iter().position(|o| o.id == "probe").unwrap();
@@ -1934,6 +5586,92 @@ mod tests {
         assert!(s.active_stop.is_none());
     }
     #[test]
+    fn reorder_and_remove_destinations() {
+        let mut scene = Scene::parse(include_bytes!("../../../examples/orbit.json")).unwrap();
+        let i = scene.objects.iter().position(|o| o.id == "probe").unwrap();
+        let m = scene.objects[i].motion.as_mut().unwrap();
+        m.weights = vec![1, 2, 3, 4];
+        let (a, b, c) = (m.delta, m.waypoints[0], m.waypoints[1]);
+        let mut s = Studio::new(scene.clone()).unwrap();
+        let [earlier, later, remove] = [74, 76, 8].map(Input::ShiftKey);
+        assert!(s.handle(&remove).is_err());
+        s.select_layer(i).unwrap();
+        assert!(s.handle(&later).is_err());
+        s.handle(&Input::Key(74)).unwrap();
+        s.handle(&earlier).unwrap();
+        assert_eq!(s.active_stop, Some(0));
+        let mut wanted = scene.clone();
+        let m = wanted.objects[i].motion.as_mut().unwrap();
+        m.delta = b;
+        m.waypoints = vec![a, c];
+        m.weights = vec![2, 1, 3, 4];
+        assert!(s.source == wanted);
+        assert!(s.handle(&earlier).is_err());
+        assert_eq!(s.undo.len(), 1);
+        s.handle(&Input::Undo).unwrap();
+        assert!(s.source == scene);
+        assert!(s.handle(&later).is_err());
+        s.handle(&Input::Redo).unwrap();
+        assert!(s.source == wanted);
+        s.choose_stop(1).unwrap();
+        s.handle(&later).unwrap();
+        assert!(s.source == scene && s.active_stop == Some(1));
+        s.handle(&remove).unwrap();
+        let m = s.source.objects[i].motion.as_ref().unwrap();
+        assert_eq!(
+            (m.delta, &m.waypoints, &m.weights),
+            (a, &vec![c], &vec![1, 3, 4])
+        );
+        assert_eq!(s.active_stop, Some(1));
+        s.choose_stop(1).unwrap();
+        s.handle(&remove).unwrap();
+        let m = s.source.objects[i].motion.as_ref().unwrap();
+        assert_eq!(m.delta, c);
+        assert!(m.waypoints.is_empty() && m.weights == [3, 4]);
+        assert_eq!(s.active_stop, Some(0));
+        let final_scene = s.source.clone();
+        assert!(s.handle(&remove).is_err());
+        assert!(s.source == final_scene);
+        s.handle(&Input::Undo).unwrap();
+        assert_eq!(
+            s.source.objects[i].motion.as_ref().unwrap().waypoints,
+            vec![c]
+        );
+        s.handle(&Input::Redo).unwrap();
+        assert!(s.source == final_scene);
+    }
+    #[test]
+    fn path_edit_preview_and_default_stop() {
+        let scene = Scene::parse(include_bytes!("../../../examples/orbit.json")).unwrap();
+        let i = scene.objects.iter().position(|o| o.id == "probe").unwrap();
+        let mut s = Studio::new(scene.clone()).unwrap();
+        s.select_layer(i).unwrap();
+        s.update(
+            &[
+                Input::Key(32),
+                Input::ShiftKey(74),
+                Input::ShiftKey(8),
+                Input::ShiftKey(76),
+                Input::Key(32),
+            ],
+            0,
+        );
+        assert!(s.source == scene && s.undo.is_empty());
+        s.handle(&Input::ShiftKey(8)).unwrap();
+        assert_eq!(s.active_stop, Some(1));
+        let m = s.source.objects[i].motion.as_ref().unwrap();
+        assert!(m.weights.is_empty() && m.waypoints.len() == 1);
+        s.handle(&Input::Key(8)).unwrap();
+        assert!(
+            s.source.objects[i]
+                .motion
+                .as_ref()
+                .unwrap()
+                .waypoints
+                .is_empty()
+        );
+    }
+    #[test]
     fn choose_intermediate_stop() {
         let scene = Scene::parse(include_bytes!("../../../examples/orbit.json")).unwrap();
         let i = scene.objects.iter().position(|o| o.id == "probe").unwrap();
@@ -1986,6 +5724,87 @@ mod tests {
         assert!(s.active_stop.is_none());
     }
     #[test]
+    fn insert_before_first_and_middle() {
+        let mut scene = Scene::parse(include_bytes!("../../../examples/orbit.json")).unwrap();
+        let i = scene.objects.iter().position(|o| o.id == "probe").unwrap();
+        scene.objects[i].motion.as_mut().unwrap().weights = vec![2, 3, 4, 5];
+        let mut s = Studio::new(scene.clone()).unwrap();
+        s.select_layer(i).unwrap();
+        let p = Point { x: 200, y: 200 };
+        let q = Point { x: 340, y: 90 };
+        for n in 1..=3 {
+            s.choose_stop(n).unwrap();
+            let pending = s.update(&[Input::ShiftKey(75), Input::Up], 0);
+            assert!(pending.active_point.is_none() && !pending.dirty);
+            assert_eq!(s.pending_stop, Some(n - 1));
+            let frame = s.update(&[Input::Target(p), Input::TargetDrag(q), Input::Up], 0);
+            assert_eq!(frame.active_point, Some(q));
+            assert_eq!(s.active_stop, Some(n - 1));
+            let mut expected = scene.clone();
+            let m = expected.objects[i].motion.as_mut().unwrap();
+            let mut points = vec![m.delta, m.waypoints[0], m.waypoints[1]];
+            points.insert(n - 1, Point { x: 196, y: -180 });
+            m.delta = points.remove(0);
+            m.waypoints = points;
+            m.weights.insert(n - 1, 1);
+            assert!(s.source == expected && s.undo.len() == 1);
+            s.handle(&Input::Undo).unwrap();
+            assert!(s.source == scene);
+            s.handle(&Input::Redo).unwrap();
+            assert!(s.source == expected);
+            s.handle(&Input::Undo).unwrap();
+        }
+    }
+    #[test]
+    fn insertion_guards_and_default() {
+        let mut s =
+            Studio::new(Scene::parse(include_bytes!("../../../examples/orbit.json")).unwrap())
+                .unwrap();
+        let i = s
+            .source
+            .objects
+            .iter()
+            .position(|o| o.id == "probe")
+            .unwrap();
+        let insert = Input::ShiftKey(75);
+        assert!(s.handle(&insert).is_err());
+        s.select_layer(i).unwrap();
+        s.update(
+            &[
+                insert,
+                Input::Key(27),
+                Input::TargetDrag(Point::default()),
+                Input::Up,
+            ],
+            0,
+        );
+        assert!(s.pending_stop.is_none() && s.undo.is_empty() && s.source == s.saved);
+        s.update(&[insert, Input::Key(9)], 0);
+        assert!(s.pending_stop.is_none());
+        s.select_layer(i).unwrap();
+        s.update(
+            &[
+                insert,
+                Input::Key(32),
+                insert,
+                Input::Target(Point::default()),
+                Input::Up,
+                Input::Key(32),
+            ],
+            0,
+        );
+        assert!(s.pending_stop.is_none() && s.undo.is_empty() && s.source == s.saved);
+        s.update(
+            &[insert, Input::Target(Point { x: 144, y: 270 }), Input::Up],
+            0,
+        );
+        let m = s.source.objects[i].motion.as_ref().unwrap();
+        assert!(m.weights.is_empty());
+        assert_eq!(m.waypoints[1], Point::default());
+        assert_eq!(m.waypoints[2], Point { x: 306, y: 175 });
+        assert_eq!(s.active_stop, Some(2));
+    }
+    #[test]
     fn waypoint_history_and_export() {
         let mut s =
             Studio::new(Scene::parse(include_bytes!("../../../examples/ball.json")).unwrap())
@@ -1997,7 +5816,7 @@ mod tests {
             &[Input::Down(a), Input::Up, Input::Key(75), Input::Key(27)],
             0,
         );
-        assert!(!s.adding_point);
+        assert!(s.pending_stop.is_none());
         assert!(s.undo.is_empty());
         let frame = s.update(
             &[
@@ -2087,7 +5906,8 @@ mod tests {
         }
         let snapshot = s.source.clone();
         assert!(s.handle(&Input::Key(75)).is_err());
-        assert!(!s.adding_point && snapshot == s.source);
+        assert!(s.handle(&Input::ShiftKey(75)).is_err());
+        assert!(s.pending_stop.is_none() && snapshot == s.source);
         let mut invalid = snapshot;
         invalid.objects[0]
             .motion
@@ -2182,6 +6002,9 @@ mod tests {
         a.update(&[Input::Key(32), Input::Down(p)], 0);
         assert_eq!(a.engine.pick(p), Some(0));
         assert_eq!(a.engine.score(), (1, 2));
+        assert_eq!(a.engine.pick_next(p, Some(0)), Some(0));
+        a.update(&[Input::ShiftDown(p), Input::Up], 0);
+        assert_eq!(a.engine.pick_next(p, None), None);
         a.update(&[Input::Down(p), Input::Down(p)], 0);
         assert!(a.engine.won());
         assert!(a.engine.frame().is_empty());
@@ -2204,6 +6027,24 @@ mod tests {
         assert!(Engine::new(scene).is_err());
     }
     #[test]
+    fn triangle_nested_click() {
+        let scene = Scene::parse(br##"{"version":1,"background":"#000000","objects":[
+            {"id":"base","shape":"rect","pos":{"x":100,"y":100},"size":{"x":90,"y":90},"color":"#123456"},
+            {"id":"rear","shape":"rect","pos":{"x":10,"y":10},"parent":"base","size":{"x":5,"y":6},"color":"#FFFFFF","on_click":"collect rear"},
+            {"id":"top","shape":"triangle","pos":{"x":10,"y":10},"parent":"base","size":{"x":5,"y":6},"color":"#FFFF00","on_click":"collect top"}
+        ]}"##).unwrap();
+        let mut studio = Studio::new(scene).unwrap();
+        let apex = Point { x: 112, y: 110 };
+        studio.update(&[Input::Down(apex), Input::Up], 0);
+        assert_eq!(studio.selected, Some(2));
+        studio.update(&[Input::Key(32), Input::Down(apex), Input::Up], 0);
+        assert_eq!(studio.engine.score(), (1, 2));
+        assert_eq!(studio.engine.active_position("top"), None);
+        assert_eq!(studio.engine.pick(apex), Some(1));
+        studio.update(&[Input::Down(apex), Input::Up], 0);
+        assert!(studio.engine.won());
+    }
+    #[test]
     fn finish_game_in_studio_and_player() {
         let mut a =
             Studio::new(Scene::parse(include_bytes!("../../../examples/fireflies.json")).unwrap())
@@ -2214,7 +6055,7 @@ mod tests {
         let snapshot = |e: &Engine| {
             e.frame()
                 .iter()
-                .map(|s| (s.pos, s.size, s.shape, s.rgb))
+                .map(|s| (s.pos, s.size, s.shape.clone(), s.rgb))
                 .collect::<Vec<_>>()
         };
         let start = snapshot(&player);
@@ -2284,7 +6125,7 @@ mod tests {
         let snapshot = |e: &Engine| {
             e.frame()
                 .iter()
-                .map(|s| (s.pos, s.size, s.shape, s.rgb))
+                .map(|s| (s.pos, s.size, s.shape.clone(), s.rgb))
                 .collect::<Vec<_>>()
         };
         let initial = snapshot(&player);
@@ -2366,6 +6207,141 @@ mod tests {
         assert_eq!(s.engine.world_pos(2), Some(Point { x: 874, y: 514 }));
         assert_eq!(s.engine.pick(Point { x: 879, y: 519 }), Some(2));
         assert!(!s.update(&[Input::Undo], 0).dirty);
+    }
+    #[test]
+    fn shift_click_keeps_target_assignment() {
+        let mut s = balloon();
+        let sun = Point { x: 740, y: 110 };
+        let envelope = Point { x: 116, y: 173 };
+        for key in [53, 80] {
+            s.update(
+                &[
+                    Input::Down(sun),
+                    Input::Up,
+                    Input::Key(key),
+                    Input::ShiftDown(envelope),
+                    Input::Up,
+                ],
+                0,
+            );
+            assert_eq!(s.selected, Some(0));
+            assert!(s.drag.is_none());
+        }
+        assert_eq!(
+            s.source.objects[0].on_click.as_deref(),
+            Some("play envelope")
+        );
+        assert_eq!(s.source.objects[0].parent.as_deref(), Some("envelope"));
+    }
+    #[test]
+    fn rename_dialog_edit_history() {
+        let mut s = balloon();
+        assert!(s.rename_with(|_| panic!()).is_err());
+        s.select_layer(15).unwrap();
+        s.bind_key(Some(Arrow::Left)).unwrap();
+        s.recovered = true;
+        let before = s.source.clone();
+        let history = s.undo.len();
+        s.rename_with(|old| {
+            assert_eq!(old, "envelope");
+            Ok(None)
+        })
+        .unwrap();
+        s.rename_with(|old| Ok(Some(old.into()))).unwrap();
+        for bad in ["stripe", "x-y", "é", "line\nnext", "", &"x".repeat(65)] {
+            assert!(s.rename_with(|_| Ok(Some(bad.into()))).is_err());
+        }
+        assert!(s.rename_with(|_| Err("dialog".into())).is_err());
+        assert!(s.source == before && s.undo.len() == history && s.recovered);
+        s.rename_with(|_| Ok(Some("Red_2".into()))).unwrap();
+        assert_eq!(s.selected, Some(15));
+        assert_eq!(s.undo.len(), history + 1);
+        let renamed = s.source.clone();
+        assert_eq!(renamed.objects[15].key, Some(Arrow::Left));
+        assert_eq!(
+            renamed.objects[15].on_click.as_deref(),
+            Some("toggle Red_2")
+        );
+        assert_eq!(renamed.objects[16].parent.as_deref(), Some("Red_2"));
+        s.handle(&Input::Undo).unwrap();
+        assert!(s.source == before);
+        s.rename_with(|_| Ok(None)).unwrap();
+        s.handle(&Input::Redo).unwrap();
+        assert!(s.source == renamed);
+        let dir = capture_dir();
+        let json = dir.join("new.json");
+        let export = dir.join("new.vplay");
+        s.save_to(&json, false).unwrap();
+        s.save_to(&export, true).unwrap();
+        assert!(Scene::read(&json).unwrap() == renamed);
+        let mut player = Engine::new(Scene::read(&export).unwrap()).unwrap();
+        player.press(Arrow::Left);
+        player.advance(4100);
+        assert_eq!(
+            player.active_position("Red_2"),
+            Some(Point { x: 100, y: 82 })
+        );
+        s.update(&[Input::Key(32), Input::Key(113)], 0);
+        assert!(s.preview && s.rename_with(|_| panic!()).is_err() && s.source == renamed);
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+    #[test]
+    fn rename_size_limit_is_atomic() {
+        let mut s = balloon();
+        let mut bytes = Vec::new();
+        s.source.write_to(&mut bytes).unwrap();
+        s.source.objects[15]
+            .on_click
+            .as_mut()
+            .unwrap()
+            .push_str(&" ".repeat(2_000_000 - bytes.len()));
+        s.source.write_to(&mut std::io::sink()).unwrap();
+        s.selected = Some(15);
+        let before = s.source.clone();
+        assert!(
+            s.rename_selected("longer_envelope")
+                .unwrap_err()
+                .contains("2 MB")
+        );
+        assert!(s.source == before && s.undo.is_empty());
+    }
+    #[test]
+    fn select_through_nested_shapes() {
+        let mut s = balloon();
+        let scene = s.source.clone();
+        let p = Point { x: 185, y: 173 };
+        let next = Input::ShiftDown(p);
+        for id in ["panel", "stripe", "envelope", "panel"] {
+            let frame = s.update(&[next, Input::Up], 0);
+            assert_eq!(s.source.objects[s.selected.unwrap()].id, id);
+            assert!(frame.status.contains(id));
+        }
+        let edge = Point { x: 166, y: 100 };
+        // The point lies inside the panel bounds but outside its ellipse.
+        s.update(&[Input::ShiftDown(edge), Input::Up], 0);
+        assert_eq!(s.source.objects[s.selected.unwrap()].id, "stripe");
+        s.update(&[Input::ShiftDown(Point { x: 0, y: 0 }), Input::Up], 0);
+        assert!(s.selected.is_none() && s.undo.is_empty() && s.source == scene);
+        s.update(
+            &[
+                Input::Down(p),
+                Input::Up,
+                next,
+                Input::Drag(Point { x: 188, y: 175 }),
+                Input::Drag(Point { x: 190, y: 183 }),
+                Input::Up,
+            ],
+            0,
+        );
+        let i = s.selected.unwrap();
+        assert_eq!(s.source.objects[i].id, "stripe");
+        assert_eq!(s.source.objects[i].pos, Point { x: 43, y: 10 });
+        assert_eq!(s.undo.len(), 1);
+        s.update(&[Input::Undo], 0);
+        assert!(s.source == scene && s.selected == Some(i));
+        s.update(&[next, Input::Up, Input::Redo], 0);
+        assert_eq!(s.selected, Some(i));
+        assert_eq!(s.engine.world_pos(i), Some(Point { x: 143, y: 92 }));
     }
     #[test]
     fn parent_edit_and_restore() {
@@ -2471,6 +6447,65 @@ mod tests {
         Studio::new(Scene::parse(DEMO).unwrap()).unwrap()
     }
     #[test]
+    fn recovery_warning_keeps_live_watch() {
+        let mut s = flight()
+            .with_controller(std::path::Path::new("../../examples/tickets.vts"))
+            .unwrap();
+        s.selected = Some(0);
+        assert!(
+            s.update(&[Input::Key(67), Input::Key(32), Input::Key(89)], 0)
+                .dirty
+        );
+        assert!(s.recovery_warning("denied").contains("tickets:int = 0"));
+        s.update(
+            &[
+                Input::Down(Point { x: 740, y: 110 }),
+                Input::Up,
+                Input::Key(70),
+            ],
+            0,
+        );
+        let warning = s.recovery_warning("denied");
+        for expected in ["tickets:int = 1", "Recovery failed", "Press S", "PAUSED"] {
+            assert!(warning.contains(expected), "{warning}");
+        }
+        s.controller_path = Some("../../examples/empty.json".into());
+        s.update(&[Input::Key(116)], 0);
+        let error = s.recovery_warning("denied");
+        assert!(
+            error.contains("Reload failed")
+                && error.contains("Press S")
+                && !error.contains("tickets:int")
+        );
+        assert_eq!(s.watch, Some(0));
+    }
+    #[test]
+    fn recovery_warning_tracks_inspection() {
+        let scene = Scene::parse(include_bytes!("../../../examples/orbit.json")).unwrap();
+        let mut s = Studio::new(scene).unwrap();
+        let i = s
+            .source
+            .objects
+            .iter()
+            .position(|o| o.id == "probe")
+            .unwrap();
+        s.select_layer(i).unwrap();
+        s.set_weights(vec![1, 2, 1, 2]).unwrap();
+        for (event, n, ms) in [
+            (Input::ShiftKey(66), 3, 3200),
+            (Input::Key(76), 1, 800),
+            (Input::Key(74), 3, 3200),
+        ] {
+            assert!(s.update(&[event], 5000).dirty);
+            let status = s.recovery_warning("access denied");
+            assert!(status.contains(&format!("Stop {n}")), "{status}");
+            assert!(status.contains(&format!("{ms} ms")) && status.contains("PAUSED"));
+            assert!(status.contains("Recovery failed") && status.contains("Press S"));
+        }
+        s.handle(&Input::Key(78)).unwrap();
+        assert!(!s.recovery_warning("access denied").contains("Stop "));
+    }
+    #[test]
     fn recovery_warning_preserves_preview_state() {
         for game in [false, true] {
             let mut s =
@@ -2486,6 +6521,7 @@ mod tests {
             assert!(warning.contains("PAUSED") && warning.contains("Recovery failed"));
             if game {
                 assert!(warning.contains("0/1") && warning.contains("0.10 s"));
+                assert!(warning.contains("100 ms"));
             } else {
                 assert!(warning.contains("100 ms"));
             }
@@ -2521,6 +6557,453 @@ mod tests {
         assert!(s.engine.won() && s.source == source && s.undo.len() == edits);
     }
     #[test]
+    fn browse_and_edit_inspected_destination() {
+        let mut scene = Scene::parse(include_bytes!("../../../examples/orbit.json")).unwrap();
+        let i = scene.objects.iter().position(|o| o.id == "probe").unwrap();
+        scene.objects[i].motion.as_mut().unwrap().weights = vec![1, 2, 1, 2];
+        let mut s = Studio::new(scene.clone()).unwrap();
+        s.select_layer(i).unwrap();
+        s.handle(&Input::ShiftKey(37)).unwrap();
+        s.handle(&Input::Undo).unwrap();
+        let [prev, next, space] = [74, 76, 32].map(Input::Key);
+        for (event, index, ms) in [
+            (Input::ShiftKey(66), 2, 3200),
+            (next, 0, 800),
+            (prev, 2, 3200),
+            (prev, 1, 2400),
+        ] {
+            let f = s.update(&[event], 7777);
+            assert!(s.paused && s.preview && !f.dirty && f.path.is_none());
+            assert!(
+                f.status.contains(&format!("Stop {}", index + 1))
+                    && f.status.contains(&format!("{ms} ms"))
+            );
+            assert_eq!(s.inspected_stop, Some(index));
+            let mut expected = load(&scene).unwrap();
+            expected.advance(ms);
+            assert_eq!(s.engine.elapsed_ms(), ms);
+            for j in 0..scene.objects.len() {
+                assert_eq!(s.engine.world_pos(j), expected.world_pos(j));
+            }
+        }
+        let f = s.update(
+            &[
+                Input::Down(Point { x: 756, y: 270 }),
+                Input::Up,
+                Input::ShiftKey(8),
+                Input::Undo,
+                Input::Redo,
+                space,
+            ],
+            500,
+        );
+        assert_eq!(f.active_point, Some(Point { x: 756, y: 270 }));
+        assert!(s.source == scene && s.undo.is_empty() && s.redo.len() == 1);
+        let p = Point { x: 600, y: 180 };
+        s.update(&[Input::Target(p), Input::Up], 0);
+        let mut edited = scene.clone();
+        edited.objects[i].motion.as_mut().unwrap().waypoints[0] = Point { x: 456, y: -90 };
+        assert!(s.source == edited && s.undo.len() == 1);
+        s.handle(&Input::Undo).unwrap();
+        assert!(s.source == scene);
+    }
+    #[test]
+    fn browse_transport_and_single_stop() {
+        let scene = Scene::parse(include_bytes!("../../../examples/ball.json")).unwrap();
+        let mut s = Studio::new(scene).unwrap();
+        s.select_layer(0).unwrap();
+        let inspect = Input::ShiftKey(66);
+        let [prev, next, space] = [74, 76, 32].map(Input::Key);
+        s.update(&[space, Input::Key(70), next, prev], 0);
+        assert!(s.paused && s.inspected_stop.is_none() && s.engine.elapsed_ms() == 0);
+        s.handle(&space).unwrap();
+        for command in [
+            Input::Key(66),
+            Input::Key(70),
+            Input::Key(78),
+            Input::Key(82),
+            Input::SeekTenth(2),
+        ] {
+            s.update(&[inspect, next, prev], 5999);
+            assert_eq!(s.engine.elapsed_ms(), 1200);
+            assert_eq!(s.inspected_stop, Some(0));
+            s.update(&[command, next, prev, space], 0);
+            assert!(!s.preview && s.inspected_stop.is_none() && s.active_stop.is_none());
+        }
+    }
+    #[test]
+    fn unreachable_stop_keeps_current_preview() {
+        let mut s = Studio::new(Scene::parse(EMPTY).unwrap()).unwrap();
+        s.update(&[Input::Key(50), Input::Key(71), Input::Key(65)], 0);
+        s.edit_motion(|m| {
+            m.period_ms = 3000;
+            m.waypoints.push(Point { x: 130, y: 0 });
+        })
+        .unwrap();
+        s.set_limit(Some(2000)).unwrap();
+        s.choose_stop(1).unwrap();
+        s.handle(&Input::ShiftKey(66)).unwrap();
+        let start = s.engine.world_pos(0);
+        let f = s.update(&[Input::Key(76)], 5000);
+        assert!(f.status.contains("before the round ends") && f.status.contains("Stop 1"));
+        assert_eq!(s.engine.world_pos(0), start);
+        assert!(s.paused && s.engine.elapsed_ms() == 1000);
+        s.handle(&Input::Key(32)).unwrap();
+        assert_eq!(s.active_stop, Some(0));
+    }
+    #[test]
+    fn inspect_weighted_stop_and_history() {
+        let mut scene = Scene::parse(include_bytes!("../../../examples/orbit.json")).unwrap();
+        let i = scene.objects.iter().position(|o| o.id == "probe").unwrap();
+        scene.objects[i].motion.as_mut().unwrap().weights = vec![1, 2, 1, 2];
+        let mut s = Studio::new(scene.clone()).unwrap();
+        let inspect = Input::ShiftKey(66);
+        assert!(s.handle(&inspect).is_err());
+        s.select_layer(i).unwrap();
+        s.handle(&Input::ShiftKey(37)).unwrap();
+        s.handle(&Input::Undo).unwrap();
+        for (key, ms, x, y) in [
+            (None, 3200, 426, 421),
+            (Some(76), 800, 426, 71),
+            (Some(74), 2400, 732, 246),
+        ] {
+            if let Some(key) = key {
+                s.handle(&Input::Key(key)).unwrap();
+            }
+            let frame = s.update(
+                &[
+                    inspect,
+                    Input::Down(Point {
+                        x: x + 24,
+                        y: y + 24,
+                    }),
+                ],
+                9999,
+            );
+            assert!(s.preview && s.paused && !frame.dirty && frame.path.is_none());
+            assert_eq!(s.engine.elapsed_ms(), ms);
+            assert_eq!(s.engine.world_pos(i), Some(Point { x, y }));
+            assert!(frame.status.contains(&format!("{ms} ms")));
+            s.update(&[Input::Key(78), inspect], 999);
+            assert_eq!(s.engine.elapsed_ms(), ms + 100);
+            let mut expected = load(&scene).unwrap();
+            expected.advance(ms + 100);
+            assert_eq!(s.engine.world_pos(i), expected.world_pos(i));
+            s.handle(&Input::Key(32)).unwrap();
+            assert!(s.source == scene && s.selected == Some(i) && s.undo.is_empty());
+        }
+        s.handle(&Input::Redo).unwrap();
+        assert_eq!(s.source.objects[i].pos.x, 119);
+    }
+    #[test]
+    fn inspect_nested_stop_and_rounding() {
+        let mut scene = Scene::parse(include_bytes!("../../../examples/balloon.json")).unwrap();
+        let i = scene.objects.iter().position(|o| o.id == "basket").unwrap();
+        let parent = scene
+            .objects
+            .iter()
+            .position(|o| o.id == "envelope")
+            .unwrap();
+        let inspect = Input::ShiftKey(66);
+        for (period, ms) in [(1600, 800), (1601, 801), (101, 51)] {
+            scene.objects[i].motion.as_mut().unwrap().period_ms = period;
+            let mut s = Studio::new(scene.clone()).unwrap();
+            s.select_layer(i).unwrap();
+            s.update(&[inspect], 1200);
+            assert_eq!(s.engine.elapsed_ms(), ms);
+            let mut expected = load(&scene).unwrap();
+            expected.advance(ms);
+            assert_eq!(s.engine.world_pos(i), expected.world_pos(i));
+            assert_eq!(
+                s.engine.world_pos(i),
+                Some(
+                    expected
+                        .world_pos(parent)
+                        .unwrap()
+                        .offset(Point { x: 50, y: 216 })
+                )
+            );
+        }
+    }
+    #[test]
+    fn inspect_stop_limits() {
+        let mut scene = Scene::parse(include_bytes!("../../../examples/ball.json")).unwrap();
+        let inspect = Input::ShiftKey(66);
+        let mut s = Studio::new(scene.clone()).unwrap();
+        s.select_layer(1).unwrap();
+        assert!(s.handle(&inspect).is_err());
+        s.select_layer(0).unwrap();
+        s.handle(&Input::Key(65)).unwrap();
+        assert!(s.handle(&inspect).is_err() && !s.preview);
+        let m = scene.objects[0].motion.as_mut().unwrap();
+        m.waypoints = vec![Point::default(); 15];
+        m.weights = vec![100; 17];
+        m.weights[0] = 1;
+        m.weights[16] = 1;
+        m.period_ms = 100;
+        let mut s = Studio::new(scene.clone()).unwrap();
+        s.select_layer(0).unwrap();
+        for n in [1, 16] {
+            s.choose_stop(n).unwrap();
+            assert!(s.handle(&inspect).is_err());
+            assert!(!s.preview && s.active_stop == Some(n - 1) && s.source == scene);
+        }
+        s.edit_motion(|m| {
+            m.period_ms = 3_600_000;
+            m.weights = vec![100; 17]
+        })
+        .unwrap();
+        s.handle(&inspect).unwrap();
+        assert_eq!(s.engine.elapsed_ms(), 3_388_235);
+    }
+    #[test]
+    fn inspect_stop_deadline() {
+        let mut s = Studio::new(Scene::parse(EMPTY).unwrap()).unwrap();
+        s.update(&[Input::Key(50), Input::Key(71), Input::Key(65)], 0);
+        s.edit_motion(|m| m.period_ms = 2400).unwrap();
+        for deadline in [1199, 1200] {
+            s.set_limit(Some(deadline)).unwrap();
+            assert!(s.handle(&Input::ShiftKey(66)).is_err());
+            assert!(!s.preview && s.engine.elapsed_ms() == 0);
+        }
+        s.set_limit(Some(1201)).unwrap();
+        s.update(&[Input::ShiftKey(66)], 5000);
+        assert!(s.preview && s.paused && s.engine.remaining_ms() == Some(1));
+    }
+    #[test]
+    fn destination_markers() {
+        use Input::{InspectDestination, Key};
+        let mut scene = Scene::parse(include_bytes!("../../../examples/orbit.json")).unwrap();
+        let i = scene.objects.iter().position(|o| o.id == "probe").unwrap();
+        let motion = scene.objects[i].motion.as_mut().unwrap();
+        motion.weights = vec![1, 2, 1, 2];
+        motion.period_ms = 4801;
+        let mut s = Studio::new(scene.clone()).unwrap();
+        s.select_layer(i).unwrap();
+        s.update(&[InspectDestination(1)], 0);
+        assert!(s.preview_timeline().is_none());
+        s.update(&[Key(32)], 0);
+        assert_eq!(
+            s.preview_timeline().unwrap().destinations,
+            [(0, 167), (1, 500), (2, 667)]
+        );
+        s.update(&[InspectDestination(1)], 9000);
+        assert!(s.paused && s.inspected_stop == Some(1));
+        assert_eq!(s.engine.elapsed_ms(), 2401);
+        s.update(&[Key(76)], 9000);
+        assert_eq!(s.engine.elapsed_ms(), 3201);
+        s.update(&[Key(74), Key(32)], 0);
+        assert!(!s.preview && s.active_stop == Some(1));
+        s.update(&[Input::ShiftKey(66)], 0);
+        assert_eq!(s.engine.elapsed_ms(), 2401);
+        assert!(s.source == scene && s.undo.is_empty());
+        s.update(&[Key(32)], 0);
+        s.selected = None;
+        s.update(&[Key(32)], 0);
+        assert!(s.preview_timeline().unwrap().destinations.is_empty());
+        scene.objects[i].motion.as_mut().unwrap().playing = false;
+        let mut s = Studio::new(scene).unwrap();
+        s.select_layer(i).unwrap();
+        s.update(&[Key(32)], 0);
+        assert!(s.preview_timeline().unwrap().destinations.is_empty());
+        let mut s = Studio::new(Scene::parse(EMPTY).unwrap()).unwrap();
+        s.update(&[Key(50), Key(71), Key(65)], 0);
+        s.edit_motion(|m| m.period_ms = 2400).unwrap();
+        for (deadline, expected) in [(1200, vec![]), (5000, vec![(0, 240)])] {
+            s.set_limit(Some(deadline)).unwrap();
+            s.update(&[Key(32)], 0);
+            assert_eq!(s.preview_timeline().unwrap().destinations, expected);
+            s.update(&[Key(32)], 0);
+        }
+    }
+
+    #[test]
+    fn timeline_nudge() {
+        use Input::{InspectDestination, Key, SeekPermille, ShiftKey};
+        let scene = Scene::parse(include_bytes!("../../../examples/orbit.json")).unwrap();
+        let mut s = Studio::new(scene.clone()).unwrap();
+        s.selected = scene.objects.iter().position(|o| o.id == "probe");
+        s.update(&[ShiftKey(188), Key(190)], 0);
+        assert!(!s.preview && s.undo.is_empty());
+        s.update(&[Key(32)], 0);
+        s.update(&[], 9603);
+        assert_eq!(s.engine.elapsed_ms(), 9603);
+        for (input, t) in [
+            (Key(188), 2),
+            (ShiftKey(188), 0),
+            (Key(190), 1),
+            (ShiftKey(190), 11),
+            (SeekPermille(1000), 4799),
+            (Key(190), 4799),
+        ] {
+            let frame = s.update(&[input], 9000);
+            assert!(s.paused && !frame.dirty);
+            assert_eq!(s.engine.elapsed_ms(), t);
+            let mut fresh = load(&scene).unwrap();
+            fresh.advance(t);
+            assert!(
+                frame
+                    .figures
+                    .iter()
+                    .map(|a| a.pos)
+                    .eq(fresh.frame().iter().map(|a| a.pos))
+            );
+        }
+        s.update(&[InspectDestination(0)], 0);
+        assert_eq!(s.inspected_stop, Some(0));
+        let t = s.engine.elapsed_ms();
+        s.update(&[Key(188)], 9000);
+        assert_eq!(s.engine.elapsed_ms(), t - 1);
+        assert!(s.inspected_stop.is_none());
+        s.update(&[Key(78)], 9000);
+        assert_eq!(s.engine.elapsed_ms(), t + 99);
+        assert!(s.source == scene && s.saved == scene && s.undo.is_empty());
+
+        let mut s = Studio::new(Scene::parse(EMPTY).unwrap()).unwrap();
+        s.update(&[Key(50), Key(71), Key(32)], 0);
+        s.update(&[Key(188)], 42);
+        assert!(!s.paused && s.engine.elapsed_ms() == 42);
+        s.update(&[Key(32), Key(65), Key(84), Key(32)], 0);
+        let before = s.source.clone();
+        let edits = s.undo.len();
+        s.update(&[Key(16), ShiftKey(190)], 42);
+        assert!(s.paused && s.engine.elapsed_ms() == 10);
+        s.update(&[Key(70)], 0);
+        s.update(&[], 90);
+        s.update(&[Input::Up, Key(190)], 30);
+        assert!(s.paused && s.engine.elapsed_ms() == 101);
+        s.update(&[Key(70)], 0);
+        s.update(
+            &[Input::Down(Point { x: 0, y: 0 }), Input::Up, Key(188)],
+            5000,
+        );
+        assert!(s.paused && s.engine.elapsed_ms() == 4999);
+        s.update(&[SeekPermille(1000), Key(188)], 9000);
+        assert!(!s.engine.finished() && s.engine.elapsed_ms() == 4999);
+        s.update(&[ShiftKey(190)], 9000);
+        assert!(s.engine.finished() && s.paused && s.engine.elapsed_ms() == 5000);
+        assert!(s.source == before && s.undo.len() == edits);
+    }
+    #[test]
+    fn scrub_preview() {
+        use Input::{Key, SeekPermille};
+        let mut scene = Scene::parse(include_bytes!("../../../examples/orbit.json")).unwrap();
+        let lens = scene.objects.iter().position(|o| o.id == "lens").unwrap();
+        scene.objects[lens].motion.as_mut().unwrap().period_ms = 2401;
+        let mut s = Studio::new(scene.clone()).unwrap();
+        s.selected = Some(lens);
+        s.update(&[SeekPermille(123)], 0);
+        assert_eq!(s.timeline_position(), None);
+        s.update(&[Key(32)], 0);
+        for (value, time) in [(1000, 2400), (123, 295), (500, 1200), (0, 0)] {
+            let frame = s.update(&[SeekPermille(value)], 9000);
+            assert_eq!(s.engine.elapsed_ms(), time);
+            assert_eq!(s.timeline_position(), Some(value));
+            assert!(s.paused && !frame.dirty);
+            let mut fresh = load(&scene).unwrap();
+            fresh.advance(time);
+            assert!(
+                frame
+                    .figures
+                    .iter()
+                    .map(|a| a.pos)
+                    .eq(fresh.frame().iter().map(|a| a.pos))
+            );
+        }
+        s.selected = None;
+        s.update(&[SeekPermille(333)], 0);
+        assert_eq!(s.engine.elapsed_ms(), 1598);
+        s.update(&[SeekPermille(1001)], 0);
+        assert_eq!(s.engine.elapsed_ms(), 1598);
+        s.update(&[Key(70)], 0);
+        s.update(&[], 4800);
+        assert_eq!(s.timeline_position(), Some(333));
+        assert!(s.source == scene && s.saved == scene && s.undo.is_empty());
+        let mut s = Studio::new(Scene::parse(EMPTY).unwrap()).unwrap();
+        s.update(&[Key(50), Key(71), Key(32)], 0);
+        assert_eq!(s.timeline_position(), None);
+        s.update(&[Key(32), Key(65), Key(84), Key(32)], 0);
+        let before = s.source.clone();
+        let edits = s.undo.len();
+        s.update(&[SeekPermille(1000)], 9000);
+        assert!(s.engine.finished() && s.paused);
+        assert_eq!(s.timeline_position(), Some(1000));
+        s.update(&[SeekPermille(127)], 9000);
+        assert!(!s.engine.finished() && s.paused);
+        assert_eq!(s.engine.elapsed_ms(), 635);
+        assert!(s.source == before && s.undo.len() == edits);
+    }
+    #[test]
+    fn seek_preview_motion() {
+        let mut scene = Scene::parse(include_bytes!("../../../examples/orbit.json")).unwrap();
+        let probe = scene.objects.iter().position(|o| o.id == "probe").unwrap();
+        let lens = scene.objects.iter().position(|o| o.id == "lens").unwrap();
+        scene.objects[probe].motion.as_mut().unwrap().weights = vec![1, 2, 1, 2];
+        scene.objects[lens].motion.as_mut().unwrap().period_ms = 2401;
+        let mut s = Studio::new(scene.clone()).unwrap();
+        s.selected = Some(lens);
+        s.update(&[Input::SeekTenth(5)], 0);
+        assert!(!s.preview && !s.paused && s.selected == Some(lens));
+        s.update(&[Input::Key(32)], 500);
+        for (selected, digit, ms) in [
+            (Some(lens), 9, 2160),
+            (Some(0), 5, 2400),
+            (None, 1, 480),
+            (Some(probe), 0, 0),
+        ] {
+            s.selected = selected;
+            let frame = s.update(&[Input::SeekTenth(digit)], 9000);
+            let mut fresh = load(&scene).unwrap();
+            fresh.advance(ms);
+            assert_eq!(s.engine.elapsed_ms(), ms);
+            assert!(s.paused && !frame.dirty && frame.status.contains(&format!("{ms} ms")));
+            assert_eq!(frame.figures.len(), fresh.frame().len());
+            for (a, b) in frame.figures.iter().zip(fresh.frame()) {
+                assert_eq!(a.pos, b.pos);
+            }
+        }
+        s.update(&[Input::SeekTenth(5), Input::Key(70)], 999);
+        s.update(&[], 7);
+        assert_eq!(s.engine.elapsed_ms(), 2407);
+        assert!(s.undo.is_empty() && s.redo.is_empty() && s.source == scene && s.saved == scene);
+    }
+    #[test]
+    fn seek_preview_game() {
+        let mut s =
+            Studio::new(Scene::parse(include_bytes!("../../../examples/empty.json")).unwrap())
+                .unwrap();
+        s.update(&[Input::Key(50), Input::Key(71), Input::Key(32)], 0);
+        let click = Input::Down(Point { x: 450, y: 270 });
+        s.update(&[click], 0);
+        assert!(s.engine.won());
+        let f = s.update(&[Input::SeekTenth(1)], 0);
+        assert!(s.engine.won() && f.status.contains("No motion"));
+        s.update(
+            &[
+                Input::Key(32),
+                Input::Key(65),
+                Input::Key(84),
+                Input::Key(32),
+            ],
+            0,
+        );
+        let edits = s.undo.len();
+        let original = s.source.clone();
+        s.update(&[], 6000);
+        assert!(s.engine.finished());
+        let frame = s.update(&[Input::SeekTenth(9), click], 8000);
+        assert!(s.paused && !s.engine.finished() && frame.dirty);
+        assert!(frame.status.contains("4500 ms") && frame.status.contains("0/1"));
+        let warning = s.recovery_warning("access denied");
+        for expected in ["PAUSED", "0/1", "4500 ms", "Recovery failed"] {
+            assert!(warning.contains(expected), "{warning}");
+        }
+        s.update(&[Input::Key(70)], 999);
+        s.update(&[], 500);
+        assert!(s.engine.finished() && !s.engine.won());
+        assert!(s.source == original && s.undo.len() == edits);
+    }
+    #[test]
     fn step_weighted_preview() {
         let mut scene = Scene::parse(include_bytes!("../../../examples/orbit.json")).unwrap();
         let i = scene.objects.iter().position(|o| o.id == "probe").unwrap();
@@ -2547,6 +7030,7 @@ mod tests {
                 .unwrap();
         let click = Input::Down(Point { x: 450, y: 270 });
         s.update(&[Input::Key(50), Input::Key(71), Input::Key(32)], 230);
+        assert!(s.handle(&Input::ShiftKey(86)).is_err());
         s.update(&[Input::Key(70), click], 900);
         let f = s.update(&[click], 900);
         assert!(f.status.contains("0/1") && f.status.contains("PAUSED") && f.dirty);
@@ -2598,7 +7082,7 @@ mod tests {
             let snapshot = |e: &Engine| {
                 e.frame()
                     .iter()
-                    .map(|s| (s.pos, s.size, s.shape, s.rgb))
+                    .map(|s| (s.pos, s.size, s.shape.clone(), s.rgb))
                     .collect::<Vec<_>>()
             };
             assert_eq!(snapshot(&app.engine), snapshot(&player));

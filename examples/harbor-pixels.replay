@@ -1,0 +1,11 @@
+pixel 540 140 F8E5BB
+pixel 460 260 CF4A36
+pixel 340 260 F8E5BB
+pixel 410 363 21384F
+pixel 500 230 CF4A36
+click 460 260
+pixel 460 260 F8E5BB
+pixel 340 260 CF4A36
+pixel 300 230 CF4A36
+restart
+pixel 460 260 CF4A36

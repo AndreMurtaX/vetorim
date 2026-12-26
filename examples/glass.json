@@ -1,0 +1,8 @@
+{
+  "version": 1,
+  "background": "#14283C",
+  "objects": [
+    {"id":"pane","shape":"rect","pos":{"x":200,"y":100},"size":{"x":300,"y":300},"color":"#DC8C50","opacity":60},
+    {"id":"glint","parent":"pane","shape":"ellipse","pos":{"x":160,"y":20},"size":{"x":300,"y":300},"color":"#DC8C50","opacity":50}
+  ]
+}

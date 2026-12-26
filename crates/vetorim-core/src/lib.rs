@@ -1,4 +1,8 @@
 use serde::{Deserialize, Serialize};
+mod affine;
+mod path;
+pub use affine::{Affine, Bounds};
+pub use path::{ClosedPath, Knot, PathPart};
 pub const WIDTH: i32 = 900;
 pub const HEIGHT: i32 = 540;
 pub type Id = String;
@@ -16,14 +20,42 @@ impl Point {
         }
     }
 }
-#[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq)]
-#[serde(rename_all = "lowercase", try_from = "String")]
+#[derive(Clone, Debug, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
 pub enum Shape {
+    Path(ClosedPath),
     Rect,
     Ellipse,
     Triangle,
     Diamond,
     Star,
+}
+
+impl<'de> Deserialize<'de> for Shape {
+    fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        use serde::de::{Error, MapAccess, Visitor};
+        struct ReadShape;
+        impl<'de> Visitor<'de> for ReadShape {
+            type Value = Shape;
+            fn expecting(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                f.write_str("a primitive shape name or a path object")
+            }
+            fn visit_str<E: Error>(self, name: &str) -> Result<Shape, E> {
+                Shape::try_from(name.to_owned()).map_err(E::custom)
+            }
+            fn visit_map<M: MapAccess<'de>>(self, mut map: M) -> Result<Shape, M::Error> {
+                if map.next_key::<String>()?.as_deref() != Some("path") {
+                    return Err(M::Error::custom("Expected path shape"));
+                }
+                let path = map.next_value()?;
+                if map.next_key::<String>()?.is_some() {
+                    return Err(M::Error::custom("Unexpected path property"));
+                }
+                Ok(Shape::Path(path))
+            }
+        }
+        d.deserialize_any(ReadShape)
+    }
 }
 
 impl TryFrom<String> for Shape {
@@ -41,8 +73,9 @@ impl TryFrom<String> for Shape {
 }
 impl Shape {
     /// Normalized clockwise contours for the polygon tools.
-    pub fn contour(self) -> &'static [(f64, f64)] {
+    pub fn contour(&self) -> &[(f64, f64)] {
         match self {
+            Shape::Path(path) => path.contour(),
             Shape::Diamond => &[(0.5, 0.), (1., 0.5), (0.5, 1.), (0., 0.5)],
             Shape::Star => &[
                 (0.5, 0.),

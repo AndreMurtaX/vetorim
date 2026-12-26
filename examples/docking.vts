@@ -1,0 +1,40 @@
+public class Docking {
+    public var sun:Sprite;
+    public var panel:Sprite;
+    public var envelope:MovieClip;
+    public var basket:MovieClip;
+    public var peak0:Sprite;
+    private var landings:int = 0;
+
+    public function Docking() {
+        sun.addEventListener(MouseEvent.CLICK, land);
+        sun.bindKey(Keyboard.UP);
+        envelope.addEventListener(MouseEvent.CLICK, east);
+        envelope.bindKey(Keyboard.RIGHT);
+        basket.addEventListener(MouseEvent.CLICK, west);
+        basket.bindKey(Keyboard.LEFT);
+        peak0.addEventListener(MouseEvent.CLICK, reveal);
+        peak0.bindKey(Keyboard.DOWN);
+    }
+
+    private function land(event:MouseEvent):void {
+        if (sun.hitTestObject(panel)) {
+            landings++;
+            envelope.pause();
+            basket.pause();
+            sun.visible = false;
+        }
+    }
+
+    private function east(event:MouseEvent):void {
+        envelope.moveBy(47, 0);
+    }
+
+    private function west(event:MouseEvent):void {
+        envelope.moveBy(-47, 0);
+    }
+
+    private function reveal(event:MouseEvent):void {
+        envelope.visible = !envelope.visible;
+    }
+}

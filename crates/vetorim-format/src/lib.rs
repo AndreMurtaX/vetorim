@@ -1,3 +1,95 @@
+pub mod web;
+
+/// Resolve an explicit scripted project. Ordinary drawing inputs never auto-load a script.
+pub fn project_files(path: &Path) -> Result<Option<[std::path::PathBuf; 2]>, String> {
+    project_files_with(path, link_count)
+}
+
+#[cfg(unix)]
+fn link_count(_: &Path, meta: &std::fs::Metadata) -> Result<u64, String> {
+    Ok(std::os::unix::fs::MetadataExt::nlink(meta))
+}
+#[cfg(not(any(unix, windows)))]
+fn link_count(_: &Path, _: &std::fs::Metadata) -> Result<u64, String> {
+    Err("Project link checks unavailable".into())
+}
+#[cfg(windows)]
+fn link_count(path: &Path, _: &std::fs::Metadata) -> Result<u64, String> {
+    use std::os::windows::io::AsRawHandle;
+    use windows_sys::Win32::Storage::FileSystem::{
+        BY_HANDLE_FILE_INFORMATION, GetFileInformationByHandle,
+    };
+    let file = File::open(path).map_err(|e| e.to_string())?;
+    let mut info = BY_HANDLE_FILE_INFORMATION::default();
+    // SAFETY: file owns a live handle and info is writable for the duration of the call.
+    if unsafe { GetFileInformationByHandle(file.as_raw_handle(), &mut info) } == 0 {
+        return Err(std::io::Error::last_os_error().to_string());
+    }
+    Ok(u64::from(info.nNumberOfLinks))
+}
+
+fn project_files_with(
+    path: &Path,
+    count: impl Fn(&Path, &std::fs::Metadata) -> Result<u64, String>,
+) -> Result<Option<[std::path::PathBuf; 2]>, String> {
+    if !path
+        .extension()
+        .is_some_and(|e| e.eq_ignore_ascii_case("vproj"))
+    {
+        return Ok(None);
+    }
+    let check = |path: &Path, directory: bool| -> Result<(), String> {
+        let meta =
+            std::fs::symlink_metadata(path).map_err(|e| format!("{}: {e}", path.display()))?;
+        #[cfg(windows)]
+        {
+            use std::os::windows::fs::MetadataExt;
+            if meta.file_attributes() & 0x400 != 0 {
+                return Err(format!("Project reparse point: {}", path.display()));
+            }
+        }
+        if !(if directory {
+            meta.is_dir()
+        } else {
+            meta.is_file()
+        }) {
+            return Err(format!("Invalid project entry: {}", path.display()));
+        }
+        if !directory && count(path, &meta)? != 1 {
+            return Err(format!("Hard-linked project member: {}", path.display()));
+        }
+        Ok(())
+    };
+    // Remove a trailing separator before checking the directory entry itself.
+    let path: std::path::PathBuf = path.components().collect();
+    check(&path, true)?;
+    let members = [path.join("scene.json"), path.join("controller.vts")];
+    for file in &members {
+        check(file, false)?;
+    }
+    Ok(Some(members))
+}
+
+#[test]
+fn linked_members_rejected_before_resolving_project() {
+    let folder = std::env::temp_dir().join(format!("vetorim-links-{}.vproj", std::process::id()));
+    std::fs::create_dir(&folder).unwrap();
+    let names = ["scene.json", "controller.vts"];
+    for name in names {
+        File::create_new(folder.join(name)).unwrap();
+    }
+    for name in names {
+        let result = project_files_with(&folder, |path, _| {
+            Ok(if path.ends_with(name) { 2 } else { 1 })
+        });
+        assert!(result.unwrap_err().contains(name));
+    }
+    for name in names {
+        std::fs::remove_file(folder.join(name)).unwrap();
+    }
+    std::fs::remove_dir(folder).unwrap();
+}
+
 use serde::{Deserialize, Serialize};
 use std::{
     collections::HashSet,
@@ -6,7 +98,8 @@ use std::{
     path::Path,
 };
 use vetorim_bytecode::{Op, Program};
-pub use vetorim_core::{Arrow, Easing, Point, Shape};
+pub const FRAME_MS: u64 = Program::FRAME_MS as u64;
+pub use vetorim_core::{Arrow, ClosedPath, Easing, Knot, PathPart, Point, Shape};
 #[derive(Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
 pub struct Scene {
@@ -14,12 +107,20 @@ pub struct Scene {
     pub background: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub time_limit_ms: Option<u32>,
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "read_goal"
+    )]
+    pub collection_goal: Option<u16>,
     pub objects: Vec<Object>,
 }
 #[derive(Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
 pub struct Object {
     pub id: String,
+    #[serde(default = "opaque", skip_serializing_if = "is_opaque")]
+    pub opacity: u8,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub parent: Option<String>,
     pub shape: Shape,
@@ -52,6 +153,25 @@ pub struct Motion {
     pub period_ms: u32,
     pub playing: bool,
 }
+fn opaque() -> u8 {
+    100
+}
+fn is_opaque(n: &u8) -> bool {
+    *n == 100
+}
+// Only an omitted field selects the dynamic all-target rule.
+fn read_goal<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result<Option<u16>, D::Error> {
+    u16::deserialize(deserializer).map(Some)
+}
+
+#[test]
+fn omitted_goal_is_distinct_from_null() {
+    let absent = br##"{"version":1,"background":"#123456","objects":[]}"##;
+    assert_eq!(Scene::parse(absent).unwrap().collection_goal, None);
+    let explicit = br##"{"version":1,"background":"#123456","objects":[],"collection_goal":null}"##;
+    assert!(Scene::parse(explicit).is_err());
+}
+
 fn read_weights<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result<Vec<u8>, D::Error> {
     let weights = Vec::<u8>::deserialize(deserializer)?;
     if weights.is_empty() {
@@ -82,11 +202,42 @@ pub fn valid_id(id: &str) -> bool {
 fn bounded(p: Point) -> bool {
     [p.x, p.y].iter().all(|n| (-10000..=10000).contains(n))
 }
+#[derive(Serialize)]
+pub struct CollectionControls {
+    pub required: usize,
+    pub arrows: Vec<Arrow>,
+    pub minimum_pointer_collections: usize,
+}
 impl Scene {
+    /// Static coverage of direct keyboard collection in a validated compiled scene.
+    pub fn collection_controls(&self) -> Option<CollectionControls> {
+        let count = self.collectible_count();
+        if count == 0 {
+            return None;
+        }
+        let required = self.collection_goal.map_or(count, usize::from);
+        let arrows: Vec<_> = self
+            .objects
+            .iter()
+            .filter(|o| o.code.as_ref().is_some_and(Program::is_collect))
+            .filter_map(|o| o.key)
+            .collect();
+        Some(CollectionControls {
+            required,
+            minimum_pointer_collections: required.saturating_sub(arrows.len()),
+            arrows,
+        })
+    }
+
     pub fn read(path: impl AsRef<Path>) -> Result<Self, String> {
+        Self::read_from(File::open(path).map_err(|e| e.to_string())?)
+    }
+    /// Apply the same size and encoding checks to an already opened source.
+    pub fn read_from(reader: impl Read) -> Result<Self, String> {
         let mut bytes = Vec::new();
-        File::open(path)
-            .and_then(|f| f.take(2_000_001).read_to_end(&mut bytes))
+        reader
+            .take(2_000_001)
+            .read_to_end(&mut bytes)
             .map_err(|e| e.to_string())?;
         if bytes.len() > 2_000_000 {
             return Err("file exceeds the 2 MB limit".into());
@@ -113,6 +264,49 @@ impl Scene {
             .and_then(|mut f| f.write_all(&data))
             .map_err(|e| e.to_string())
     }
+    /// Link externally supplied programs without coupling the document to a compiler.
+    pub fn link_controller(
+        &self,
+        compile: impl FnOnce(&[Object]) -> Result<std::collections::HashMap<String, Program>, String>,
+    ) -> Result<Self, String> {
+        self.link_script(|objects| {
+            Ok(vetorim_bytecode::ScriptBindings {
+                programs: compile(objects)?,
+                ..Default::default()
+            })
+        })
+    }
+
+    pub fn link_script(
+        &self,
+        compile: impl FnOnce(&[Object]) -> Result<vetorim_bytecode::ScriptBindings, String>,
+    ) -> Result<Self, String> {
+        if self.objects.len() > 512
+            || self
+                .objects
+                .iter()
+                .any(|o| o.code.is_some() || o.on_click.is_some())
+        {
+            return Err("Expected up to 512 visual objects without code or on_click".into());
+        }
+        let mut bindings = compile(&self.objects)?;
+        let mut linked = self.clone();
+        for o in &mut linked.objects {
+            o.code = bindings.programs.remove(&o.id);
+            if let Some(arrow) = bindings.arrows.remove(&o.id) {
+                if o.key.is_some() {
+                    return Err(format!("{}: key already set in drawing", o.id));
+                }
+                o.key = Some(arrow.parse()?);
+            }
+        }
+        if !bindings.programs.is_empty() || !bindings.arrows.is_empty() {
+            return Err("Unresolved controller binding".into());
+        }
+        linked.validate()?;
+        Ok(linked)
+    }
+
     pub fn compile(
         &self,
         compiler: impl Fn(&str) -> Result<Program, String>,
@@ -157,11 +351,146 @@ impl Scene {
             })
             .collect()
     }
+    /// Count collectible objects in a compiled scene.
+    pub fn collectible_count(&self) -> usize {
+        self.objects
+            .iter()
+            .filter(|o| o.code.as_ref().is_some_and(Program::is_collect))
+            .count()
+    }
+    /// Merge declarations from all linked listeners without exposing runtime state.
+    pub fn controller_flags(&self) -> Result<std::collections::BTreeMap<String, bool>, String> {
+        let mut result = std::collections::BTreeMap::new();
+        for flag in self
+            .objects
+            .iter()
+            .filter_map(|o| o.code.as_ref())
+            .flat_map(|p| p.flags())
+        {
+            if result
+                .insert(flag.name.clone(), flag.initial)
+                .is_some_and(|old| old != flag.initial)
+            {
+                return Err(format!("Conflicting initializer for {}", flag.name));
+            }
+            if result.len() > Program::FLAG_LIMIT {
+                return Err("Too many Boolean fields".into());
+            }
+        }
+        Ok(result)
+    }
+    pub fn controller_texts(&self) -> Result<std::collections::BTreeMap<String, String>, String> {
+        let mut values = std::collections::BTreeMap::new();
+        for field in self
+            .objects
+            .iter()
+            .filter_map(|o| o.code.as_ref())
+            .flat_map(|p| p.texts())
+        {
+            if values
+                .insert(field.name.clone(), field.initial.clone())
+                .is_some_and(|prev| prev != field.initial)
+                || values.len() > vetorim_bytecode::TEXT_FIELDS
+            {
+                return Err("Conflicting or excessive String fields".into());
+            }
+        }
+        Ok(values)
+    }
+    pub fn controller_numbers(&self) -> Result<std::collections::BTreeMap<String, f64>, String> {
+        let mut result = std::collections::BTreeMap::<String, f64>::new();
+        for field in self
+            .objects
+            .iter()
+            .filter_map(|o| o.code.as_ref())
+            .flat_map(|p| p.numbers())
+        {
+            let value = field.initial.value();
+            if result
+                .insert(field.name.clone(), value)
+                .is_some_and(|old| old.to_bits() != value.to_bits())
+            {
+                return Err(format!("Conflicting Number initializer for {}", field.name));
+            }
+            if result.len() > Program::NUMBER_LIMIT {
+                return Err("Too many Number fields".into());
+            }
+        }
+        Ok(result)
+    }
+    pub fn controller_counters(&self) -> Result<std::collections::BTreeMap<String, i32>, String> {
+        let mut result = std::collections::BTreeMap::new();
+        let mut visibility = std::collections::BTreeMap::new();
+        for counter in self
+            .objects
+            .iter()
+            .filter_map(|o| o.code.as_ref())
+            .flat_map(|p| p.counters())
+        {
+            if visibility
+                .insert(&counter.name, counter.public)
+                .is_some_and(|old| old != counter.public)
+            {
+                return Err(format!("Conflicting visibility for {}", counter.name));
+            }
+            if result
+                .insert(counter.name.clone(), counter.initial)
+                .is_some_and(|old| old != counter.initial)
+            {
+                return Err(format!("Conflicting initializer for {}", counter.name));
+            }
+            if result.len() > Program::COUNTER_LIMIT {
+                return Err("Too many int fields".into());
+            }
+        }
+        Ok(result)
+    }
     pub fn validate(&self) -> Result<(), String> {
         if self.version != 1 || self.objects.len() > 512 {
             return Err("expected version 1 and at most 512 objects".into());
         }
+        let samples: usize = self
+            .objects
+            .iter()
+            .map(|o| match &o.shape {
+                Shape::Path(path) => path.contour().len(),
+                _ => 0,
+            })
+            .sum();
+        if samples > 32768 {
+            return Err("Scene exceeds 32768 path samples".into());
+        }
+        let mut programs = self.objects.iter().filter_map(|o| o.code.as_ref());
+        if let Some(first) = programs.next() {
+            for p in programs {
+                if (!first.bounds().is_empty() || !p.bounds().is_empty())
+                    && (p.bounds() != first.bounds()
+                        || p.counters() != first.counters()
+                        || p.numbers() != first.numbers())
+                {
+                    return Err("Conflicting bounded array storage".into());
+                }
+            }
+        }
+        let flags = self.controller_flags()?;
+        let numbers = self.controller_numbers()?;
+        let texts = self.controller_texts()?;
+        if texts
+            .keys()
+            .any(|id| flags.contains_key(id) || numbers.contains_key(id))
+            || numbers.keys().any(|id| flags.contains_key(id))
+            || self.controller_counters()?.keys().any(|id| {
+                flags.contains_key(id) || numbers.contains_key(id) || texts.contains_key(id)
+            })
+        {
+            return Err("Conflicting controller field types".into());
+        }
         rgb(&self.background)?;
+        if let Some(goal) = self.collection_goal
+            && !(1..=self.collectible_count()).contains(&usize::from(goal))
+        {
+            return Err("Collection goal must be positive and no greater than the number of targets. Lower the goal or select all targets first.".into());
+        }
         if let Some(limit) = self.time_limit_ms {
             if !(100..=3_600_000).contains(&limit) {
                 return Err("Time limit must be 100 through 3600000 milliseconds".into());
@@ -174,6 +503,23 @@ impl Scene {
                 return Err("A time limit needs a collectible. Remove the limit before deleting the last target.".into());
             }
         }
+        if self
+            .objects
+            .iter()
+            .filter_map(|o| o.code.as_ref()?.interval())
+            .count()
+            > Program::TIMED_LIMIT
+        {
+            return Err("Maximum eight timed listeners".into());
+        }
+        // Button input state applies only to static layers with their own listener.
+        let button_target = |id: &str| {
+            self.objects.iter().any(|o| {
+                o.id == id
+                    && o.motion.is_none()
+                    && o.code.as_ref().is_some_and(|p| p.interval().is_none())
+            })
+        };
         let mut keys = HashSet::new();
         let mut ids = HashSet::new();
         for o in &self.objects {
@@ -181,6 +527,9 @@ impl Scene {
                 return Err(format!("invalid or duplicate ID: {}", o.id));
             }
             rgb(&o.color)?;
+            if o.opacity > 100 {
+                return Err(format!("{}: opacity must be 0 through 100", o.id));
+            }
             if !bounded(o.pos) || !bounded(o.size) || o.size.x <= 0 || o.size.y <= 0 {
                 return Err(format!("{}: invalid geometry", o.id));
             }
@@ -197,7 +546,7 @@ impl Scene {
                 if !keys.insert(key) {
                     return Err(format!("{}: {key:?} is already assigned", o.id));
                 }
-                if o.code.is_none() {
+                if o.code.as_ref().is_none_or(|p| p.interval().is_some()) {
                     return Err(format!("{}: key requires an action", o.id));
                 }
             }
@@ -205,7 +554,74 @@ impl Scene {
                 return Err("compile the project before playback".into());
             }
             if let Some(program) = &o.code {
-                for (index, (op, target)) in program.instructions().enumerate() {
+                if let Some(id) = program.enabled_conditions().find(|id| !button_target(id)) {
+                    return Err(format!("{}: invalid button condition {id}", o.id));
+                }
+                if let Some(id) = program
+                    .visibility_conditions()
+                    .find(|&id| !self.objects.iter().any(|t| t.id == id))
+                {
+                    return Err(format!("{}: unknown visibility condition {id}", o.id));
+                }
+                if let Some(id) = program
+                    .overlap_targets()
+                    .find(|&id| !self.objects.iter().any(|o| o.id == id))
+                {
+                    return Err(format!("{}: unknown overlap target {id}", o.id));
+                }
+                if let Some(id) = program.motion_conditions().find(|&id| {
+                    !self
+                        .objects
+                        .iter()
+                        .any(|t| t.id == id && t.motion.is_some())
+                }) {
+                    return Err(format!(
+                        "{}: condition {id} is missing or has no motion",
+                        o.id
+                    ));
+                }
+                let alternate = program
+                    .otherwise()
+                    .iter()
+                    .map(|i| (i.op, i.target.as_str()));
+                for (index, (op, target)) in program.instructions().chain(alternate).enumerate() {
+                    if op.writes_flag()
+                        || op.writes_counter()
+                        || matches!(op, Op::Numeric(_) | Op::Array(_) | Op::Text(_))
+                    {
+                        continue;
+                    }
+                    if matches!(op, Op::Enable | Op::Disable | Op::ToggleEnabled) {
+                        if !button_target(target) {
+                            return Err(format!("{}: invalid button target {target}", o.id));
+                        }
+                        continue;
+                    }
+                    if matches!(
+                        op,
+                        Op::MoveBy { .. }
+                            | Op::Shift { .. }
+                            | Op::Alpha(_)
+                            | Op::ReadAlpha(_)
+                            | Op::Transform { .. }
+                            | Op::ReadTransform { .. }
+                            | Op::ReadPosition { .. }
+                            | Op::Position { .. }
+                    ) {
+                        if !self.objects.iter().any(|t| t.id == target) {
+                            return Err(format!("{}: unknown movement target {target}", o.id));
+                        }
+                        continue;
+                    }
+                    if matches!(
+                        op,
+                        Op::Show | Op::Hide | Op::ToggleVisible | Op::VisibleIf { .. }
+                    ) {
+                        if !self.objects.iter().any(|t| t.id == target) {
+                            return Err(format!("{}: unknown visibility target {target}", o.id));
+                        }
+                        continue;
+                    }
                     if op == Op::Collect {
                         if target != o.id {
                             return Err(format!("{}: collect must target the object itself", o.id));
@@ -255,6 +671,7 @@ fn validate_compiled_programs() {
         serde_json::json!({"op":"toggle","target":"envelope"})
     );
     for bad in [
+        serde_json::json!([["pause", "basket"]]),
         serde_json::json!([{"op":"collect","target":"envelope"}]),
         serde_json::json!([{"op":"pause","target":"missing"}]),
         serde_json::json!([{"op":"toggle","target":"panel"}]),
@@ -270,6 +687,768 @@ fn validate_compiled_programs() {
                 .and_then(|s| s.validate())
                 .is_err()
         );
+    }
+}
+
+#[test]
+fn validate_controller_branches() {
+    use serde_json::json;
+    let mut doc: serde_json::Value =
+        serde_json::from_slice(include_bytes!("../../../examples/balloon.vplay")).unwrap();
+    let code = doc["objects"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .position(|o| o["id"] == "envelope")
+        .unwrap();
+    let call = json!({"op":"pause","target":"basket"});
+    let mut positional = doc.clone();
+    positional["objects"][code]["code"] =
+        json!(["play","envelope",[],{"playing":"envelope","otherwise":[call]}]);
+    assert!(Scene::parse(&serde_json::to_vec(&positional).unwrap()).is_err());
+    for bad in [
+        json!(null),
+        json!({}),
+        json!({"playing":"envelope","otherwise":[]}),
+        json!({"playing":"envelope","guard":false,"otherwise":[]}),
+        json!({"playing":"envelope","guard":true,"otherwise":[call]}),
+        json!({"playing":"envelope","guard":true}),
+        json!({"playing":"missing","guard":true,"otherwise":[]}),
+        json!({"guard":true,"otherwise":[]}),
+        json!({"playing":"envelope","otherwise":[{"op":{"moveby":{"dx":1,"dy":0}},"target":"missing"}]}),
+        json!({"playing":"envelope","otherwise":[{"op":{"moveby":{"dx":-10001,"dy":0}},"target":"sun"}]}),
+        json!({"playing":"envelope","otherwise":[{"op":{"moveby":[1,0]},"target":"sun"}]}),
+        json!({"playing":"envelope","otherwise":[{"op":{"moveby":{"dx":1,"dy":0,"z":0}},"target":"sun"}]}),
+        json!({"playing":"envelope","otherwise":[{"op":{"moveby":{"dx":1}},"target":"sun"}]}),
+        json!({"expression":null,"otherwise":[call]}),
+        json!({"expression":[],"otherwise":[call]}),
+        json!({"expression":["not"],"otherwise":[call]}),
+        json!({"expression":["and","playing:basket"],"otherwise":[call]}),
+        json!({"expression":["playing:basket","not"],"otherwise":[call]}),
+        json!({"expression":["or","playing:basket","playing:sun"],"otherwise":[call]}),
+        json!({"expression":["or","playing:basket","visible:missing"],"otherwise":[call]}),
+        json!({"expression":["visible:badge:invalid"],"otherwise":[call]}),
+        json!({"expression":["visible:"],"otherwise":[call]}),
+        json!({"expression":["or","playing:basket","overlap:sun:missing"],"otherwise":[call]}),
+        json!({"expression":["overlap:missing:sun"],"otherwise":[call]}),
+        json!({"expression":["overlap:sun"],"otherwise":[call]}),
+        json!({"expression":["overlap:sun:badge:extra"],"otherwise":[call]}),
+        json!({"expression":["overlap::badge"],"otherwise":[call]}),
+        json!({"expression":["or","playing:basket","flag:missing"],"otherwise":[call]}),
+        json!({"expression":["not","playing:basket"],"playing":"basket","otherwise":[call]}),
+        json!({"expression":["xor","playing:basket","playing:basket"],"otherwise":[call]}),
+        json!({"expression":vec!["not";32].into_iter().chain(["playing:basket"]).collect::<Vec<_>>(),"otherwise":[call]}),
+        json!(["envelope", [call]]),
+        json!(["envelope", [["pause", "basket"]]]),
+        json!({"playing":"envelope","otherwise":[["pause","basket"]]}),
+        json!({"playing":"missing","otherwise":[call]}),
+        json!({"playing":"sun","otherwise":[call]}),
+        json!({"playing":"envelope","otherwise":[{"op":"pause","target":"sun"}]}),
+        json!({"playing":"envelope","otherwise":[{"op":"collect","target":"envelope"}]}),
+        json!({"playing":"envelope","otherwise":[call],"unknown":true}),
+        json!({"playing":"envelope","otherwise":vec![call.clone();16]}),
+    ] {
+        doc["objects"][code]["code"]["branch"] = bad;
+        assert!(
+            Scene::parse(&serde_json::to_vec(&doc).unwrap())
+                .and_then(|s| s.validate())
+                .is_err()
+        );
+    }
+}
+
+#[test]
+fn boolean_bytecode_contract() {
+    use serde_json::json;
+    let base: serde_json::Value =
+        serde_json::from_slice(include_bytes!("../../../examples/flight.json")).unwrap();
+    let valid = |first: serde_json::Value, second: Option<serde_json::Value>| {
+        let mut doc = base.clone();
+        doc["objects"][0]["code"] = first;
+        if let Some(code) = second {
+            doc["objects"][1]["code"] = code;
+        }
+        Scene::parse(&serde_json::to_vec(&doc).unwrap())
+            .and_then(|s| s.validate())
+            .is_ok()
+    };
+    let flag = json!({"name":"ok","initial":true});
+    let good = json!({"op":"flip","target":"ok","flags":[flag]});
+    let counter = json!({"name":"ok","initial":0});
+    let inc = json!({"op":"increment","target":"ok","counters":[counter]});
+    assert!(valid(inc.clone(), Some(inc.clone())));
+    let loop_op = json!({"repeat":{"span":1,"limit":32,"field":false}});
+    for alternate in [false, true] {
+        let check_loop = |op: serde_json::Value, body: serde_json::Value| {
+            let mut code = inc.clone();
+            code["counters"]
+                .as_array_mut()
+                .unwrap()
+                .push(json!({"name":"index","initial":0}));
+            if alternate {
+                code["branch"] =
+                    json!({"expression":["eq:ok:0"],"otherwise":[{"op":op,"target":"index"},body]});
+            } else {
+                code["op"] = op;
+                code["target"] = json!("index");
+                code["then"] = json!([body]);
+            }
+            valid(code, None)
+        };
+        let step = json!({"op":"increment","target":"ok"});
+        assert!(check_loop(loop_op.clone(), step.clone()));
+        for (name, value) in [("span", 0), ("span", 2), ("limit", 33)] {
+            let mut bad = loop_op.clone();
+            bad["repeat"][name] = json!(value);
+            assert!(!check_loop(bad, step.clone()));
+        }
+        assert!(!check_loop(
+            loop_op.clone(),
+            json!({"op":"increment","target":"index"})
+        ));
+        assert!(!check_loop(
+            loop_op.clone(),
+            json!({"op":loop_op,"target":"index"})
+        ));
+        assert!(!check_loop(
+            json!({"repeat":{"span":1,"field":true,"limit":255}}),
+            step
+        ));
+    }
+    let mut text = json!({"texts":[{"name":"label","initial":""}],"literals":["Hello"],
+        "op":{"text":{"literal":true,"append":false,"slot":0}},"target":"label"});
+    assert!(valid(text.clone(), None));
+    for (path, value) in [
+        ("/texts/0/name", json!("bad name")),
+        ("/texts/0/initial", json!("x".repeat(1025))),
+        ("/literals/0", json!("a".repeat(1025))),
+        ("/op/text/slot", json!(1)),
+        ("/target", json!("ok")),
+    ] {
+        let mut code = text.clone();
+        *code.pointer_mut(path).unwrap() = value;
+        assert!(!valid(code, None));
+    }
+    let mut other = text.clone();
+    other["texts"][0]["initial"] = json!("different");
+    assert!(!valid(text.clone(), Some(other)));
+    text["branch"] = json!({"expression":["texteq:label:label"],"otherwise":[{"op":{"text":{"literal":false,"append":true,"slot":1}},"target":"label"}]});
+    assert!(!valid(text.clone(), None));
+    text["branch"]["otherwise"][0]["op"]["text"]["slot"] = json!(0);
+    assert!(valid(text.clone(), None));
+    text["branch"]["expression"][0] = json!("texteq:label:missing");
+    assert!(!valid(text, None));
+    let bounded = json!({"counters":[{"name":"len","initial":0},{"name":"cell","initial":0},counter],
+        "bounds":[{"mask":2,"number":false,"length":0}],
+        "op":{"array":{"kind":"fillint","push":true,"mask":2,"field":false,"operand":9,"read":0}},"target":"cell"});
+    assert!(valid(bounded.clone(), Some(bounded.clone())));
+    assert!(!valid(bounded.clone(), Some(inc.clone())));
+    for (path, value) in [
+        ("/bounds/0/mask", json!(0)),
+        ("/bounds/0/mask", json!(3)),
+        ("/bounds/0/length", json!(255)),
+        ("/counters/0/initial", json!(1)),
+        ("/bounds", json!([])),
+        (
+            "/bounds",
+            json!([{"mask":2,"number":false,"length":0},{"mask":2,"number":false,"length":2}]),
+        ),
+    ] {
+        let mut bad = bounded.clone();
+        *bad.pointer_mut(path).unwrap() = value;
+        assert!(!valid(bad, None), "{path}");
+    }
+    for (op, target) in [
+        (json!("increment"), "len"),
+        (json!("zero"), "cell"),
+        (json!({"copyfield":1}), "ok"),
+        (json!({"copyfield":255}), "ok"),
+        (
+            json!({"array":{"kind":"fillint","push":true,"mask":4,"field":false,"operand":9,"read":0}}),
+            "ok",
+        ),
+    ] {
+        let mut bad = bounded.clone();
+        bad["branch"] = json!({"expression":["eq:len:0"],"otherwise":[{"op":op,"target":target}]});
+        assert!(!valid(bad, None));
+    }
+    for alternate in [false, true] {
+        for (mask, number, target, expected) in [
+            (2, false, "ok", true),
+            (2, false, "len", false),
+            (2, false, "cell", false),
+            (2, true, "ok", false),
+            (4, false, "ok", false),
+            (2, false, "missing", false),
+        ] {
+            let mut code = bounded.clone();
+            let op = json!({"array":{"kind":"take","mask":mask,"number":number}});
+            if alternate {
+                code["branch"] =
+                    json!({"expression":["eq:len:0"],"otherwise":[{"op":op,"target":target}]});
+            } else {
+                code["op"] = op;
+                code["target"] = json!(target);
+            }
+            assert_eq!(valid(code, None), expected);
+        }
+    }
+    let mut invalid_condition = bounded.clone();
+    invalid_condition["branch"] =
+        json!({"expression":["eq:cell:0"],"otherwise":[{"op":"increment","target":"ok"}]});
+    assert!(!valid(invalid_condition, None));
+    for ms in [
+        json!(0),
+        json!(null),
+        json!(-20),
+        json!(20.5),
+        json!(21),
+        json!(60020),
+    ] {
+        let mut timed = inc.clone();
+        timed["every_ms"] = ms;
+        assert!(!valid(timed, None));
+    }
+    let mut timed = inc.clone();
+    timed["every_ms"] = json!(20);
+    assert!(valid(timed.clone(), None));
+    assert!(!valid(
+        json!({"op":"collect","target":"sun","every_ms":20}),
+        None
+    ));
+    let mut too_many = base.clone();
+    for i in 0..9 {
+        too_many["objects"][i]["code"] = timed.clone();
+    }
+    assert!(
+        Scene::parse(&serde_json::to_vec(&too_many).unwrap())
+            .and_then(|s| s.validate())
+            .is_err()
+    );
+    too_many["objects"][8]
+        .as_object_mut()
+        .unwrap()
+        .remove("code");
+    assert!(
+        Scene::parse(&serde_json::to_vec(&too_many).unwrap())
+            .and_then(|s| s.validate())
+            .is_ok()
+    );
+    too_many["objects"][0]["key"] = json!("left");
+    assert!(
+        Scene::parse(&serde_json::to_vec(&too_many).unwrap())
+            .and_then(|s| s.validate())
+            .is_err()
+    );
+    let px = json!({"kind":"pixels","value":4});
+    let live = json!({"kind":"counter","slot":0,"mask":0});
+    for alternate in [false, true] {
+        let check = |axis: serde_json::Value, target: &str| {
+            let mut code = inc.clone();
+            let op = json!({"shift":{"x":live,"y":axis}});
+            if alternate {
+                code["branch"] =
+                    json!({"expression":["eq:ok:0"],"otherwise":[{"op":op,"target":target}]});
+            } else {
+                code["op"] = op;
+                code["target"] = json!(target);
+            }
+            valid(code, None)
+        };
+        assert!(check(px.clone(), "sun"));
+        assert!(!check(px.clone(), "missing"));
+        for bad in [
+            json!({"kind":"pixels","value":10001}),
+            json!({"kind":"counter","slot":0,"mask":2}),
+            json!({"kind":"counter","slot":1,"mask":0}),
+            json!({"kind":"rounded","slot":0,"method":"round"}),
+            json!({"kind":"pixels","value":1,"slot":0}),
+            json!(["pixels", 1]),
+        ] {
+            assert!(!check(bad.clone(), "sun"), "{bad}");
+        }
+    }
+    for alternate in [false, true] {
+        let check = |action: serde_json::Value, target: &str, public: bool| {
+            let mut code = inc.clone();
+            code["counters"][0]["public"] = json!(public);
+            code["numbers"] = json!([{"name":"step","initial":[0,0]}]);
+            let op = json!({"array":action});
+            if alternate {
+                code["branch"] =
+                    json!({"expression":["eq:ok:0"],"otherwise":[{"op":op,"target":target}]});
+            } else {
+                code["op"] = op;
+                code["target"] = json!(target);
+            }
+            valid(code, None)
+        };
+        let rev = json!({"kind":"reverse","mask":1,"number":false});
+        assert!(check(rev.clone(), "ok", false));
+        assert!(!check(rev.clone(), "missing", false));
+        assert!(!check(rev, "ok", true));
+        assert!(check(
+            json!({"kind":"fillnumber","mask":1,"slot":255,"literal":[0,0],"read":0}),
+            "step",
+            false
+        ));
+        for bad in [
+            json!({"kind":"reverse","mask":2,"number":false}),
+            json!({"kind":"reverse","mask":0,"number":false}),
+            json!({"kind":"reverse","mask":1,"number":true}),
+            json!({"kind":"fillint","mask":1,"field":true,"operand":1,"read":0}),
+            json!({"kind":"fillint","mask":1,"field":false,"operand":1,"read":1}),
+            json!({"kind":"fillint","mask":0,"field":true,"operand":0,"read":1}),
+            json!({"kind":"fillint","mask":1,"field":false,"operand":0,"read":0,"extra":1}),
+        ] {
+            assert!(!check(bad, "ok", false));
+        }
+        assert!(!check(
+            json!({"kind":"fillnumber","mask":1,"slot":255,"literal":[2146435072u32,0],"read":0}),
+            "step",
+            false
+        ));
+        assert!(!check(json!({"kind":"empty","mask":1}), "unused", false));
+    }
+    let numeric = json!({"kind":"add","slot":255,"literal":[1072693248,0]});
+    let declaration = json!({"name":"value","initial":[0,0]});
+    let body = json!({"numbers":[declaration],"target":"value","op":{"numeric":numeric}});
+    assert!(valid(body.clone(), Some(body.clone())));
+    let position_ok = |op: serde_json::Value, id: &str| {
+        let mut code = body.clone();
+        code["op"] = op;
+        code["target"] = json!(id);
+        valid(code, None)
+    };
+    for op in [
+        json!({"position":{"y":true,"value":numeric}}),
+        json!({"readposition":{"y":false,"slot":0}}),
+    ] {
+        assert!(position_ok(op.clone(), "sun"));
+        assert!(!position_ok(op, "unknown"));
+    }
+    for op in [
+        json!({"readposition":{"y":false,"slot":1}}),
+        json!({"readposition":{"slot":0}}),
+        json!({"readposition":{"y":false,"slot":0,"extra":true}}),
+        json!({"position":{"y":false}}),
+        json!({"position":{"y":false,"value":{"kind":"round","slot":0,"literal":[0,0]}}}),
+        json!({"position":{"y":false,"value":{"kind":"add","slot":1,"literal":[0,0]}}}),
+        json!({"position":{"y":false,"value":{"kind":"set","slot":0,"literal":[0,0],"write":1}}}),
+    ] {
+        assert!(!position_ok(op.clone(), "sun"), "{op}");
+    }
+    for op in [json!({"alpha":numeric}), json!({"readalpha":0})] {
+        assert!(position_ok(op.clone(), "basket"));
+        assert!(!position_ok(op, "unknown"));
+    }
+    for op in [
+        json!({"readalpha":1}),
+        json!({"readalpha":-1}),
+        json!({"alpha":{"kind":"floor","slot":0,"literal":[0,0]}}),
+        json!({"alpha":{"kind":"set","slot":255,"literal":[0,0],"write":1}}),
+    ] {
+        assert!(!position_ok(op, "basket"));
+    }
+    for field in ["rotation", "scalex", "scaley"] {
+        for op in [
+            json!({"transform":{"field":field,"value":numeric}}),
+            json!({"readtransform":{"field":field,"slot":0}}),
+        ] {
+            assert!(position_ok(op.clone(), "basket"));
+            assert!(!position_ok(op, "missing"));
+        }
+    }
+    for op in [
+        json!({"readtransform":{"field":"rotation","slot":1}}),
+        json!({"readtransform":{"field":"skew","slot":0}}),
+        json!({"readtransform":{"field":{"rotation":null},"slot":0}}),
+        json!({"transform":{"field":"rotation","extra":0,"value":numeric}}),
+        json!({"transform":{"field":"scaleX","value":numeric}}),
+        json!({"transform":{"field":"scalex","value":{"kind":"round","slot":0,"literal":[0,0]}}}),
+        json!({"transform":{"field":"scaley","value":{"kind":"set","slot":0,"literal":[0,0],"write":1}}}),
+    ] {
+        assert!(!position_ok(op.clone(), "sun"), "{op}");
+    }
+    let field = json!({"kind":"field","slot":0,"mask":0});
+    let compare_number = |term: &str, bounded: bool| {
+        let mut program = body.clone();
+        program["counters"] = inc["counters"].clone();
+        if bounded {
+            program["bounds"] = json!([{"mask":1,"length":0,"number":true}]);
+            program["op"] = json!({"array":{"kind":"reverse","number":true,"mask":1}});
+        }
+        program["branch"] = json!({"expression":[term],"guard":true,"otherwise":[]});
+        valid(program, None)
+    };
+    for term in [
+        "num:gt:value:0:1",
+        "num:eq:value:value",
+        "num:ne:value:2147483648:0",
+    ] {
+        assert!(compare_number(term, false), "{term}");
+        assert!(!compare_number(term, true), "{term}");
+    }
+    for bad in [
+        "num:gt:value:00:1",
+        "num:lt:value:2146435072:0",
+        "num:lt:value:2146435072:1",
+        "num:lt:value:1:2:3",
+        "num:xx:value:0:0",
+        "num:gt:value:ok",
+        "num:eq:ok:value",
+        "num:ge:missing:0:0",
+    ] {
+        assert!(!compare_number(bad, false), "{bad}");
+    }
+    let mut expr = body.clone();
+    expr["op"]["numeric"] = json!({"kind":"set","slot":254,"literal":[0,0]});
+    expr["formulas"] = json!([[field,field,{"kind":"mul"}]]);
+    assert!(valid(expr.clone(), None));
+    for bad in [
+        json!([]),
+        json!([[]]),
+        json!([[field, field]]),
+        json!([[{"kind":"neg"}]]),
+        json!([[{"kind":"abs"}]]),
+        json!([[field,{"kind":"abs","value":1}]]),
+        json!([[field,{"kind":"min"}]]),
+        json!([[field,{"kind":"max"}]]),
+        json!([[field,{"kind":"div"}]]),
+        json!([[{"kind":"field","slot":254,"mask":0}]]),
+        json!([[{"kind":"field","slot":1,"mask":0}]]),
+        json!([[{"kind":"literal","value":[2146435072u32,0]}]]),
+        json!([[field,{"kind":"neg","extra":0}]]),
+        json!([vec![field.clone(); 65]]),
+    ] {
+        let mut code = expr.clone();
+        code["formulas"] = bad;
+        assert!(!valid(code, None));
+    }
+    for size in [255, 256] {
+        let mut steps = vec![json!({"kind":"abs"}); size];
+        steps[0] = field.clone();
+        let mut code = expr.clone();
+        code["formulas"] = json!([steps]);
+        assert_eq!(valid(code, None), size == 255);
+    }
+    let mut masked = expr.clone();
+    masked["counters"] = inc["counters"].clone();
+    masked["bounds"] = json!([{"mask":1,"number":true,"length":0}]);
+    masked["op"] = json!({"numeric":{"kind":"round","slot":254,"literal":[0,0]}});
+    masked["target"] = json!("result");
+    masked["counters"]
+        .as_array_mut()
+        .unwrap()
+        .push(json!({"name":"result","initial":0}));
+    assert!(!valid(masked.clone(), None));
+    masked["formulas"] = json!([[{"kind":"field","slot":1,"mask":1}]]);
+    assert!(valid(masked, None));
+    expr["op"]["numeric"]["read"] = json!(1);
+    assert!(!valid(expr, None));
+    for bad in [
+        json!([2146435072u32, 0]),
+        json!([2146959360u32, 1]),
+        json!([0, 0, 0]),
+        json!([0]),
+        json!(null),
+    ] {
+        let mut other = body.clone();
+        other["numbers"][0]["initial"] = bad;
+        assert!(!valid(other, None));
+    }
+    for other in [false, true] {
+        let check = |op: serde_json::Value, target: &str| {
+            let mut code = body.clone();
+            code["counters"] = inc["counters"].clone();
+            if other {
+                code["branch"] =
+                    json!({"expression":["eq:ok:0"],"otherwise":[{"target":target,"op":op}]});
+            } else {
+                code["op"] = op;
+                code["target"] = json!(target);
+            }
+            valid(code, None)
+        };
+        let indexed = json!({"kind":"add","slot":0,"literal":[0,0],"read":1,"write":1});
+        assert!(check(json!({"numeric":indexed}), "ok"));
+        assert!(!check(json!({"numeric":indexed}), "value"));
+        for (key, value) in [("read", 2), ("write", 2), ("slot", 255), ("slot", 1)] {
+            let mut bad = indexed.clone();
+            bad[key] = json!(value);
+            assert!(!check(json!({"numeric":bad}), "ok"));
+        }
+        let movement = |mask: u32| json!({"shift":{"x":{"kind":"rounded","slot":0,"method":"ceil","mask":mask},"y":px}});
+        assert!(check(movement(1), "sun"));
+        assert!(!check(movement(2), "sun"));
+    }
+    let mut conflicting = body.clone();
+    conflicting["numbers"][0]["initial"] = json!([2147483648u32, 0]);
+    assert!(!valid(body.clone(), Some(conflicting)));
+    let mut conflicting = inc.clone();
+    conflicting["counters"][0]["name"] = json!("value");
+    conflicting["target"] = json!("value");
+    assert!(!valid(body.clone(), Some(conflicting)));
+    for alternate in [false, true] {
+        for (key, bad) in [
+            ("kind", json!("ceil")),
+            ("kind", json!("unknown")),
+            ("slot", json!(1)),
+            ("slot", json!(0)),
+            ("literal", json!([2146435072u32, 0])),
+            ("extra", json!(0)),
+        ] {
+            let mut op = numeric.clone();
+            op[key] = bad;
+            let mut code = body.clone();
+            if alternate {
+                code["branch"] = json!({"expression":["visible:sun"],"otherwise":[{"target":"value","op":{"numeric":op}}]});
+            } else {
+                code["op"] = json!({"numeric":op});
+            }
+            assert!(!valid(code, None));
+        }
+    }
+    let listener = json!({"op":"show","target":"peak0"});
+    for op in ["enable", "disable", "toggleenabled"] {
+        let action = json!({"op":op,"target":"peak0"});
+        assert!(valid(action.clone(), Some(listener.clone())));
+        assert!(!valid(action.clone(), None));
+        for missing in ["absent", "envelope", "peak0"] {
+            let mut body = listener.clone();
+            body["branch"] =
+                json!({"expression":["enabled:sun"],"otherwise":[{"op":op,"target":missing}]});
+            assert!(!valid(body, None));
+        }
+    }
+    for name in ["peak0", "missing", "sun:extra", ""] {
+        let mut body = listener.clone();
+        body["branch"] = json!({"expression":["or","enabled:sun",format!("enabled:{name}")],"otherwise":[listener]});
+        assert!(!valid(body.clone(), None));
+        assert_eq!(valid(body, Some(listener.clone())), name == "peak0");
+    }
+    let mut moving = base.clone();
+    let envelope = moving["objects"]
+        .as_array_mut()
+        .unwrap()
+        .iter_mut()
+        .find(|o| o["id"] == "envelope")
+        .unwrap();
+    envelope["code"] = json!({"op":"disable","target":"envelope"});
+    assert!(
+        Scene::parse(&serde_json::to_vec(&moving).unwrap())
+            .and_then(|s| s.validate())
+            .is_err()
+    );
+    for alternate in [true, false] {
+        let check = |operand: serde_json::Value, public: bool| {
+            let mut code = inc.clone();
+            code["counters"][0]["public"] = json!(public);
+            let op = json!({"indexed":operand});
+            if alternate {
+                code["branch"] =
+                    json!({"expression":["eq:ok:0"],"otherwise":[{"op":op,"target":"ok"}]});
+            } else {
+                code["op"] = op;
+            }
+            valid(code, None)
+        };
+        let access =
+            json!({"read":1,"write":0,"field":true,"operand":0,"add":true,"subtract":false});
+        assert!(check(access.clone(), false));
+        assert!(!check(access.clone(), true));
+        for (key, value) in [
+            ("read", json!(0)),
+            ("write", json!(2)),
+            ("read", json!(-1)),
+            ("field", json!(false)),
+            ("operand", json!(1)),
+            ("operand", json!(-1)),
+            ("subtract", json!(true)),
+            ("unexpected", json!(false)),
+        ] {
+            let mut bad = access.clone();
+            bad[key] = value;
+            assert!(!check(bad, false));
+        }
+    }
+    let visible = json!({"slot":0,"test":"lt","value":5});
+    for alternate in [true, false] {
+        let check = |operand: serde_json::Value, target: &str| {
+            let mut code = inc.clone();
+            let op = json!({"visibleif":operand});
+            if alternate {
+                code["branch"] =
+                    json!({"expression":["eq:ok:0"],"otherwise":[{"op":op,"target":target}]});
+            } else {
+                code["op"] = op;
+                code["target"] = json!(target);
+            }
+            valid(code, None)
+        };
+        assert!(check(visible.clone(), "sun"));
+        assert!(!check(visible.clone(), "missing"));
+        for bad in [
+            json!([0, "lt", 5]),
+            json!({"slot":1,"test":"lt","value":5}),
+            json!({"slot":0,"test":"lt","value":5,"other":1}),
+            json!({"slot":0,"test":"lt"}),
+            json!({"slot":0,"test":"unknown","value":5}),
+            json!({"slot":0,"test":{"lt":null},"value":5}),
+            json!({"slot":0,"test":"eq","value":2147483648_i64}),
+            json!({"slot":false,"test":"eq","value":0}),
+        ] {
+            assert!(!check(bad.clone(), "sun"), "{bad}");
+        }
+    }
+    let mut shown = inc.clone();
+    shown["counters"][0]["public"] = json!(true);
+    assert!(valid(shown.clone(), Some(shown.clone())));
+    assert!(!valid(shown, Some(inc.clone())));
+    for value in [json!(null), json!("true"), json!(1)] {
+        let mut invalid = inc.clone();
+        invalid["counters"][0]["public"] = value;
+        assert!(!valid(invalid, None));
+    }
+    for op in [
+        json!({"setint": i32::MIN}),
+        json!({"addint": i32::MAX}),
+        json!({"copyfield":0}),
+        json!({"addfield":0}),
+        json!({"subfield":0}),
+    ] {
+        let mut assign = inc.clone();
+        assign["op"] = op;
+        assert!(valid(assign.clone(), None));
+        assign["target"] = json!("sun");
+        assert!(!valid(assign, None));
+    }
+    for op in [
+        json!({"copyfield":1}),
+        json!({"addfield":255}),
+        json!({"subfield":-1}),
+        json!({"copyfield":0.5}),
+        json!({"addfield":"0"}),
+        json!({"subfield":256}),
+        json!({"copyfield":0,"addfield":0}),
+        json!({"copyfield":null}),
+        json!({"setint": true}),
+        json!({"addint": "3"}),
+        json!({"addint": 1.5}),
+        json!({"setint": 2147483648_i64}),
+        json!({"addint": -2147483649_i64}),
+        json!({"addint": 2, "setint": 3}),
+        json!({"moveby":{"dx":1,"dy":2},"setint":3}),
+        json!({"setint": null}),
+        json!("addint"),
+        json!({}),
+    ] {
+        let mut bad = inc.clone();
+        bad["op"] = op.clone();
+        assert!(!valid(bad, None));
+        let mut bad = inc.clone();
+        bad["branch"] = json!({"expression":["eq:ok:0"],"otherwise":[{"op":op,"target":"ok"}]});
+        assert!(!valid(bad, None));
+    }
+    assert!(!valid(inc.clone(), Some(good.clone())));
+    let mut conflict = inc.clone();
+    conflict["counters"][0]["initial"] = json!(1);
+    assert!(!valid(inc.clone(), Some(conflict)));
+    for fields in [
+        json!([]),
+        json!([counter, counter]),
+        json!([["ok", 1]]),
+        json!([{"name":"ok","initial":true}]),
+        json!([{"name":"ok","initial":2147483648_i64}]),
+        json!(null),
+    ] {
+        let mut bad = inc.clone();
+        bad["counters"] = fields;
+        assert!(!valid(bad, None));
+    }
+    for term in [
+        "eq:ok:0",
+        "ge:ok:-2147483648",
+        "ge:ok:2147483648",
+        "eq:ok:+1",
+        "ge:bad:1",
+        "eq:ok:1:2",
+        "flag:ok",
+        "eq:ok:01",
+        "eqfield:ok:ok",
+        "gefield:ok:ok",
+        "eqfield:ok",
+        "eqfield:ok:unknown",
+        "gefield:bad:ok",
+        "eqfield:ok:ok:ok",
+        "gefield::ok",
+        "eqfield:ok:1",
+    ] {
+        let mut branch = inc.clone();
+        branch["branch"] = json!({"expression":[term],"otherwise":[{"op":"zero","target":"ok"}]});
+        assert_eq!(
+            valid(branch, None),
+            matches!(
+                term,
+                "eq:ok:0" | "ge:ok:-2147483648" | "eqfield:ok:ok" | "gefield:ok:ok"
+            ),
+            "{term}"
+        );
+    }
+    assert!(valid(good.clone(), Some(good.clone())));
+    let conflict = json!({"op":"flip","target":"ok","flags":[{"name":"ok","initial":false}]});
+    assert!(!valid(good.clone(), Some(conflict)));
+    for name in [
+        "true",
+        "false",
+        "class",
+        "Sprite",
+        "MouseEvent",
+        "private",
+        "null",
+        "return",
+        "this",
+        "var",
+    ] {
+        assert!(!valid(
+            json!({"op":"flip","target":name,"flags":[{"name":name,"initial":false}]}),
+            None
+        ));
+    }
+    let mut many = good.clone();
+    many["flags"] = json!(
+        (0..32)
+            .map(|n| json!({"name":format!("b{n}"),"initial":true}))
+            .collect::<Vec<_>>()
+    );
+    many["target"] = json!("b0");
+    assert!(valid(many.clone(), None));
+    assert!(!valid(many, Some(good.clone())));
+    for value in [
+        json!(null),
+        json!([]),
+        json!([flag, flag]),
+        json!([["ok", true]]),
+        json!([{"name":"ok","initial":1}]),
+        json!([{"name":"ok","initial":null}]),
+        json!([{"name":"ok"}]),
+        json!([{"name":"ok","initial":true,"extra":42}]),
+        json!([flag,{"name":"0foo","initial":true}]),
+    ] {
+        let mut bad = good.clone();
+        bad["flags"] = value;
+        assert!(!valid(bad, None));
+    }
+    let call = json!({"op":"settrue","target":"ok"});
+    for branch in [
+        json!({"flag":"missing","otherwise":[call]}),
+        json!({"flag":"ok","playing":"envelope","otherwise":[call]}),
+        json!({"flag":null,"playing":"envelope","otherwise":[call]}),
+        json!({"flag":"ok","otherwise":[{"op":"flip","target":"unknown"}]}),
+    ] {
+        let mut bad = good.clone();
+        bad["branch"] = branch;
+        assert!(!valid(bad, None));
     }
 }
 
@@ -329,4 +1508,108 @@ fn motion_easing_format() {
         value["easing"] = bad;
         assert!(serde_json::from_value::<Motion>(value.clone()).is_err());
     }
+}
+
+#[test]
+fn bounded_source_reader() {
+    let mut data = b"\xef\xbb\xbf".to_vec();
+    data.extend_from_slice(br##"{"version":1,"background":"#123456","objects":[]}"##);
+    data.resize(2_000_000, b' ');
+    assert!(Scene::read_from(data.as_slice()).is_ok());
+    data.extend_from_slice(b"  ");
+    let mut reader = std::io::Cursor::new(data);
+    assert!(matches!(Scene::read_from(&mut reader),Err(message) if message.contains("2 MB")));
+    assert_eq!(reader.position(), 2_000_001);
+}
+
+#[test]
+fn closed_path_wire_contract() {
+    use vetorim_core::ClosedPath;
+    let source = "[[0,0,0,0,5000,0],[10000,0,7500,0,10000,0],[0,10000,0,10000,0,10000]]";
+    let path: ClosedPath = serde_json::from_str(source).unwrap();
+    assert_eq!(serde_json::to_string(&path).unwrap(), source);
+    assert_eq!(serde_json::from_str::<ClosedPath>(source).unwrap(), path);
+    for row in [
+        "null",
+        "{}",
+        "[0,0]",
+        "[0,0,0,0,0,0,0]",
+        "[0,0,0,0,1.5,0]",
+        "[0,0,-1,0,0,0]",
+        "[0,0,0,0,0,10001]",
+    ] {
+        assert!(
+            serde_json::from_str::<ClosedPath>(&source.replace("[0,0,0,0,5000,0]", row)).is_err()
+        );
+    }
+}
+
+#[test]
+fn path_scene_contract() {
+    let mut scene = Scene::parse(include_bytes!("../../../examples/harbor.json")).unwrap();
+    scene.validate().unwrap();
+    assert!(Scene::parse(&scene.encoded().unwrap()).unwrap() == scene);
+    let row = "[[0,0,0,0,0,0],[0,10000,0,10000,0,10000],[10000,0,10000,0,10000,0]]";
+    for malformed in [
+        r#"{"rect":null}"#.to_owned(),
+        r#""path""#.to_owned(),
+        "{}".to_owned(),
+        format!(r#"{{"path":{row},"path":{row}}}"#),
+        format!(r#"{{"path":{row},"extra":1}}"#),
+        format!(r#"{{"path":[{row}]}}"#),
+    ] {
+        assert!(serde_json::from_str::<Shape>(&malformed).is_err());
+    }
+    let mut part = scene.objects.pop().unwrap();
+    let Shape::Path(ref path) = part.shape else {
+        panic!()
+    };
+    let mut knots = path.knots().to_vec();
+    for knot in &mut knots {
+        knot.incoming = knot.anchor;
+        knot.outgoing = knot.anchor;
+    }
+    for i in 0..knots.len() {
+        let a = knots[i].anchor;
+        let b = knots[(i + 1) % knots.len()].anchor;
+        knots[i].outgoing = Point {
+            x: (a.x + b.x) / 2,
+            y: (a.y + b.y) / 2,
+        };
+    }
+    part.shape = Shape::Path(vetorim_core::ClosedPath::new(knots).unwrap());
+    scene.objects.clear();
+    for i in 0..342 {
+        part.id = format!("part{i}");
+        scene.objects.push(part.clone());
+    }
+    assert!(scene.validate().unwrap_err().contains("32768"));
+    scene.objects.pop();
+    scene.validate().unwrap();
+}
+
+#[test]
+fn opacity_requires_integer_percent_and_omits_default() {
+    let text = include_str!("../../../examples/glass.json");
+    for bad in ["null", "true", "-1", "50.5", "101", "256", r#""60""#] {
+        let invalid = text.replace("60}", &format!("{bad}}}"));
+        assert!(
+            Scene::parse(invalid.as_bytes())
+                .and_then(|s| s.validate())
+                .is_err(),
+            "{bad}"
+        );
+    }
+    let mut scene = Scene::parse(text.as_bytes()).unwrap();
+    scene.objects[0].opacity = 100;
+    scene.objects[1].opacity = 0;
+    let bytes = serde_json::to_vec(&scene).unwrap();
+    assert_eq!(
+        std::str::from_utf8(&bytes)
+            .unwrap()
+            .matches("opacity")
+            .count(),
+        1
+    );
+    assert!(Scene::parse(&bytes).unwrap() == scene);
 }

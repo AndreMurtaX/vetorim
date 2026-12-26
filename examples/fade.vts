@@ -1,0 +1,41 @@
+public class Fade {
+    public var sun:Sprite;
+    public var envelope:MovieClip;
+    public var basket:MovieClip;
+    private var zero:Number = 0;
+    private var index:int = 1;
+    private var levels:Array<Number> = [0.5];
+    public var percent:int = 0;
+    public var local:int = 0;
+    public var clicks:int = 0;
+
+    public function Fade() {
+        sun.addEventListener(MouseEvent.CLICK, fade);
+        sun.bindKey(Keyboard.RIGHT);
+        basket.addEventListener(MouseEvent.CLICK, restore);
+        basket.bindKey(Keyboard.LEFT);
+    }
+
+    private function fade(event:MouseEvent):void {
+        clicks++;
+        event.currentTarget.alpha -= levels[0];
+        sun.alpha /= zero;
+        sun.alpha = levels[index];
+        var opacity:Number = event.currentTarget.alpha;
+        percent = Math.round(opacity * 100);
+        envelope.alpha = opacity;
+        basket.alpha = 0.5;
+        basket.x = 300;
+        basket.y = 68;
+        var amount:Number = this.basket.alpha;
+        local = Math.round(amount * 100);
+    }
+
+    private function restore(event:MouseEvent):void {
+        sun.alpha += 2;
+        envelope.alpha = 1;
+        event.currentTarget.alpha *= 2;
+        var opacity:Number = sun.alpha;
+        percent = Math.round(opacity * 100);
+    }
+}

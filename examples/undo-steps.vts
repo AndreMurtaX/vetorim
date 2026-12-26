@@ -1,0 +1,63 @@
+public class UndoSteps {
+    public var sun:Sprite;
+    public var basket:MovieClip;
+    public var envelope:MovieClip;
+    private const FIRST:int = 0;
+    private var steps:Array<int> = Array.withCapacity(2);
+    private var lifts:Array<Number> = Array.withCapacity(2);
+    private var dx:int = 3;
+    private var dy:Number = 1.25;
+    public var count:int = 0;
+    public var oldest:int = -1;
+    public var removed:int = -1;
+    private var lastLift:Number = -1.0;
+    public var height:int = -1;
+    private var back:int = 0;
+    private var down:int = 0;
+
+    public function UndoSteps() {
+        sun.addEventListener(MouseEvent.CLICK, advance);
+        sun.bindKey(Keyboard.RIGHT);
+        basket.addEventListener(MouseEvent.CLICK, undo);
+        basket.bindKey(Keyboard.LEFT);
+        envelope.addEventListener(MouseEvent.CLICK, inspect);
+        envelope.bindKey(Keyboard.UP);
+    }
+
+    private function advance(event:MouseEvent):void {
+        if (steps.length == steps.capacity) { return; }
+        steps.push(dx);
+        lifts.push(dy);
+        envelope.moveBy(dx, Math.round(dy));
+        dx += 2;
+        dy += 1.5;
+        count = steps.length;
+        oldest = steps[this.FIRST];
+    }
+
+    private function undo(event:MouseEvent):void {
+        if (steps.length > 0) {
+            removed = this.steps.pop();
+            lastLift = lifts.pop();
+            height = Math.round(lastLift);
+            back = 0;
+            back -= removed;
+            down = 0;
+            down -= height;
+            envelope.moveBy(back, down);
+            count = lifts.length;
+            oldest = -1;
+            oldest = steps[0];
+        } else {
+            removed = steps.pop();
+            lastLift = lifts.pop();
+            height = Math.round(lastLift);
+        }
+    }
+
+    private function inspect(event:MouseEvent):void {
+        steps[1] += 1;
+        lifts[1] += 0.5;
+        envelope.moveBy(steps[1], Math.floor(lifts[1]));
+    }
+}

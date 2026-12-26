@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' file:; style-src 'unsafe-inline'; base-uri 'none'">
+<title>Vetorim · Playable projects</title>
+<style>
+*{box-sizing:border-box}
+body{background:#0c1322;color:#f4f7ff;font:1rem/1.55 system-ui,sans-serif;margin:0 auto;width:min(92%,72rem)}
+header,nav{display:flex;align-items:center;justify-content:space-between;gap:1.25rem;flex-wrap:wrap}
+header{padding:1.4rem 0;border-bottom:1px solid #344157}
+strong{font-size:1.4rem;letter-spacing:-.05em}
+strong:before{content:"";display:inline-block;width:1.25em;height:1em;background:#78f1ca;clip-path:polygon(0 0,35% 0,50% 47%,65% 0,100% 0,50% 100%);margin-right:.4em}
+a,small{color:#78f1ca;font-weight:700;text-underline-offset:.28em}
+a:hover{color:white}
+a:focus-visible{outline:3px solid #ffcc65;outline-offset:5px}
+.skip:not(:focus){position:absolute;clip-path:inset(100%)}
+h1,h2{letter-spacing:-.04em;line-height:1.1;margin:.4rem 0}
+h1{font-size:clamp(2rem,6vw,4.4rem);margin-top:3rem}
+h2{font-size:1.85rem}
+p,code{color:#c5d1e5;max-width:65ch}
+code{font-size:.92rem;overflow-wrap:anywhere}
+small{text-transform:uppercase;letter-spacing:.13em}
+section,footer{margin:3rem 0}
+.grid,article{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem}
+.grid{margin-top:1.6rem}
+article{align-items:center;background:#172338;border-radius:1rem;border:1px solid #324157;grid-template-columns:minmax(0,1fr)}
+article div,footer{padding:1.4rem}
+article div{padding-top:.4rem}
+article code{display:block;margin-top:1rem}
+img{display:block;width:100%;height:auto;border-radius:1rem}
+.hero article{grid-template-columns:2fr 3fr;padding:1rem}
+.hero img{order:1}
+.hero h2{font-size:clamp(2.5rem,5vw,4rem)}
+.hero a{display:inline-block;padding:.7rem 1rem;border-radius:.6rem;background:#78f1ca;color:#0c1322}
+.studies article{grid-template-columns:36% minmax(0,1fr);padding:1rem}
+.studies div{padding:0}
+.studies h2{font-size:1.5rem}
+footer{border-left:3px solid #78f1ca}
+@media(max-width:60rem){.studies{grid-template-columns:1fr}}
+@media(max-width:46rem){.grid,.hero article,.studies article{grid-template-columns:minmax(0,1fr)}.hero img{order:0}.hero div{padding:.5rem}nav{gap:.8rem}}
+</style>
+<body id="top">
+<a class="skip" href="#main">Skip to projects</a>
+<header><strong>Vetorim</strong><nav aria-label="Gallery"><a href="#projects">Projects</a><a href="#flight">Flight lab</a><a href="#desktop">Desktop</a></nav></header>
+<main id="main">
+<h1>Playable projects</h1>
+<p>Explore 13 interactive scenes offline. Open a project to play in your browser. Use Back to return here.</p>
+<section class="hero" aria-label="Featured game">$hero</section>
+<section id="projects" aria-label="More projects"><small>Explore</small><h2>Games and animation</h2>
+<div class="grid">$examples</div></section>
+<section id="flight" aria-label="Flight lab"><small>Flight lab</small><h2>One drawing, eight scripts</h2>
+<p>Try the same balloon with different rules. Compare controller.vts in each editable project to see how the behavior changes.</p>
+<div class="grid studies">$studies</div></section>
+</main>
+<footer id="desktop"><h2>On your desktop</h2><p>$desktop</p>
+<p>From the kit directory, run either command with a fresh project name.</p>
+<ul>
+<li><code>./vetorim-studio --template starlock MyGame.vproj</code></li>
+<li><code>./vetorim-studio --template tidepost MyHarbor.vproj</code></li>
+</ul>
+<p>Each .vproj folder contains scene.json and controller.vts. See START.md for editing and export instructions.</p>
+<a href="#top">Back to top</a></footer>
+</body></html>

@@ -1,0 +1,39 @@
+public class Helm {
+    public var sun:Sprite;
+    public var envelope:MovieClip;
+    public var basket:MovieClip;
+    public var badge:Sprite;
+    private var actions:int = 0;
+
+    public function Helm() {
+        sun.bindKey(Keyboard.UP);
+        sun.addEventListener(MouseEvent.CLICK, reveal);
+        envelope.addEventListener(MouseEvent.CLICK, cruise);
+        envelope.bindKey(Keyboard.RIGHT);
+        basket.addEventListener(MouseEvent.CLICK, floatBasket);
+        basket.bindKey(Keyboard.LEFT);
+        badge.bindKey(Keyboard.DOWN);
+        badge.addEventListener(MouseEvent.CLICK, dock);
+    }
+
+    private function reveal(event:MouseEvent):void {
+        actions++;
+        envelope.visible = !envelope.visible;
+    }
+
+    private function cruise(event:MouseEvent):void {
+        actions++;
+        envelope.toggle();
+    }
+
+    private function floatBasket(event:MouseEvent):void {
+        actions++;
+        basket.toggle();
+    }
+
+    private function dock(event:MouseEvent):void {
+        actions++;
+        envelope.reset();
+        basket.reset();
+    }
+}

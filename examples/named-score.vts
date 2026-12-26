@@ -1,0 +1,51 @@
+public class Scoreboard {
+    private const STEP:int = 5;
+    public var sun:Sprite;
+    public var envelope:MovieClip;
+    public var basket:MovieClip;
+    public var cover1:Sprite;
+    public var cover2:Sprite;
+    public var cover3:Sprite;
+    public var cover4:Sprite;
+    public var cover5:Sprite;
+    public var points:int = 0;
+    public var bonus:int = STEP;
+    public var saved:int = 0;
+
+    public function Scoreboard() {
+        sun.addEventListener(MouseEvent.CLICK, earn);
+        basket.addEventListener(MouseEvent.CLICK, saveScore);
+        envelope.addEventListener(MouseEvent.CLICK, spend);
+    }
+
+    private function refreshMeter():void {
+        cover1.visible = points < this.STEP;
+        cover2.visible = points < 10;
+        cover3.visible = points < 15;
+        cover4.visible = points < 20;
+        cover5.visible = points < 25;
+    }
+
+    private function earn(event:MouseEvent):void {
+        this.points += this.bonus;
+        bonus += this.STEP;
+        this.refreshMeter();
+    }
+
+    private function saveScore(event:MouseEvent):void {
+        saved = points;
+        bonus = STEP;
+    }
+
+    private function spend(event:MouseEvent):void {
+        if (points >= bonus) {
+            points -= bonus;
+            refreshMeter();
+            envelope.pause();
+        } else {
+            points = this.saved;
+            refreshMeter();
+            envelope.play();
+        }
+    }
+}

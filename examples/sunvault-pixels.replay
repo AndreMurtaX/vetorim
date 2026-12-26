@@ -1,0 +1,14 @@
+pixel 450 175 F9CD77
+pixel 194 454 FFB65F
+pixel 520 454 55E4CE
+click 194 454
+click 520 454
+click 712 429
+advance 3000
+pixel 450 175 FFE66E
+pixel 700 175 F9CD77
+pixel 194 393 FFB65F
+pixel 520 393 55E4CE
+click 450 175
+won true
+pixel 450 175 AC6436

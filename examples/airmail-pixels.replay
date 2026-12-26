@@ -1,0 +1,18 @@
+# Exhaust the lives and click the sun to ground the balloon.
+click 185 173
+click 185 173
+click 185 173
+click 740 110
+counter points -30
+counter lives 0
+advance 4100
+pixel 185 173 FFF0D1
+pixel 740 110 FFDE93
+# Restore all lives and resume.
+click 185 310
+counter points 0
+counter lives 3
+advance 4100
+pixel 649 233 FFF0D1
+restart
+pixel 185 173 FFF0D1

@@ -1,0 +1,18 @@
+position envelope 100 82
+press right
+position envelope 112 81
+counter cursor 1
+click 740 110
+position envelope 107 79
+counter cursor 2
+press right
+position envelope 107 79
+counter cursor 3
+press right
+position envelope 107 79
+counter cursor 4
+restart
+counter cursor 0
+position envelope 100 82
+press right
+position envelope 112 81

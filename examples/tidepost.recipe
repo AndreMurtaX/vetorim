@@ -1,0 +1,482 @@
+# Tidepost | The evening ferry
+background 162546
+# A night sky behind a removable sunset backdrop
+add rect
+rename night
+size 900 350
+place 0 0
+fill 19294F
+add rect
+size 900 130
+place 0 220
+fill 344373
+parent-id night
+add diamond
+size 5 5
+place 61 86
+fill FFE2AA
+parent-id night
+add diamond
+size 9 9
+place 146 155
+fill FFE2AA
+parent-id night
+add diamond
+size 5 5
+place 259 55
+fill FFE2AA
+parent-id night
+add diamond
+size 6 6
+place 350 119
+fill FFE2AA
+parent-id night
+add diamond
+size 10 10
+place 443 74
+fill FFE2AA
+parent-id night
+add diamond
+size 6 6
+place 508 152
+fill FFE2AA
+parent-id night
+add diamond
+size 6 6
+place 610 37
+fill FFE2AA
+parent-id night
+add diamond
+size 9 9
+place 844 175
+fill FFE2AA
+parent-id night
+add diamond
+size 4 4
+place 549 83
+fill FFE2AA
+parent-id night
+add diamond
+size 5 5
+place 213 101
+fill FFE2AA
+parent-id night
+add diamond
+size 6 6
+place 44 197
+fill FFE2AA
+parent-id night
+add ellipse
+rename moon
+size 112 112
+place 686 31
+fill B3E5EB
+parent-id night
+add ellipse
+size 108 108
+place 713 19
+fill 19294F
+parent-id moon
+add rect
+rename day
+size 900 350
+place 0 0
+fill FA9B78
+add rect
+size 900 208
+place 0 142
+fill FFB477
+parent-id day
+add rect
+size 900 135
+place 0 215
+fill FFCF8A
+parent-id day
+add ellipse
+rename sun
+size 124 124
+place 680 22
+fill FFF3BE
+parent-id day
+add ellipse
+size 210 11
+place 62 86
+fill FFE5AF
+parent-id day
+add ellipse
+size 113 14
+place 111 76
+fill FFE5AF
+parent-id day
+add ellipse
+size 182 10
+place 390 166
+fill FFE5AF
+parent-id day
+add ellipse
+size 89 12
+place 448 158
+fill FFE5AF
+parent-id day
+add ellipse
+size 130 7
+place 615 135
+fill FFE5AF
+parent-id day
+# Distant headlands and water
+add triangle
+size 332 232
+place 0 193
+fill 966186
+add triangle
+size 340 156
+place 136 236
+fill B46980
+add triangle
+size 376 242
+place 315 179
+fill 92577A
+add triangle
+size 360 150
+place 520 237
+fill 754E74
+add triangle
+size 342 160
+place 0 260
+fill 56446D
+add triangle
+size 308 118
+place 214 291
+fill 61466D
+add triangle
+size 282 130
+place 401 277
+fill 473D65
+add triangle
+size 224 150
+place 734 250
+fill 453B63
+add rect
+rename sea
+size 900 196
+place 0 344
+fill 17506A
+add rect
+size 900 36
+place 0 344
+fill 32788A
+add rect
+size 900 55
+place 0 380
+fill 21647F
+add ellipse
+size 106 4
+place 18 361
+fill 52A1A7
+add ellipse
+size 154 4
+place 274 354
+fill 52A1A7
+add ellipse
+size 80 4
+place 360 370
+fill 52A1A7
+add ellipse
+size 140 4
+place 597 361
+fill 52A1A7
+add ellipse
+size 145 4
+place 32 459
+fill 52A1A7
+add ellipse
+size 248 4
+place 315 481
+fill 52A1A7
+add ellipse
+size 112 4
+place 527 461
+fill 52A1A7
+add ellipse
+size 201 4
+place 642 491
+fill 52A1A7
+add ellipse
+size 210 4
+place 81 509
+fill 52A1A7
+add ellipse
+size 70 4
+place 425 517
+fill 52A1A7
+add ellipse
+size 99 4
+place 774 447
+fill 52A1A7
+add ellipse
+size 123 4
+place 221 395
+fill 52A1A7
+# The lighthouse, its lantern and the reflected light
+add ellipse
+rename island
+size 184 49
+place 663 316
+fill 263252
+add rect
+rename tower
+size 46 110
+place 722 225
+fill FDE6BA
+add rect
+size 16 110
+place 752 225
+fill ECA37D
+parent-id tower
+add rect
+size 46 19
+place 722 248
+fill CD4751
+parent-id tower
+add rect
+size 46 19
+place 722 295
+fill CD4751
+parent-id tower
+add rect
+size 70 9
+place 710 221
+fill 283454
+parent-id tower
+add rect
+rename room
+size 40 42
+place 725 179
+fill 243251
+parent-id tower
+add rect
+rename lamp
+size 28 30
+place 731 186
+fill 334963
+parent-id room
+add rect
+size 4 54
+place 743 170
+fill 253151
+parent-id room
+add rect
+size 15 23
+place 735 312
+fill 263252
+parent-id tower
+add rect
+size 10 16
+place 737 266
+fill 263252
+parent-id tower
+add rect
+size 30 3
+place 730 221
+fill 50849C
+parent-id tower
+add triangle
+size 70 31
+place 710 154
+fill B53648
+parent-id tower
+add ellipse
+size 8 8
+place 741 151
+fill FFDC77
+parent-id tower
+add rect
+rename light
+size 28 30
+place 731 186
+fill FF9C42
+parent-id lamp
+add ellipse
+size 20 20
+place 735 191
+fill FFFAC6
+parent-id light
+add ellipse
+size 88 5
+place 701 369
+fill FFC575
+parent-id light
+add ellipse
+size 48 5
+place 720 380
+fill FFC575
+parent-id light
+add ellipse
+size 103 5
+place 700 393
+fill FFC575
+parent-id light
+add ellipse
+size 31 5
+place 731 406
+fill FFC575
+parent-id light
+# The ferry moves horizontally. Its cabin bobs on a shorter track.
+add ellipse
+rename ferry
+size 242 17
+place 64 423
+fill 123951
+animate
+clear
+autoplay on
+destination 650 431
+period 16000
+add ellipse
+rename hull
+size 214 48
+place 79 387
+fill CF3948
+parent-id ferry
+add rect
+size 216 26
+place 78 383
+fill E9584E
+parent-id hull
+add rect
+size 226 9
+place 73 379
+fill 192D4A
+parent-id hull
+add rect
+size 195 6
+place 89 403
+fill FFCC77
+parent-id hull
+add rect
+size 139 11
+place 114 369
+fill E2B07D
+parent-id hull
+add rect
+rename cabin
+size 139 58
+place 114 322
+fill FFEDC4
+parent-id ferry
+animate
+clear
+autoplay on
+destination 183 343
+period 2000
+add rect
+rename stack
+size 23 32
+place 128 288
+fill 26324F
+parent-id cabin
+add rect
+size 29 9
+place 125 287
+fill EF5549
+parent-id stack
+add rect
+size 61 27
+place 172 297
+fill FFEDC4
+parent-id cabin
+add rect
+size 47 14
+place 179 302
+fill 235470
+parent-id cabin
+add rect
+size 74 6
+place 166 292
+fill 192D4A
+parent-id cabin
+add rect
+rename roof
+size 154 8
+place 106 319
+fill CF3948
+parent-id cabin
+add rect
+rename window0
+size 22 24
+place 125 336
+fill 254A64
+parent-id cabin
+add rect
+size 16 5
+place 128 339
+fill 60BECB
+parent-id window0
+add rect
+rename window1
+size 22 24
+place 156 336
+fill 254A64
+parent-id cabin
+add rect
+size 16 5
+place 159 339
+fill 60BECB
+parent-id window1
+add rect
+rename window2
+size 22 24
+place 187 336
+fill 254A64
+parent-id cabin
+add rect
+size 16 5
+place 190 339
+fill 60BECB
+parent-id window2
+add rect
+rename window3
+size 22 24
+place 218 336
+fill 254A64
+parent-id cabin
+add rect
+size 16 5
+place 221 339
+fill 60BECB
+parent-id window3
+add ellipse
+size 10 10
+place 154 388
+fill 992E4A
+parent-id hull
+add ellipse
+size 10 10
+place 180 388
+fill 992E4A
+parent-id hull
+add ellipse
+size 10 10
+place 206 388
+fill 992E4A
+parent-id hull
+add ellipse
+size 22 22
+place 102 383
+fill FFEBC0
+parent-id hull
+add ellipse
+size 12 12
+place 107 388
+fill 26324F
+parent-id hull
+add ellipse
+size 22 22
+place 234 383
+fill FFEBC0
+parent-id hull
+add ellipse
+size 12 12
+place 239 388
+fill 26324F
+parent-id hull

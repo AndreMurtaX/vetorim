@@ -1,0 +1,23 @@
+# Local state belongs to a layer. Effective state includes every ancestor.
+enabled pausePad true
+local-enabled pausePad true
+enabled bar1 true
+press left
+enabled pausePad false
+local-enabled pausePad false
+enabled bar1 false
+local-enabled bar1 true
+visible bar1 true
+enabled amber false
+local-enabled amber true
+visible amber false
+enabled resumePad true
+press right
+enabled bar1 true
+enabled amber true
+visible amber true
+click 387 477
+enabled bar1 false
+restart
+enabled bar1 true
+local-enabled pausePad true

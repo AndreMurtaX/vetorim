@@ -1,0 +1,13 @@
+pixel 185 173 FFF0D1
+pixel 185 309 FFE0A8
+click 185 309
+pixel 185 309 843F32
+click 740 110
+pixel 185 173 B0DEEB
+advance 4100
+pixel 649 233 B0DEEB
+click 740 110
+pixel 649 233 FFF0D1
+pixel 649 375 843F32
+click 649 233
+pixel 649 375 FFE0A8

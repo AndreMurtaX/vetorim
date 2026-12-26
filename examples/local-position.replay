@@ -1,0 +1,28 @@
+press right
+position envelope 200 82
+position basket 223 292
+advance 20
+position sun 675 45
+counter ticks 2701
+advance 20
+position sun 676 44
+counter ticks 2702
+advance 760
+position sun 685 25
+position basket 223 298
+click 160 322
+counter hits 0
+click 233 325
+counter hits 1
+counter sampleY 216
+position basket 10250 301
+advance 800
+position basket 10250 295
+restart
+counter hits 0
+counter ticks 0
+position basket 150 292
+position sun 675 45
+press left
+counter sampleY 210
+position basket 10150 295

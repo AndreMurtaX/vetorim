@@ -1,0 +1,35 @@
+public class Controls {
+    private const OFF:Boolean = false;
+    private const ON:Boolean = true;
+    public var pausePad:Button;
+    public var resumePad:Button;
+    public var amber:Sprite;
+    public var envelope:MovieClip;
+    public var basket:MovieClip;
+    public var pauses:int = 0;
+    public var resumes:int = 0;
+
+    public function Controls() {
+        pausePad.addEventListener(MouseEvent.CLICK, hold);
+        resumePad.addEventListener(MouseEvent.CLICK, release);
+        pausePad.bindKey(Keyboard.LEFT);
+        resumePad.bindKey(Keyboard.RIGHT);
+    }
+
+    private function hold(event:MouseEvent):void {
+        envelope.pause();
+        basket.pause();
+        pauses++;
+        event.currentTarget.enabled = this.OFF;
+        amber.visible = OFF;
+    }
+
+    private function release(event:MouseEvent):void {
+        if (this.pausePad.enabled === ON) { return; }
+        this.pausePad.enabled = ON;
+        amber.visible = this.ON;
+        envelope.play();
+        basket.play();
+        resumes++;
+    }
+}

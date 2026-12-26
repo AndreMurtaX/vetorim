@@ -1,0 +1,40 @@
+public class PaletteSteps {
+    public var sun:Sprite;
+    public var basket:MovieClip;
+    public var envelope:MovieClip;
+    private var steps:Array<int> = [2, 4, 8];
+    private var vArray10a:int = 11;
+    private var lifts:Array<Number> = [-1.5, 2.75, 4.25];
+    private var vArray32a:Number = 12.5;
+    private var cursor:int = 1;
+    public var xStep:int = 0;
+    public var yStep:int = 0;
+    public var check:int = 0;
+
+    public function PaletteSteps() {
+        sun.addEventListener(MouseEvent.CLICK, turn);
+        sun.bindKey(Keyboard.RIGHT);
+        basket.addEventListener(MouseEvent.CLICK, repeat);
+        basket.bindKey(Keyboard.LEFT);
+    }
+
+    private function move():void {
+        xStep = steps[0];
+        yStep = Math.round(lifts[0]);
+        envelope.moveBy(xStep, yStep);
+        check = Math.round(vArray32a);
+        check += vArray10a;
+    }
+
+    private function turn(event:MouseEvent):void {
+        this.steps.reverse();
+        lifts.reverse();
+        move();
+    }
+
+    private function repeat(event:MouseEvent):void {
+        steps.fill(this.steps[cursor]);
+        this.lifts.fill(lifts[cursor]);
+        move();
+    }
+}

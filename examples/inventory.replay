@@ -1,0 +1,18 @@
+counter score 0
+click 740 110
+counter score 7
+click 740 110
+counter score 9
+click 185 315
+counter score 7
+click 185 315
+counter score 5
+click 185 315
+click 185 315
+counter score 1
+click 185 315
+counter score 1
+restart
+counter score 0
+click 740 110
+counter score 7

@@ -1,0 +1,21 @@
+advance 800
+pixel 450 375 E790FF
+pixel 650 270 57DCFF
+pixel 450 165 FFC857
+pixel 250 270 FF6B7C
+press left
+pixel 250 270 141A38
+pixel 650 270 57DCFF
+press down
+pixel 450 375 141A38
+pixel 450 165 FFC857
+press right
+pixel 650 270 141A38
+score 3 4
+press up
+pixel 450 165 141A38
+won true
+remaining 4200
+restart
+pixel 450 440 E790FF
+pixel 150 270 FF6B7C

@@ -1,0 +1,26 @@
+press right
+counter sampled 4
+counter cursor 1
+position envelope 105 82
+press right
+counter sampled -2
+counter cursor 2
+position envelope 104 82
+press right
+counter sampled 0
+counter cursor 3
+position envelope 105 82
+press left
+counter sampled 2
+counter cursor 0
+position envelope 108 82
+press right
+counter sampled 4
+position envelope 113 82
+restart
+counter sampled 0
+counter cursor 0
+position envelope 100 82
+click 740 110
+counter sampled 4
+position envelope 105 82

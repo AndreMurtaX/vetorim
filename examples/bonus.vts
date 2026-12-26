@@ -1,0 +1,34 @@
+public class Bonus {
+    public var sun:Sprite;
+    public var envelope:MovieClip;
+    public var basket:MovieClip;
+    public var points:int = 0;
+    public var bonus:int = 5;
+    public var saved:int = 0;
+
+    public function Bonus() {
+        sun.addEventListener(MouseEvent.CLICK, earn);
+        basket.addEventListener(MouseEvent.CLICK, saveScore);
+        envelope.addEventListener(MouseEvent.CLICK, spend);
+    }
+
+    private function earn(event:MouseEvent):void {
+        this.points += this.bonus;
+        bonus += 5;
+    }
+
+    private function saveScore(event:MouseEvent):void {
+        saved = points;
+        bonus = 5;
+    }
+
+    private function spend(event:MouseEvent):void {
+        if (points >= bonus) {
+            points -= bonus;
+            envelope.pause();
+        } else {
+            points = this.saved;
+            envelope.play();
+        }
+    }
+}

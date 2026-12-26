@@ -1,0 +1,29 @@
+{
+  "version": 1, "background": "#213141",
+  "objects": [
+    {
+      "id": "back", "shape": "rect", "color": "#FFAABB",
+      "pos": {"x": 0, "y": 0}, "size": {"x": 100, "y": 100},
+      "code": {"op": "increment", "target": "hits", "counters": [{"name": "hits", "initial": 0}]}
+    },
+    {
+      "id": "front", "parent": "group", "shape": "rect", "color": "#BBCCDD",
+      "pos": {"x": -200, "y": 0}, "size": {"x": 100, "y": 100}, "key": "left",
+      "code": {"op": "increment", "target": "keys", "counters": [{"name": "keys", "initial": 0}]}
+    },
+    {
+      "id": "group", "shape": "rect", "color": "#DAAB00",
+      "pos": {"x": 200, "y": 0}, "size": {"x": 100, "y": 100}
+    },
+    {
+      "id": "switch", "shape": "rect", "color": "#A0F0EE",
+      "pos": {"x": 400, "y": 0}, "size": {"x": 100, "y": 100},
+      "code": {"op": "togglevisible", "target": "group"}
+    },
+    {
+      "id": "detail", "shape": "rect", "color": "#EECC00",
+      "pos": {"x": 600, "y": 0}, "size": {"x": 100, "y": 100},
+      "code": {"op": "togglevisible", "target": "front"}
+    }
+  ]
+}

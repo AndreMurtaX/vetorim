@@ -1,0 +1,13 @@
+pixel 169 146 A1F3E5
+pixel 169 300 FFF6DA
+click 169 146
+advance 4800
+pixel 169 146 A1F3E5
+pixel 729 300 FFF6DA
+pixel 729 166 FFE8A6
+press right
+click 169 146
+advance 4800
+pixel 729 146 A1F3E5
+pixel 729 300 FFF6DA
+pixel 169 146 FFBB85

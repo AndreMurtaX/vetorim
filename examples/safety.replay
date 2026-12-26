@@ -1,0 +1,28 @@
+# No override and an active basket prevent departure.
+click 185 173
+click 185 173
+advance 800
+position envelope 100 82
+position badge 174 304
+# Stop the basket. Both tracks now qualify.
+click 185 315
+position badge 174 298
+click 185 173
+advance 4100
+position envelope 564 142
+position badge 638 364
+# The sun overrides both checks even with both tracks running.
+restart
+click 740 110
+click 185 173
+advance 4100
+position envelope 564 142
+click 650 230
+advance 4100
+position envelope 564 142
+restart
+click 185 173
+click 740 110
+click 185 173
+advance 4100
+position envelope 564 142

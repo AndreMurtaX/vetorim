@@ -1,0 +1,24 @@
+public class Harbor {
+    public var sail:Sprite;
+    public var turns:int = 0;
+    private var reversed:Boolean = false;
+
+    public function Harbor() {
+        sail.addEventListener(MouseEvent.CLICK, tack);
+        sail.bindKey(Keyboard.RIGHT);
+    }
+
+    private function tack(event:MouseEvent):void {
+        if (reversed) {
+            sail.x = 360;
+            sail.scaleX = 1;
+            reversed = false;
+            turns++;
+        } else {
+            sail.x = 440;
+            sail.scaleX = -1;
+            reversed = true;
+            turns++;
+        }
+    }
+}

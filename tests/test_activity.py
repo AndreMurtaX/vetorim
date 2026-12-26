@@ -20,6 +20,23 @@ class Reports(unittest.TestCase):
              "from activity import *; root = Path(sys.argv[1])\n" + script, str(self.root)],
             text=True, timeout=5, cwd=Path(__file__).parent)
 
+    def test_live_summary(self):
+        import status
+        def summary():
+            return status.worker_summary([status_line(task, self.root) for task in status.TASKS])
+
+        idle = "No local check or packaging job confirmed running."
+        self.assertEqual(summary(), idle)
+        with activity("validation", self.root) as update:
+            update("RUNNING LOCALLY")
+            with activity("native", self.root):
+                self.assertEqual(summary(), "Confirmed local work | Workspace checks, Native checks")
+            self.assertEqual(summary(), "Confirmed local work | Workspace checks")
+        self.assertEqual(summary(), idle)
+        self.child('with activity("source-kit", root): os._exit(0)')
+        (self.root / "native.json").write_text("broken", encoding="utf-8")
+        self.assertEqual(summary(), idle)
+
     def test_independent_workers(self):
         with activity("validation", self.root) as update:
             update("Clippy")
@@ -44,6 +61,42 @@ class Reports(unittest.TestCase):
                     raise error(str(self.root))
             self.assertIn(state, status_line("preview-kit", self.root))
             self.assertNotIn("tmp", (self.root / "preview-kit.json").read_text())
+
+    def test_preview_paths(self):
+        from unittest.mock import patch
+        from status import preview_paths
+        summary = "Latest approved Windows kit — target/VetorimPreview-P29/START.md.  "
+        target = self.root / "target"
+        kit = target / "VetorimPreview-P29"
+        newer = target / "VetorimPreview-P99"
+        members = ["FlightStudio.cmd", "vetorim-studio.exe", "examples/flight.json"]
+        corrected = target / "VetorimPreview-P35b"
+        invalid = target / "VetorimPreview-P29x"
+        for directory in (newer, corrected, invalid, kit):
+            (directory / "examples").mkdir(parents=True)
+            for member in members:
+                (directory / member).write_bytes(b"fixture")
+            if directory == newer:
+                self.assertIn("unavailable", preview_paths(self.root, summary))
+        result = preview_paths(self.root, summary)
+        for member in members[:2]:
+            self.assertIn(str(kit / member), result)
+        self.assertNotIn("P99", result)
+        result = preview_paths(self.root, summary.replace("P29", "P35b"))
+        for member in members[:2]:
+            self.assertIn(str(corrected / member), result)
+        for bad in ("", summary + "\n" + summary, summary.replace("P29", "P29/../VetorimPreview-P99"),
+                    summary.replace("P29", "P29x"), summary.replace("P29", "P0")):
+            self.assertIn("unavailable", preview_paths(self.root, bad))
+        for member in members:
+            path = kit / member
+            path.write_bytes(b"")
+            self.assertIn("unavailable", preview_paths(self.root, summary))
+            path.write_bytes(b"fixture")
+        with patch("status.stat.S_ISLNK", return_value=True):
+            self.assertIn("unavailable", preview_paths(self.root, summary))
+        with patch.object(Path, "lstat", side_effect=PermissionError):
+            self.assertIn("unavailable", preview_paths(self.root, summary))
 
     def test_dashboard_error(self):
         import status

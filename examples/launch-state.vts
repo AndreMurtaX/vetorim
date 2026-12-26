@@ -1,0 +1,51 @@
+public class LaunchState {
+    public var sun:Sprite;
+    public var basket:MovieClip;
+    public var envelope:MovieClip;
+    private const READY:String = "Ready";
+    private var phase:String = READY;
+    private var message:String = "";
+    private var saved:String = "";
+    public var letters:int = 0;
+    public var launches:int = 0;
+
+    public function LaunchState() {
+        sun.addEventListener(MouseEvent.CLICK, start);
+        sun.bindKey(Keyboard.RIGHT);
+        basket.addEventListener(MouseEvent.CLICK, inspect);
+        basket.bindKey(Keyboard.LEFT);
+        envelope.addEventListener(MouseEvent.CLICK, resetLaunchState);
+        envelope.bindKey(Keyboard.UP);
+    }
+
+    private function build():void {
+        message = "Go:";
+        message += "🚀";
+        saved = this.message;
+        letters = message.length;
+    }
+
+    private function start(event:MouseEvent):void {
+        if (phase !== READY) { return; }
+        build();
+        phase = "Running";
+    }
+
+    private function inspect(event:MouseEvent):void {
+        if (message == "Go:🚀" && message === saved && phase != READY) {
+            launches++;
+            sun.moveBy(-10, 0);
+            message += message;
+            letters = this.message.length;
+        } else {
+            message = "";
+            letters = message.length;
+        }
+    }
+
+    private function resetLaunchState(event:MouseEvent):void {
+        phase = this.READY;
+        message = saved;
+        letters = message.length;
+    }
+}

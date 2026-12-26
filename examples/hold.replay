@@ -1,0 +1,25 @@
+counter stops 0
+press right
+counter stops 1
+click 185 173
+counter stops 1
+advance 800
+position envelope 100 82
+position badge 174 304
+click 185 315
+counter stops 2
+advance 800
+position badge 174 304
+click 740 110
+press right
+press left
+counter stops 2
+advance 4100
+position envelope 564 142
+restart
+counter stops 0
+press left
+press left
+counter stops 1
+advance 4100
+position badge 638 358

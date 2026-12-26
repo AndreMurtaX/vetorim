@@ -1,0 +1,590 @@
+"""Exercise built-in templates outside the workspace with native and JS playback."""
+import argparse
+import hashlib
+import json
+import os
+import re
+from datetime import datetime, timezone
+from pathlib import Path
+import shutil
+import subprocess
+import tempfile
+
+from clean import ROOT, execute
+import web
+
+
+EXPECTED = [("Components", 4), ("Orbit", 4), ("starlock", 40), ("starlock edited", 1),
+            ("tidepost", 42), ("tidepost edited", 1)]
+
+
+def validate_version(version):
+    if not isinstance(version, str) or not re.fullmatch(r"[1-9][0-9]{0,3}\.[0-9]{1,5}\.[1-9][0-9]{0,5}\.[0-9]{1,6}", version):
+        raise ValueError("Expected a full Chromium product version")
+    return version
+
+
+def browser_version(browser):
+    if os.name == "nt":
+        version = subprocess.check_output(
+            ["powershell.exe", "-NoProfile", "-NonInteractive", "-Command",
+             "(Get-Item -LiteralPath $env:VETORIM_BROWSER_FILE).VersionInfo.ProductVersion"],
+            env=dict(os.environ, VETORIM_BROWSER_FILE=str(browser.resolve(strict=True))),
+            text=True, timeout=10).strip()
+    else:
+        output = subprocess.check_output([browser, "--version"], text=True, timeout=10)
+        version = next((word for word in output.split() if word.count(".") == 3), "")
+    return validate_version(version)
+
+
+def validate_results(results, version):
+    major = validate_version(version).split(".")[0]
+    if [(item["case"], item["passed"]) for item in results] != EXPECTED:
+        raise RuntimeError("Incomplete VS67 browser suite")
+    if len({item["agent"] for item in results}) != 1:
+        raise RuntimeError("Inconsistent browser identity")
+    if not all(type(item["passed"]) is int and isinstance(item["agent"], str)
+               and re.search(r"\b(?:HeadlessChrome|Chrome|Chromium)/" + major + r"\.", item["agent"])
+               for item in results):
+        raise RuntimeError("Invalid browser record")
+
+
+def compare_report(path, current):
+    with path.open("rb") as stream:
+        data = stream.read(65537)
+    if len(data) > 65536:
+        raise ValueError("Browser report exceeds 64 KiB")
+    report = json.loads(data.decode("utf-8"), object_pairs_hook=web.unique_fields)
+    if (report["suite"] != "Vetorim VS67" or type(report["passed"]) is not int
+            or report["passed"] != sum(n for _, n in EXPECTED)
+            or not isinstance(report["executable"], str) or not report["executable"].strip()
+            or datetime.fromisoformat(report["utc"]).tzinfo != timezone.utc):
+        raise ValueError("Invalid VS67 summary")
+    validate_results(report["results"], report.get("version"))
+    if [(item["case"], item["passed"]) for item in current] != EXPECTED:
+        raise RuntimeError("Incomplete local comparison")
+    for item, fresh in zip(report["results"], current):
+        if item["sha256"] != fresh["sha256"]:
+            raise RuntimeError("Different export or test for " + fresh["case"])
+    print("Report matches six fresh exports and 92 expected assertions. Browser was not rerun.")
+    print(report["utc"], report["executable"], report["version"], report["results"][0]["agent"])
+
+
+def write_report(folder, browser, results, version):
+    validate_results(results, version)
+    report = dict(suite="Vetorim VS67", utc=datetime.now(timezone.utc).isoformat(),
+                  executable=browser.name, version=version, passed=sum(count for _, count in EXPECTED), results=results)
+    with tempfile.NamedTemporaryFile(mode="w", dir=folder, prefix="VS67-", suffix=".json",
+                                     encoding="utf-8", delete=False) as out:
+        json.dump(report, out, indent=2)
+    print("Browser evidence:", out.name)
+
+
+def check_browser(browser, results, site, rows, count, label):
+    if not browser and results is None:
+        return
+    markup = (site / "index.html").read_text(encoding="utf-8")
+    page = site / "test.html"
+    page.write_text(markup.replace("</head>", '<script defer src="check.js"></script></head>'),
+                    encoding="utf-8")
+    script = web.harness(rows, True) + "\ndocument.body.dataset.agent = navigator.userAgent;\n"
+    (site / "check.js").write_text(script, encoding="utf-8")
+    hashes = {file: hashlib.sha256((site / file).read_bytes()).hexdigest()
+              for file in ("index.html", "style.css", "player.js", "check.js")}
+    if not browser:
+        results.append(dict(case=label, passed=count, sha256=hashes))
+        return
+    dom = web.run(browser, "--headless", "--no-first-run", "--no-default-browser-check",
+                  "--window-size=1250,950", f"--user-data-dir={site.parent / 'profile'}",
+                  "--dump-dom", page.as_uri())
+    verdicts = re.findall(r'<body data-verdict="([^"]*)" data-agent="([^"]+)">', dom)
+    if len(verdicts) != 1 or verdicts[0][0] != f"pass-{count}":
+        raise RuntimeError(f"{label}: unexpected browser verdict {verdicts!r}")
+    results.append(dict(case=label, passed=count, agent=verdicts[0][1], sha256=hashes))
+    print(f"{label}: {count} real browser assertions passed", flush=True)
+
+
+def check(work, browser=None, compare=False):
+    results = [] if browser or compare else None
+    suffix = ".exe" if os.name == "nt" else ""
+    studio, cli, player = [
+        Path(shutil.copy2(ROOT / "target/debug" / ("vetorim-" + name + suffix), work))
+        for name in ("studio", "cli", "player")
+    ]
+    node = shutil.which("node")
+    if not node:
+        raise RuntimeError("Node is required for the web replay checks")
+    drawing = ROOT / "examples/harbor.json"
+    controller = drawing.with_suffix(".vts")
+    project = work / "harbor.vproj"
+    release = work / "harbor-release"
+    execute(work, cli, "check", drawing, "--script", controller)
+    execute(work, studio, "--project", drawing, controller, project)
+    execute(work, cli, "export", project, release)
+    original = json.loads(drawing.read_bytes())["objects"]
+    compiled = json.loads((release / "project.vplay").read_bytes())["objects"]
+    assert [(o["id"],o["shape"]) for o in compiled] == [(o["id"],o["shape"]) for o in original]
+    replay = drawing.with_suffix(".replay")
+    assert execute(work, player, "--replay", release / "project.vplay", replay).strip() == "Replay passed: 9 assertions"
+    web.check_node(Path(node), release / "Web", web.replay_rows(replay.read_text()), 9)
+    samples = drawing.with_name("harbor-pixels.replay")
+    web.check_node(Path(node), release / "Web", web.replay_rows(samples.read_text()), 9, pixels=True)
+    print("Harbor paths preserved, 9 input assertions and 9 simulated pixel samples passed")
+    drawing = ROOT / "examples/glass.json"
+    controller = drawing.with_suffix(".vts")
+    project = work / "glass.vproj"
+    release = work / "glass-release"
+    execute(work, cli, "check", drawing, "--script", controller)
+    execute(work, studio, "--project", drawing, controller, project)
+    execute(work, cli, "export", project, release)
+    original = json.loads(drawing.read_bytes())["objects"]
+    compiled = json.loads((release / "project.vplay").read_bytes())["objects"]
+    assert [(o["id"],o["shape"]) for o in compiled] == [(o["id"],o["shape"]) for o in original]
+    assert [o["opacity"] for o in compiled] == [60, 50]
+    replay = drawing.with_suffix(".replay")
+    assert execute(work, player, "--replay", release / "project.vplay", replay).strip() == "Replay passed: 9 assertions"
+    web.check_node(Path(node), release / "Web", web.replay_rows(replay.read_text()), 9)
+    samples = drawing.with_name("glass-pixels.replay")
+    web.check_node(Path(node), release / "Web", web.replay_rows(samples.read_text()), 9, pixels=True)
+    print("Glass opacity preserved, 9 input assertions and 9 simulated pixel samples passed")
+    for script, count in [("inventory", 9), ("fractional", 8), ("carousel", 16), ("odometer", 13), ("steps", 12), ("vector-step", 11), ("stride", 20), ("palette-steps", 17), ("trail", 28), ("undo-steps", 27), ("acceleration", 27), ("speed-limit", 22), ("sun-clock", 30), ("shuttle", 20), ("launch-state", 19), ("local-steps", 20), ("scaled-steps", 19), ("path-sum", 19), ("local-position", 19), ("fade", 14), ("pivot", 22), ("twin-drift", 23), ("flight-crew", 20)]:
+        original = (ROOT / "examples/flight.json").read_bytes()
+        project = work / (script + ".vproj")
+        source = ROOT / "examples" / (script + ".vts")
+        replay = source.with_suffix(".replay")
+        execute(work, cli, "check", ROOT / "examples/flight.json", "--script", source)
+        execute(work, studio, "--project", ROOT / "examples/flight.json", source, project)
+        assert (project / "controller.vts").read_bytes() == source.read_bytes()
+        release = work / (script + "-release")
+        execute(work, cli, "export", project, release)
+        result = execute(work, player, "--replay", release / "project.vplay", replay)
+        assert result.strip() == f"Replay passed: {count} assertions", result
+        web.check_node(Path(node), release / "Web", web.replay_rows(replay.read_text()), count)
+        assert (ROOT / "examples/flight.json").read_bytes() == original
+        if script == "pivot":
+            samples = ROOT / "examples/pivot-pixels.replay"
+            web.check_node(Path(node), release / "Web", web.replay_rows(samples.read_text()), 6, pixels=True)
+        if script == "fade":
+            samples = ROOT / "examples/fade-pixels.replay"
+            web.check_node(Path(node), release / "Web", web.replay_rows(samples.read_text()), 8, pixels=True)
+        print(script, count, "native and Node assertions passed")
+    source = work / "loop-limit.vts"
+    source.write_text("""public class LoopLimit {
+        public var sun:Sprite;
+        public var basket:MovieClip;
+        private var limit:int = 32;
+        public var sum:int = 0;
+        public var ticks:int = 0;
+        public function LoopLimit() {
+            sun.addEventListener(MouseEvent.CLICK, run);
+            basket.addEventListener(MouseEvent.CLICK, below);
+            basket.bindKey(Keyboard.LEFT);
+        }
+        private function run(event:MouseEvent):void {
+            if (limit == 0) { ticks++; }
+            else {
+                for (var index:int = 0; index < limit; index++) {
+                    sum += index;
+                    limit++;
+                }
+                ticks++;
+            }
+        }
+        private function below(event:MouseEvent):void { limit = -1; }
+    }""", encoding="ascii")
+    program = source.with_suffix(".vplay")
+    site = work / "LoopLimitWeb"
+    replay = source.with_suffix(".replay")
+    replay.write_text("click 740 110\ncounter sum 496\ncounter ticks 1\nclick 740 110\n"
+                      "counter sum 496\ncounter ticks 2\npress left\nclick 740 110\n"
+                      "counter sum 496\ncounter ticks 3\nrestart\nclick 740 110\ncounter sum 496\n", encoding="ascii")
+    execute(work, cli, "build", ROOT / "examples/flight.json", "--script", source, program)
+    execute(work, cli, "web", program, site)
+    print(execute(work, player, "--replay", program, replay))
+    web.check_node(Path(node), site, web.replay_rows(replay.read_text()), 7)
+    source = work / "text-limit.vts"
+    source.write_text("""public class TextLimit {
+        public var sun:Sprite;
+        private var label:String = "%s";
+        public var size:int = 0;
+        public function TextLimit() { sun.addEventListener(MouseEvent.CLICK, append); }
+        private function append(event:MouseEvent):void {
+            label += "%s";
+            label += "x";
+            size = label.length;
+        }
+    }""" % ("\U0001F680" * 255, "\U0001F680"), encoding="utf-8")
+    program = source.with_suffix(".vplay")
+    site = work / "TextLimitWeb"
+    replay = source.with_suffix(".replay")
+    replay.write_text("click 740 110\ncounter size 256\nclick 740 110\ncounter size 256\n"
+                      "restart\ncounter size 0\nclick 740 110\ncounter size 256\n", encoding="ascii")
+    execute(work, cli, "build", ROOT / "examples/flight.json", "--script", source, program)
+    execute(work, cli, "web", program, site)
+    print(execute(work, player, "--replay", program, replay))
+    web.check_node(Path(node), site, web.replay_rows(replay.read_text()), 4)
+    clock = work / "deadline.vts"
+    clock.write_text((ROOT / "examples/sun-clock.vts").read_text(encoding="utf-8")
+                     .replace("public var sun:", "public var prize:Sprite;\n    public var sun:")
+                     .replace("basket.bindKey", "prize.addEventListener(MouseEvent.CLICK, win);\n"
+                              "        prize.bindKey(Keyboard.LEFT);\n        basket.bindKey")
+                     .replace("private function freeze", "private function win(e:MouseEvent):void { prize.collect(); }\n"
+                              "    private function freeze"), encoding="utf-8")
+    doc = json.loads((ROOT / "examples/flight.json").read_text(encoding="utf-8"))
+    doc["objects"][1]["id"] = "prize"
+    doc["time_limit_ms"] = 120
+    scene = clock.with_suffix(".json")
+    scene.write_text(json.dumps(doc), encoding="utf-8")
+    program = clock.with_suffix(".vplay")
+    site = work / "DeadlineWeb"
+    replay = clock.with_suffix(".replay")
+    replay.write_text("advance 119\ncounter frames 5\ncounter pulses 1\nadvance 1\ncounter frames 5\n"
+                      "counter pulses 1\nadvance 200\ncounter frames 5\nrestart\nadvance 20\npress left\n"
+                      "advance 500\ncounter frames 1\ncounter pulses 0\n", encoding="ascii")
+    execute(work, cli, "build", scene, "--script", clock, program)
+    execute(work, cli, "web", program, site)
+    print(execute(work, player, "--replay", program, replay))
+    web.check_node(Path(node), site, web.replay_rows(replay.read_text()), 7)
+    for kind, maximum in (("int", 31), ("Number", 32)):
+        source = work / f"limit{maximum}.vts"
+        source.write_text(f"""public class Limit {{
+            public var sun:Sprite;
+            public var envelope:MovieClip;
+            private var a:Array<{kind}> = Array.withCapacity({maximum});
+            public function Limit() {{ sun.addEventListener(MouseEvent.CLICK, add); }}
+            private function add(e:MouseEvent):void {{
+                if (a.length == a.capacity) {{
+                    a.push(99);
+                    envelope.moveBy(3, 0);
+                }} else {{
+                    a.push(1);
+                    a.reverse();
+                    a.fill(2);
+                }}
+            }}
+        }}""", encoding="ascii")
+        program = source.with_suffix(".vplay")
+        site = work / f"Limit{maximum}Web"
+        replay = source.with_suffix(".replay")
+        replay.write_text("click 740 110\n" * maximum + "position envelope 100 82\n"
+                          "click 740 110\nclick 740 110\nposition envelope 106 82\n", encoding="ascii")
+        execute(work, cli, "build", ROOT / "examples/flight.json", "--script", source, program)
+        execute(work, cli, "web", program, site)
+        print(execute(work, player, "--replay", program, replay))
+        web.check_node(Path(node), site, web.replay_rows(replay.read_text()), 2)
+    invalid = work / "invalid-fill.vts"
+    invalid.write_text((ROOT / "examples/palette-steps.vts").read_text(encoding="utf-8").replace(
+        "cursor:int = 1", "cursor:int = -1"), encoding="utf-8")
+    program = invalid.with_suffix(".vplay")
+    site = work / "InvalidFillWeb"
+    replay = invalid.with_suffix(".replay")
+    replay.write_text("press left\ncounter xStep 2\ncounter yStep -1\npress right\ncounter xStep 8\ncounter yStep 4\n",encoding="ascii")
+    execute(work, cli, "build", ROOT / "examples/flight.json", "--script", invalid, program)
+    execute(work, cli, "web", program, site)
+    print(execute(work, player, "--replay", program, replay))
+    web.check_node(Path(node), site, web.replay_rows(replay.read_text()), 4)
+    for n in (0, 1, 32):
+        values = ", ".join(str(i+1) for i in range(n))
+        floats = ", ".join(f"{i+1}.25" for i in range(n))
+        motion = "sun.moveBy(1, 1);" if not n else "sun.moveBy(a[0], Math.ceil(b[0]));"
+        bounds = work / f"methods{n}.vts"
+        bounds.write_text(f"""public class Methods {{
+            public var sun:Sprite;
+            private var a:Array<int> = [{values}];
+            private var b:Array<Number> = [{floats}];
+            public function Methods() {{ sun.addEventListener(MouseEvent.CLICK, test); }}
+            private function test(e:MouseEvent):void {{
+                a.reverse(); b.reverse(); {motion}
+                a.fill(-2); b.fill(2.5);
+                a.reverse(); b.reverse(); {motion}
+            }}
+        }}""", encoding="ascii")
+        program = bounds.with_suffix(".vplay")
+        site = work / f"MethodsWeb{n}"
+        replay = bounds.with_suffix(".replay")
+        x, y = (675 + n - 2, 45 + n + 1 + 3) if n else (677,47)
+        replay.write_text(f"click 740 110\nposition sun {x} {y}\nrestart\nposition sun 675 45\n", encoding="ascii")
+        execute(work, cli, "build", ROOT / "examples/flight.json", "--script", bounds, program)
+        execute(work, cli, "web", program, site)
+        print(execute(work, player, "--replay", program, replay))
+        web.check_node(Path(node), site, web.replay_rows(replay.read_text()), 2)
+    last = work / "last.vts"
+    floats = ", ".join(["0.125"] * 31 + ["2.25"])
+    last.write_text("""public class Last {
+        public var sun:Sprite;
+        public var score:int = 0;
+        private var index:int = 31;
+        private var table:Array<Number> = [""" + floats + """];
+        public function Last() { sun.addEventListener(MouseEvent.CLICK, test); }
+        private function test(event:MouseEvent):void {
+            table[index] += table[index];
+            score = Math.round(table[index]);
+            sun.moveBy(1, Math.ceil(table[index]));
+            index = 2147483647;
+            table[31] = table[index];
+            table[index] = 20.0;
+            score = Math.floor(table[index]);
+            sun.moveBy(20, Math.round(table[index]));
+            index = 31;
+        }
+    }""", encoding="ascii")
+    program = work / "last.vplay"
+    site = work / "LastWeb"
+    replay = work / "last.replay"
+    replay.write_text("click 740 110\ncounter score 5\nposition sun 676 50\n"
+                      "click 740 110\ncounter score 9\nposition sun 677 59\n",encoding="ascii")
+    execute(work, cli, "build", ROOT / "examples/flight.json", "--script", last, program)
+    execute(work, cli, "web", program, site)
+    print(execute(work, player, "--replay", program, replay))
+    web.check_node(Path(node), site, web.replay_rows(replay.read_text()), 4)
+    axes = work / "axes-test.vts"
+    axes.write_text((ROOT / "examples/steps.vts").read_text(encoding="utf-8").replace(
+        "envelope.moveBy(offsets[cursor], Math.round(rise));",
+        "envelope.moveBy(Math.floor(rise), offsets[0]); "
+        "envelope.moveBy(cursor, Math.ceil(rise)); "
+        "rise = 10001.0; envelope.moveBy(100, Math.round(rise));"), encoding="utf-8")
+    program = work / "axes-test.vplay"
+    site = work / "AxesTestWeb"
+    replay = work / "axes-test.replay"
+    replay.write_text("press right\nposition envelope 98 93\ncounter cursor 1\n", encoding="ascii")
+    execute(work, cli, "build", ROOT / "examples/flight.json", "--script", axes, program)
+    execute(work, cli, "web", program, site)
+    print(execute(work, player, "--replay", program, replay))
+    web.check_node(Path(node), site, web.replay_rows(replay.read_text()), 2)
+    numeric = work / "numeric.vts"
+    numeric.write_text("""public class Numeric {
+        public var sun:Sprite;
+        private var value:Number = 0.1;
+        private var divisor:Number = 0.0;
+        private var large:Number = 2147483648.0;
+        public var result:int = 42;
+        public var kept:int = 9;
+        public var limit:int = 9;
+        public var exact:int = 0;
+        public function Numeric() { sun.addEventListener(MouseEvent.CLICK, test); }
+        private function test(event:MouseEvent):void {
+            limit = Math.round(large);
+            value *= 25.0;
+            value /= divisor;
+            result = Math.round(value);
+            divisor = value;
+            divisor /= 2;
+            divisor += 0.25;
+            exact = Math.floor(divisor);
+            value = 0.49999999999999994;
+            value *= 1;
+            large = value;
+            kept = Math.round(large);
+            value = divisor;
+        }
+    }""", encoding="ascii")
+    program = work / "numeric.vplay"
+    site = work / "NumericWeb"
+    replay = work / "numeric.replay"
+    replay.write_text("click 740 110\ncounter result 3\ncounter limit 9\ncounter exact 1\ncounter kept 0\n"
+                      "click 740 110\ncounter result 25\ncounter exact 12\n", encoding="ascii")
+    execute(work, cli, "build", ROOT / "examples/flight.json", "--script", numeric, program)
+    execute(work, cli, "web", program, site)
+    print(execute(work, player, "--replay", program, replay))
+    web.check_node(Path(node), site, web.replay_rows(replay.read_text()), 6)
+    edge = work / "edge.vts"
+    values = ", ".join(str(n) for n in range(29))
+    edge.write_text("""public class Edge {
+        public var sun:Sprite;
+        public var score:int = 0;
+        private var cursor:int = 28;
+        private var pad:Array<int> = [100];
+        private var table:Array<int> = [""" + values + """];
+        public function Edge() { sun.addEventListener(MouseEvent.CLICK, test); }
+        private function test(event:MouseEvent):void {
+            table[cursor] += table[cursor];
+            table[cursor] -= 2;
+            table[cursor]++;
+            score = table[cursor];
+            pad[cursor] = 0;
+            table[cursor] = pad[cursor];
+            score += table[cursor];
+            score -= pad[0];
+            cursor = 2147483647;
+            score = table[cursor];
+            cursor = 28;
+        }
+    }""", encoding="utf-8")
+    program = work / "edge.vplay"
+    site = work / "EdgeWeb"
+    replay = work / "edge.replay"
+    replay.write_text("click 740 110\ncounter score 10\nclick 740 110\ncounter score 118\n", encoding="ascii")
+    execute(work, cli, "build", ROOT / "examples/flight.json", "--script", edge, program)
+    execute(work, cli, "web", program, site)
+    print(execute(work, player, "--replay", program, replay))
+    web.check_node(Path(node), site, web.replay_rows(replay.read_text()), 2)
+    component = ROOT / "examples/probe.vcomp"
+    single = work / "single.json"
+    pair = work / "pair.json"
+    execute(work, studio, "--insert-component", ROOT / "examples/empty.json", component, single)
+    execute(work, studio, "--insert-component", single, component, pair)
+    snapshot = pair.read_bytes()
+    execute(work, studio, "--insert-component", single, component, pair, expected=1)
+    assert pair.read_bytes() == snapshot
+    release = work / "PairRelease"
+    release.mkdir()
+    execute(work, cli, "check", pair)
+    execute(work, cli, "build", pair, release / "project.vplay")
+    execute(work, cli, "web", release / "project.vplay", release / "Web")
+    actions = work / "components.replay"
+    actions.write_text("click 135 263\nadvance 1200\nposition part1_0_probe 120 246\n"
+                       "position part2_0_probe 450 95\nclick 462 109\nclick 135 263\n"
+                       "advance 1200\nposition part1_0_probe 426 71\nposition part2_0_probe 450 95\n",
+                       encoding="utf-8")
+    print(execute(work, player, "--replay", release / "project.vplay", actions))
+    web.check_node(Path(node), release / "Web", web.replay_rows(actions.read_text()), 4)
+    check_browser(browser, results, release / "Web", web.replay_rows(actions.read_text()), 4, "Components")
+    print("Reusable probe instances reacted independently")
+    # Match the VS64 Studio round trip at all destinations and the loop boundary.
+    orbit = json.loads((ROOT / "examples/orbit.json").read_bytes())
+    next(obj for obj in orbit["objects"] if obj["id"] == "probe")["motion"]["weights"] = [3, 1, 2, 2]
+    timed = work / "retimed.json"
+    timed.write_text(json.dumps(orbit), encoding="utf-8")
+    program = work / "retimed.vplay"
+    site = work / "retimed-web"
+    execute(work, cli, "check", timed)
+    execute(work, cli, "build", timed, program)
+    execute(work, cli, "web", program, site)
+    timing = work / "retimed.replay"
+    timing.write_text("advance 1800\nposition probe 426 71\nadvance 600\nposition probe 732 246\n"
+                      "advance 1200\nposition probe 426 421\nadvance 1200\nposition probe 120 246\n",
+                      encoding="utf-8")
+    print(execute(work, player, "--replay", program, timing))
+    web.check_node(Path(node), site, web.replay_rows(timing.read_text()), 4)
+    check_browser(browser, results, site, web.replay_rows(timing.read_text()), 4, "Orbit")
+    print("Retimed Orbit matched all four boundary positions")
+    for args in [(), ("starlock",), ("unknown", "bad.vproj"), ("starlock", "bad.vproj", "extra"),
+                 ("tidepost", "bad.json")]:
+        execute(work, studio, "--template", *args, expected=1)
+        assert not (work / "bad.vproj").exists() and not (work / "bad.json").exists()
+    for name in ("starlock", "tidepost"):
+        project = work / f"My {name}.vproj"
+        execute(work, studio, "--template", name, project)
+        assert not (work / "examples").exists()
+        source = ROOT / "examples" / name
+        output = work / name
+        execute(work, cli, "export", project, output)
+        original = output
+        baseline = work / (name + "-baseline")
+        baseline.mkdir()
+        for command, dest in [("build", "project.vplay"), ("web", "Web")]:
+            execute(work, cli, command, source.with_suffix(".json"), "--script",
+                    source.with_suffix(".vts"), baseline / dest)
+        for file in ("project.vplay", "Web/index.html", "Web/player.js", "Web/style.css"):
+            assert (baseline / file).read_bytes() == (output / file).read_bytes()
+        if name == "starlock":
+            grid = work / "Grid.vproj"
+            execute(work, studio, "--project", source.with_suffix(".json"),
+                    source.with_name("grid-step.vts"), grid)
+            signed = work / "grid-step"
+            execute(work, cli, "export", grid, signed)
+            for file in ("project.vplay", "Web/index.html", "Web/player.js", "Web/style.css"):
+                assert (signed / file).read_bytes() == (output / file).read_bytes()
+            print("Signed grid step matched all four original files")
+            derived = work / "derived.vts"
+            derived.write_text(source.with_name("grid-step.vts").read_text(encoding="utf-8").replace(
+                "private const STEP:int = 100;",
+                "private const CELL:int = 24;\n    private const STEP:int = (this.CELL + 1) * 4;"),
+                encoding="utf-8")
+            assert "(this.CELL + 1) * 4" in derived.read_text(encoding="utf-8")
+            project_copy = work / "Derived.vproj"
+            execute(work, studio, "--project", source.with_suffix(".json"), derived, project_copy)
+            output = work / "derived"
+            execute(work, cli, "export", project_copy, output)
+            for file in ("project.vplay", "Web/index.html", "Web/player.js", "Web/style.css"):
+                assert (output / file).read_bytes() == (baseline / file).read_bytes()
+            print("Computed cell size matched all four original files")
+            axes = work / "axes.vts"
+            formulas = derived.read_text(encoding="utf-8").replace(
+                "moveBy(0, -this.STEP)", "moveBy(0, 0 - (CELL + 1) * 4)").replace(
+                "moveBy(STEP, 0)", "moveBy(this.CELL * 4 + 4, 0)")
+            assert "0 - (CELL + 1)" in formulas and "this.CELL * 4" in formulas
+            axes.write_text(formulas, encoding="utf-8")
+            axes_project = work / "Axes.vproj"
+            execute(work, studio, "--project", source.with_suffix(".json"), axes, axes_project)
+            output = work / "axes"
+            execute(work, cli, "export", axes_project, output)
+            for file in ("project.vplay", "Web/index.html", "Web/player.js", "Web/style.css"):
+                assert (output / file).read_bytes() == (baseline / file).read_bytes()
+            print("Direct movement formulas matched all four original files")
+        for replay in (source.with_suffix(".replay"), source.with_name(name + "-pixels.replay")):
+            print(execute(work, player, "--replay", output / "project.vplay", replay))
+        rows = web.replay_rows(source.with_suffix(".replay").read_text(encoding="utf-8"))
+        web.check_node(Path(node), output / "Web", web.page_replay(name, rows), web.page_count(name), pixels=True)
+        check_browser(browser, results, original / "Web", web.page_replay(name, rows), web.page_count(name), name)
+        if name == "starlock":
+            editable = source.with_name("grid-formulas.vts")
+            copy = work / "FormulaGrid.vproj"
+            execute(work, studio, "--project", source.with_suffix(".json"), editable, copy)
+            draft = copy / "controller.vts"
+            code = draft.read_text(encoding="utf-8")
+            assert code == editable.read_text(encoding="utf-8")
+            release = work / "FormulaRelease"
+            execute(work, cli, "export", copy, release)
+            for file in ("project.vplay", "Web/index.html", "Web/player.js", "Web/style.css"):
+                assert (release / file).read_bytes() == (baseline / file).read_bytes()
+            for replay in (source.with_suffix(".replay"), source.with_name(name + "-pixels.replay")):
+                print(execute(work, player, "--replay", release / "project.vplay", replay))
+            web.check_node(Path(node), release / "Web", web.page_replay(name, rows),
+                           web.page_count(name), pixels=True)
+            draft.write_text(code.replace("SCALE:int = 4", "SCALE:int = 3"), encoding="utf-8")
+            scaled = work / "ShortStep"
+            execute(work, cli, "export", copy, scaled)
+            steps = work / "short.replay"
+            steps.write_text("press up\nposition ship 63 329\nposition cockpit 81 309\n"
+                             "press right\nposition ship 138 329\nposition cockpit 156 309\n"
+                             "press left\nposition ship 63 329\npress down\nposition ship 63 404\n",
+                             encoding="utf-8")
+            print(execute(work, player, "--replay", scaled / "project.vplay", steps))
+            web.check_node(Path(node), scaled / "Web", web.replay_rows(steps.read_text()), 6)
+            assert editable.read_text(encoding="utf-8") == code
+            print("Editable formula grid and reduced scale passed in both hosts")
+        controller = project / "controller.vts"
+        code = controller.read_text(encoding="utf-8")
+        if name == "starlock":
+            edited = code.replace("Keyboard.UP", "Keyboard.TEMP").replace("Keyboard.DOWN", "Keyboard.UP").replace("Keyboard.TEMP", "Keyboard.DOWN")
+            replay = "press down\nposition ship 63 304\n"
+        else:
+            edited = code.replace("light.visible = true;", "light.visible = false;")
+            replay = "click 742 86\nvisible light false\n"
+        assert edited != code
+        controller.write_text(edited, encoding="utf-8")
+        execute(work, studio, "--template", name, project, expected=1)
+        assert controller.read_text(encoding="utf-8") == edited
+        changed = work / (name + "-edited")
+        execute(work, cli, "export", project, changed)
+        steps = work / (name + ".replay")
+        steps.write_text(replay, encoding="utf-8")
+        execute(work, player, "--replay", output / "project.vplay", steps, expected=1)
+        print(execute(work, player, "--replay", changed / "project.vplay", steps))
+        web.check_node(Path(node), changed / "Web", web.replay_rows(replay), 1)
+        check_browser(browser, results, changed / "Web", web.replay_rows(replay), 1, name + " edited")
+        print(name, web.page_count(name), "composite checks and edited behavior passed")
+
+
+    return results
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--verify-report", type=Path, help="Compare a VS67 result against fresh exports")
+    mode.add_argument("--browser", type=Path, help="Run a local Chromium executable on fresh exports")
+    args = parser.parse_args()
+    if args.browser:
+        args.browser = args.browser.resolve(strict=True)
+        version = browser_version(args.browser)
+        print("Testing", args.browser.name, version, flush=True)
+    with tempfile.TemporaryDirectory(prefix="Template check ") as tmp:
+        results = check(Path(tmp).resolve(), args.browser, args.verify_report is not None)
+    if args.verify_report:
+        compare_report(args.verify_report, results)
+    if args.browser:
+        if browser_version(args.browser) != version:
+            raise RuntimeError("Browser changed during the suite")
+        write_report(ROOT / "target", args.browser, results, version)

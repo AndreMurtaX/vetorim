@@ -1,0 +1,50 @@
+click 740 110
+counter frames 0
+advance 19
+counter frames 0
+position sun 675 45
+advance 1
+counter frames 1
+position sun 674 45
+advance 40
+counter frames 3
+counter sampled 3
+counter pulses 1
+position sun 672 45
+space
+advance 600
+counter frames 3
+counter pulses 1
+space
+press right
+advance 60
+counter frames 3
+counter sampled 3
+counter pulses 2
+counter switches 1
+restart
+click 185 315
+counter switches 1
+counter pulses 0
+press right
+advance 60
+counter frames 3
+counter sampled 3
+counter pulses 1
+position sun 672 45
+advance 15
+restart
+advance 5
+counter frames 0
+position sun 675 45
+advance 55
+counter frames 3
+counter sampled 3
+restart
+advance 5020
+counter frames 250
+counter pulses 83
+advance 20
+counter frames 251
+counter pulses 84
+counter sampled 251

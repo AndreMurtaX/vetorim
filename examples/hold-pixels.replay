@@ -1,0 +1,15 @@
+press right
+press right
+counter stops 1
+advance 800
+pixel 185 173 FFF0D1
+click 185 315
+counter stops 2
+pixel 185 315 FFE0A8
+click 740 110
+press right
+advance 4100
+pixel 649 233 FFF0D1
+restart
+counter stops 0
+pixel 185 173 FFF0D1

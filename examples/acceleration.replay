@@ -1,0 +1,37 @@
+press up
+counter count 0
+counter pixels 0
+counter latest -1
+position envelope 100 82
+press right
+counter count 1
+counter pixels 2
+position envelope 101 80
+press up
+counter count 1
+counter pixels 2
+position envelope 101 80
+press right
+counter count 2
+counter pixels 5
+position envelope 103 78
+press right
+counter count 3
+counter pixels 9
+position envelope 105 75
+press up
+counter latest 7
+counter pixels 9
+position envelope 105 75
+press left
+counter latest 8
+position envelope 101 79
+press up
+counter latest 5
+counter count 3
+restart
+counter count 0
+counter latest -1
+position envelope 100 82
+click 740 110
+position envelope 101 80

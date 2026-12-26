@@ -1,0 +1,26 @@
+public class Hold {
+    public var envelope:MovieClip;
+    public var basket:MovieClip;
+    public var sun:Sprite;
+    public var stops:int = 0;
+
+    public function Hold() {
+        envelope.addEventListener(MouseEvent.CLICK, holdTrack);
+        basket.addEventListener(MouseEvent.CLICK, holdTrack);
+        envelope.bindKey(Keyboard.RIGHT);
+        basket.bindKey(Keyboard.LEFT);
+        sun.addEventListener(MouseEvent.CLICK, release);
+    }
+
+    private function holdTrack(event:MouseEvent):void {
+        if (event.currentTarget.playing === false) { return; }
+        if (stops >= 2) { return; }
+        event.currentTarget.pause();
+        stops++;
+    }
+
+    private function release(event:MouseEvent):void {
+        envelope.play();
+        basket.play();
+    }
+}

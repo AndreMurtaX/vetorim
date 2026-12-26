@@ -13,7 +13,7 @@ class GraphicsTests(unittest.TestCase):
                 graphics.suites(system, "")
         self.assertIn("linux::tests::hidden_studio_window", graphics.suites("Linux", ":0")[0][2])
         self.assertIn("tests::capture_stage", graphics.suites("Windows", "")[2][2])
-        self.assertEqual(len(graphics.suites("Linux", ":0")), 2)
+        self.assertEqual(graphics.suites("Linux", ":0")[2], ("vetorim-studio", "--bins", {"tests::capture_stage", "browser::inline_rgb_export_pixels"}, "Studio adapter:"))
         self.assertIn("desktop::native_menu_dispatch", graphics.suites("Windows", "")[0][2])
 
     def test_require_real_results(self):

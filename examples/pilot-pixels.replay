@@ -1,0 +1,15 @@
+pixel 185 173 FFF0D1
+press right
+press right
+press right
+press right
+press right
+pixel 185 173 B0DEEB
+pixel 385 173 FFF0D1
+pixel 385 310 FFE0A8
+click 740 110
+pixel 740 110 B0DEEB
+pixel 580 110 FFDE93
+restart
+pixel 185 173 FFF0D1
+pixel 740 110 FFDE93

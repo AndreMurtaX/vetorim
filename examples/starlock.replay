@@ -1,0 +1,56 @@
+score 0 1
+position ship 63 404
+position cockpit 81 384
+advance 800
+position cockpit 81 379
+click 738 145
+visible lock true
+score 0 1
+press left
+press down
+press right
+position ship 63 404
+space
+press up
+click 738 285
+position ship 63 404
+space
+click 738 285
+position ship 63 304
+press up
+position ship 63 304
+press right
+position ship 163 304
+press right
+press down
+position ship 163 304
+click 738 285
+press up
+position ship 163 104
+press right
+press right
+position ship 363 104
+click 738 145
+visible lock true
+click 825 370
+position ship 463 104
+position cockpit 481 79
+press right
+press up
+position ship 463 104
+click 738 145
+visible lock false
+score 0 1
+click 738 145
+won true
+score 1 1
+press left
+advance 800
+position ship 463 104
+position cockpit 481 79
+restart
+score 0 1
+won false
+visible lock true
+position ship 63 404
+position cockpit 81 384

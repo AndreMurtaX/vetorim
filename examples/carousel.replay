@@ -1,0 +1,26 @@
+counter score 0
+click 740 110
+counter score 4
+click 740 110
+counter score 7
+click 740 110
+counter score 10
+counter cursor 3
+click 740 110
+counter score 10
+counter cursor 4
+click 185 315
+counter score 10
+counter cursor 3
+click 185 315
+counter score 9
+counter cursor 2
+restart
+click 185 315
+counter cursor -1
+counter score 0
+click 740 110
+counter cursor 0
+counter score 0
+click 740 110
+counter score 4

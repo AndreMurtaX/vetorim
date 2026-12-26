@@ -1,0 +1,31 @@
+press right
+counter eastSteps 1
+counter eastQuarter 5
+counter westSteps 0
+position sun 676 45
+press right
+counter eastQuarter 12
+position sun 678 45
+click 160 320
+counter eastSteps 2
+counter westSteps 1
+counter westQuarter 5
+position basket 149 292
+press left
+counter westSteps 2
+counter westQuarter 10
+position basket 148 292
+click 740 110
+counter eastSteps 3
+counter westSteps 2
+counter eastQuarter 21
+position sun 680 45
+restart
+counter eastSteps 0
+counter westSteps 0
+position sun 675 45
+press left
+counter westQuarter 5
+press right
+counter eastQuarter 5
+counter westSteps 1

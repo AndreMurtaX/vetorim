@@ -1,0 +1,40 @@
+public class Shuttle {
+    public var sun:Sprite;
+    public var badge:Sprite;
+    public var basket:MovieClip;
+    private var bounds:Array<Number> = [-0.0, 0.75];
+    private var progress:Number = 0.0;
+    private var velocity:Number = 0.25;
+    public var turns:int = 0;
+    public var crossings:int = 0;
+    public var visits:int = 0;
+    public var samples:int = 0;
+
+    public function Shuttle() {
+        sun.addEventListener(Event.ENTER_FRAME, move);
+        badge.addEventListener(TimerEvent.TIMER, check, 20);
+        basket.addEventListener(MouseEvent.CLICK, inspect);
+        basket.bindKey(Keyboard.RIGHT);
+    }
+
+    private function move(event:Event):void {
+        progress += velocity;
+        sun.moveBy(Math.round(velocity * 8), 0);
+    }
+
+    private function check(event:TimerEvent):void {
+        if ((progress >= bounds[1] && velocity > 0) ||
+            (progress <= bounds[0] && velocity < -0.125)) {
+            velocity = -velocity;
+            turns++;
+        } else {
+            crossings++;
+        }
+    }
+
+    private function inspect(event:MouseEvent):void {
+        if (progress !== -0.0) { return; }
+        visits++;
+        samples = turns;
+    }
+}

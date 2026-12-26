@@ -1,0 +1,33 @@
+public class Boarding {
+    public var sun:Sprite;
+    public var envelope:MovieClip;
+    public var basket:MovieClip;
+    private var tickets:int = 0;
+
+    public function Boarding() {
+        sun.addEventListener(MouseEvent.CLICK, issue);
+        envelope.addEventListener(MouseEvent.CLICK, ride);
+        basket.addEventListener(MouseEvent.CLICK, dock);
+    }
+
+    private function issue(event:MouseEvent):void {
+        if (tickets < 2) {
+            tickets++;
+        }
+    }
+
+    private function ride(event:MouseEvent):void {
+        if (tickets > 0) {
+            tickets--;
+            envelope.toggle();
+            basket.toggle();
+        }
+    }
+
+    private function dock(event:MouseEvent):void {
+        if (tickets === 0) {
+            envelope.reset();
+            basket.reset();
+        }
+    }
+}

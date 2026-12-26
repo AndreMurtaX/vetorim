@@ -1,0 +1,35 @@
+public class Tickets {
+    public var sun:Sprite;
+    public var envelope:MovieClip;
+    public var basket:MovieClip;
+    private var tickets:int = 0;
+
+    public function Tickets() {
+        sun.addEventListener(MouseEvent.CLICK, earn);
+        basket.addEventListener(MouseEvent.CLICK, spend);
+        envelope.addEventListener(MouseEvent.CLICK, launch);
+    }
+
+    private function earn(event:MouseEvent):void {
+        tickets++;
+    }
+
+    private function spend(event:MouseEvent):void {
+        if (tickets == 0) {
+            basket.reset();
+        } else {
+            tickets--;
+        }
+    }
+
+    private function launch(event:MouseEvent):void {
+        if (tickets >= 2 && !envelope.playing) {
+            tickets = 0;
+            envelope.play();
+            basket.play();
+        } else {
+            envelope.pause();
+            basket.pause();
+        }
+    }
+}

@@ -1,0 +1,33 @@
+public class Clearance {
+    public var sun:Sprite;
+    public var envelope:MovieClip;
+    public var basket:MovieClip;
+    private var cleared:Boolean = false;
+
+    public function Clearance() {
+        sun.addEventListener(MouseEvent.CLICK, changeSignal);
+        envelope.addEventListener(MouseEvent.CLICK, requestFlight);
+        basket.addEventListener(MouseEvent.CLICK, dock);
+    }
+
+    private function changeSignal(event:MouseEvent):void {
+        cleared = !cleared;
+    }
+
+    private function requestFlight(event:MouseEvent):void {
+        if (cleared) {
+            cleared = false;
+            envelope.play();
+            basket.play();
+        } else {
+            envelope.pause();
+            basket.pause();
+        }
+    }
+
+    private function dock(event:MouseEvent):void {
+        envelope.reset();
+        basket.reset();
+        cleared = true;
+    }
+}

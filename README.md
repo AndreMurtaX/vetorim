@@ -4,7 +4,101 @@ Vetorim is a Rust development environment for creating interactive vector animat
 
 **Windows x64 preview** · [Quick start](#quick-start) · [Studio controls](#studio-controls) · [Scene format](docs/rag/guide.md) · [Architecture](docs/architecture.md) · [Development log](docs/development.md)
 
+**Set layer opacity** in the VS98 workspace. Open [Glass](examples/glass.json), select a layer in Design and use **[** or **]** to change opacity by ten percentage points. The Windows Shape menu offers the same controls. Use a recipe with `select-id pane` and then `opacity 37` on separate lines for exact percentages.
+
+**Draw a custom path** in a VS96 or newer workspace build. Start Studio with `target/debug/vetorim-studio examples/empty.json` and press **Z**. Click to place corners or drag as you place a point to create Bezier handles. Place at least three points and press **Enter** to close. **Backspace** removes the last point and **Esc** discards the draft. Press **S** after closing to save. Try [Harbor](examples/harbor.json) with [its script](examples/harbor.vts) for an interactive example.
+
+**Edit a path** in a VS97 or newer workspace build. Select it and press **Y** in Design. **Tab** cycles anchors. Press **1** for the anchor, **2** for its incoming handle or **3** for its outgoing handle. Drag the highlighted point or use the arrow keys. Press **C** for a corner, **R** to revert the draft, **Enter** to apply or **Esc** to cancel. The layer box stays fixed.
+
+**[Vetorim Script](docs/vetorim-script.md)** lets you draw the Flight scene in Studio and program its click behavior in a separate typed controller. Run `target/debug/vetorim-studio examples/flight.json --script examples/flight.vts`. Press Space to test the controller, S to save the visual scene or E to export the compiled project for Player. Save script changes in your editor and press F5 in Studio to reload and play. A failed reload keeps the last accepted controller.
+
+On Windows, use **File → Open source...** for `examples/flight.json`, then **File → Attach or replace controller...** for `examples/flight.vts`. The attachment lasts for this document session. **File → Detach controller** returns to the drawing alone.
+
+Use `examples/mooring.vts` with the same Flight drawing for a typed if/else example. Clicking the balloon pauses or resumes both tracks together. See the [controller](examples/mooring.vts).
+
+Try `target/debug/vetorim-studio examples/flight.json --script examples/clearance.vts` for [state shared by event handlers](examples/clearance.vts). Press Space and click the balloon to pause it. Click the sun to grant a single departure, then click the balloon to resume. R restarts the scene and clears the signal.
+
+[Safety](examples/safety.vts) combines Boolean state and motion checks. Open it with the Flight drawing, try the [operator precedence exercise](docs/vetorim-script.md#vs6--combine-boolean-tests) and press F5 to compare your edit.
+
+### Create an editable game or animation
+
+In the VS48 Windows workspace build, launch `target/debug/vetorim-studio.exe`. In design mode choose File → New Starlock game or File → New Tidepost animation. Studio creates and opens the first free project-N.vproj in its launch directory. Note the folder name in the status line. Press Space to preview. Use Up in the game or click the sun in the animation. Return to design mode with Space. F4 edits a controller copy, F7 saves a new editable project and F11 exports both Player and web versions. Save unsaved or recovered drawings with S before switching. S saves the drawing alone. Use F7 first to keep the controller with your edits. In the P44 Windows kit open vetorim-studio.exe beside START.md for the same File menu. P39 predates these commands.
+
+With the VS47 workspace build, run `target/debug/vetorim-studio --template starlock MyGame.vproj` or `target/debug/vetorim-studio --template tidepost MyHarbor.vproj`. Use a new folder name each time. Studio writes scene.json and controller.vts and exits. Open the game with `target/debug/vetorim-studio MyGame.vproj` and press Space. To change the animation, edit MyHarbor.vproj/controller.vts and set `light.visible = false;` inside dusk. Open `target/debug/vetorim-studio MyHarbor.vproj` and press Space. Click the sun to see the dark tower at night. Export with `target/debug/vetorim-cli export MyHarbor.vproj HarborRelease` to a fresh directory. In P44 run `./vetorim-studio --template starlock MyGame.vproj` or `./vetorim-studio --template tidepost MyHarbor.vproj` from the kit directory. P39 predates this command.
+
+On Windows open StarlockStudio.cmd or TidepostStudio.cmd from the current source workspace. Both use offline Cargo with a populated cache. Press Space for preview. In Starlock press Up to move the ship. In Tidepost click the sun to reveal the moon. Press Space again and F7 to save a new project-N.vproj copy in the workspace. Reopen that copy before editing its script. The P41 source ZIP includes both launchers. In the P44 portable kit use `./vetorim-studio Starlock.vproj` or `./vetorim-studio Tidepost.vproj` from the kit directory.
+
+Play [Starlock](docs/vetorim-script.md#play-and-edit-starlock) with `target/debug/vetorim-studio examples/starlock.json --script examples/starlock.vts`. Press Space. Use the arrow keys or the on-screen buttons to reach the gold station, then click the padlock and collect the star.
+
+Steer a moving balloon with `target/debug/vetorim-studio examples/flight.json --script examples/pilot.vts`. Press Space and use the arrow keys. Click the sun to stop the timeline and keep steering. See [Pilot](examples/pilot.vts) for moveBy calls.
+
+Try keyboard controls with `target/debug/vetorim-studio examples/flight.json --script examples/helm.vts`. Press Space, then use the [four arrows](docs/vetorim-script.md#helm--use-the-keyboard-and-mouse-together) or click the artwork.
+
+On Windows, double-click [FlightStudio.cmd](FlightStudio.cmd) in the workspace root to run the current Studio from source. This launcher uses Cargo offline with the lockfile. Install Rust and populate the Cargo cache before first use. Press F9 to create shared controls, F4 to edit the script and Space to preview. Keep the launcher in the workspace root.
+
+On Windows, open `Status.cmd` in the workspace root to locate the approved preview. If the starter files are present, the Windows demo and Studio lines show their absolute paths. Open FlightStudio.cmd, then press F9 and Space. Keep the launcher next to the Studio executable and the examples folder. The dashboard checks file presence without starting a program or verifying its contents.
+
+Windows builds from VS31 include a [controller editor](docs/vetorim-script.md#edit-a-controller-in-windows-studio). Press F4 in design mode to edit an attached script and save a validated project copy.
+
+In VS38 [add a playback panel](docs/vetorim-script.md#generate-a-playback-panel) from the Windows File menu or run `target/debug/vetorim-studio --starter-controls examples/flight.json target/Controls.vproj` with a new destination.
+
+In VS45 Studio, press **F11** to export the current drawing to both Player and web. Find project.vplay and Web/index.html in the numbered release folder shown in the status bar. Save editable work separately.
+
+With a VS44 workspace build, export a saved project to both targets in one command. Run `target/debug/vetorim-cli export target/Panel.vproj target/Panel-Release` after creating the project below. Play `target/Panel-Release/project.vplay` with Vetorim Player or open `target/Panel-Release/Web/index.html` in a browser. See [combined export](docs/vetorim-script.md#export-a-project-to-both-targets).
+
+With a VS41 workspace build, run `target/debug/vetorim-studio --project examples/controls.json examples/controls.vts target/Panel.vproj` to [create an editable project](docs/vetorim-script.md#reopen-a-scripted-project) without opening a window. Use a new name each time.
+
+The P44 Windows kit includes Check script in the F4 editor, error column navigation, the commented grid example, F11, combined CLI export and both named constant examples. Open ControlsStudio.cmd to inspect the playback panel, FlightStudio.cmd to start with the original drawing or ScoreboardStudio.cmd to edit the scoring script.
+
+In VS39 select a layer, start preview and press Shift+Y to [inspect blocked input](docs/vetorim-script.md#inspect-blocked-input).
+
+Use the [typed button controls](docs/vetorim-script.md#control-input-with-a-button) in a VS37 build with `target/debug/vetorim-studio examples/controls.json --script examples/controls.vts`. Press Space, then Left to pause the balloon and Right to resume. The P34 kit predates this example.
+
+Try the [five-lamp score display](docs/vetorim-script.md#show-a-score-on-the-stage) in the current workspace using `target/debug/vetorim-studio examples/scoreboard.json --script examples/scoreboard.vts`. Press Space and click the sun. This example requires VS36 or newer.
+
+[Generate your first controller](docs/vetorim-script.md#generate-a-controller-from-a-layer) with `target/debug/vetorim-studio examples/flight.json`. Select the sun, press F8, then Space and Y. Click the sun to watch the counter change. Alternatively, open the unlinked Flight drawing with FlightStudio.cmd in the P44 Windows kit and press F9 then Space to control both animated layers.
+
+[Open a scripted project](docs/vetorim-script.md#reopen-a-scripted-project) with `target/debug/vetorim-studio Harbor.vproj`. Keep scene.json and controller.vts together in that folder. Press F7 in Studio to copy the drawing and loaded controller to a new numbered project. On Windows choose File → Open scripted project (scene.json)... and select its scene.json to reopen both files.
+
+Animate [Tidepost](docs/vetorim-script.md#create-and-edit-tidepost) with `target/debug/vetorim-studio examples/tidepost.json --script examples/tidepost.vts`. Press Space, click the sun to reveal the moon, switch the lighthouse off and click a ferry window to pause the crossing.
+
+Play [Sunvault](docs/vetorim-script.md#play-and-edit-sunvault), a switch puzzle with a moving vault door. Run `target/debug/vetorim-studio examples/sunvault.json --script examples/sunvault.vts` and press Space. Read the symbols above the door and submit with the green arrow.
+
+Try [Tickets](examples/tickets.vts) with the Flight drawing. Press Space in Studio, click the balloon to pause, press Y to watch the ticket balance, click the sun twice and click the balloon to fly. See [integer counters](docs/vetorim-script.md#vs8--count-tickets).
+
+Try [Eclipse](examples/eclipse.vts) with the Flight drawing. Click the small basket badge to hide it. Click the sun twice to hide and reveal the balloon, then click the balloon to restore its badge. The tracks keep running while hidden.
+
+[Lantern](examples/lantern.vts) uses the same artwork. Click the sun twice to hide and reveal the balloon. Click the balloon to turn off the badge, then try again. The badge controls whether flight resumes.
+
+### Browser export
+
+In Studio, press **F6** or choose **File → Export for web** on Windows. Open the new `web-N/index.html` in the launch directory. The drawing includes unsaved edits. Export uses the last accepted controller, so press F5 first if you edited the script externally. Keep the three generated files together.
+
+After building the workspace, run `target/debug/vetorim-cli web examples/flight.json --script examples/flight.vts target/Flight-Web` with a new destination. Open index.html in that directory. Click the balloon or basket to pause each track. Click the sun to restart both. Use `target/debug/vetorim-cli web examples/fireflies.json target/Fireflies-Web` for a collection game. Keep the HTML, CSS and JavaScript together. Browser compatibility is experimental.
+
 ## Quick start
+
+[Reuse a component](docs/vetorim-script.md#reusable-components) in another scene with File → Insert component. Try the [animated probe](examples/probe.vcomp) in the VS66 Windows workspace.
+
+[Check a script with syntax highlighting](docs/vetorim-script.md#syntax-highlighting-and-diagnostics) in the Windows workspace editor with F4.
+
+In the VS64 Windows workspace, open `target/debug/vetorim-studio examples/orbit.json`. Select probe in Layers. In Design, click a diamond below the stage to select a motion destination. Drag the first marker right until the timing label reads 1800 / 4800 ms. Release to apply, or press Esc during the drag to cancel. The other destinations remain at 2400 and 3600 ms. The probe returns to its start at 4800 ms. The drawing and path stay fixed. The editor snaps to available integer weights and shows the resulting time while dragging. The two adjacent legs must each retain positive duration. Dense markers can overlap. Use J and L to select adjacent stops and 8 or 9 to adjust their weights separately. Ctrl+Z undoes one drag. Press S to save a new drawing or F11 to export. Preview clicks still seek without editing. P44 predates visual retiming.
+
+Open `target/debug/vetorim-studio examples/starlock.json` in the VS63 Windows workspace. In Design, use Layers below Properties to select a covered object. The six rows on each page show parents before their children and frontmost siblings first. A small indent marks a child. Page arrows select the first row on the adjacent page. Clicking a row highlights it and refreshes Properties. Selecting on the stage or pressing Tab also brings the selection into view. The list follows the hierarchy while the source retains paint order. Use Shift+P for the parent and Shift+C for the frontmost child. Press U to detach and Ctrl+Z to undo. Layer selection alone does not change the drawing. The panel is hidden during Preview. P44 predates the layer tree.
+
+In the VS62 Windows workspace run `target/debug/vetorim-studio examples/starlock.json`. Select the ship’s cockpit. Properties shows the ellipse named cockpit, its parent ship, the fill swatch and local coordinates X 18 and Y -20. The initial stage position is X 81 and Y 384. Use the minus and plus buttons beside X or Y for a one-pixel change. Width and Height use ten-pixel steps, limited to 1 through 10000. Fill opens the color picker. Rename changes the layer ID. Undo and Redo work for these edits. Click another object or press Tab to refresh the selection. During Preview, return to Edit to change properties. Press S to save a separate drawing. The P44 kit predates this panel.
+
+In the VS61 Windows workspace build, run `target/debug/vetorim-studio examples/empty.json`. The Design bar sits above the stage. Click Rectangle and Ellipse, then Undo and Redo. Select an object and use Fill to choose its color. Script opens the controller editor for an attached script. Preview switches to playback. Click Pause, then +100 ms to step forward. Rewind pauses at the start and Restart runs from the start. Watch cycles through script fields. Input shows input state for the selected layer. Edit returns to the drawing. Export writes a new Player and web release. Release on the same button to activate it. Move away before releasing to cancel. P44 predates the command bar.
+
+In the P44 Windows kit open GridStudio.cmd for the editable formula grid. The kit also supports 1 ms and 10 ms preview steps.
+
+[Edit Starlock grid formulas](docs/vetorim-script.md#edit-starlock-grid-formulas) to change the ship’s step size and save a playable copy. The [controller](examples/grid-formulas.vts) uses the existing board. Restore the default scale before playing a full round.
+
+In a VS57 Windows workspace build, open `target/debug/vetorim-studio examples/orbit.json`. Select the probe, press Space and click a purple destination. Press comma to inspect 1 ms earlier or period to inspect 1 ms later. Hold Shift while tapping either key for 10 ms. Each tap restarts the simulation at the new time and pauses, clearing runtime interactions and destination focus. Timing stays within the current timeline, from zero through the deadline or the last millisecond before a loop repeats. F resumes. N advances the live simulation by 100 ms. P43 predates these fine steps.
+
+In the VS56 Windows workspace run `target/debug/vetorim-studio examples/orbit.json`. Select the animated probe and press Space. Purple diamonds on the preview strip show first-cycle destinations of the selected autoplay track. Click a diamond to pause at its exact arrival time. J and L browse adjacent destinations. Space returns to the inspected destination for editing. Clicking away from a diamond seeks freely. Seeking restarts the scene and clears runtime interactions. A deadline hides arrivals at or beyond the end of the round. Overlapping markers favor the nearest center, then the earlier destination. In the P44 Windows kit run `./vetorim-studio examples/orbit.json`.
+
+In the VS55 Windows workspace build, open Tidepost and press Space. Drag the gold marker or click the strip under the preview status. Each seek restarts the simulation and pauses at the chosen time. This resets clicks, counters and other runtime changes. Press F to continue or Space to return to editing. A game deadline sets the range first, then the selected animated layer's period, then the longest period. The right edge reaches the deadline or the last millisecond before a loop repeats. Static scenes without a deadline have no strip. The strip is included in the P44 Windows kit.
 
 Install Rust with Cargo and the MSVC build tools on Windows x64. Open PowerShell in the project root and run the following commands.
 
@@ -21,11 +115,13 @@ To play a game immediately after building, run `.\Fireflies.cmd`. To play Lake w
 
 ## Native source checks
 
-See [START.md](START.md) for testing an extracted copy on Windows, Debian, Ubuntu or macOS. Run `python -B tests/source_kit.py target/Vetorim-Desktop-P15.zip` from a built workspace with an offline Cargo cache and a fresh output name. The builder validates a temporary extraction before writing the archive and prints its SHA-256 digest. No transfer or publication is performed.
+See [START.md](START.md) for testing an extracted copy on Windows, Debian, Ubuntu or macOS. Run `python -B tests/source_kit.py target/Vetorim-Desktop-P41.zip` from a built workspace with an offline Cargo cache and a fresh output name. The builder validates a temporary extraction before writing the archive and prints its SHA-256 digest. Add `--templates` on Windows with Node and GPU access to run the template and desktop replays from that extraction. No transfer or publication is performed.
 
 ## Local desktop authoring kits
 
-Run `python -B tests/preview.py target/AuthorKit` with a populated Cargo cache to create a new local debug preview. Use a fresh destination each time. Open START.md in that folder for [the walkthrough](docs/author-kit.md). It includes the editor, CLI, Player, editable Rush and Pace projects, standalone launchers and offline retrieval examples. The Python script exercises both projects without opening windows. Add `--graphics` to check stage colors using the copied launchers. See [desktop verification](docs/platforms.md). This is a local development build.
+Run `python -B tests/preview.py target/AuthorKit` with a populated Cargo cache to create a new local debug preview. Use a fresh destination each time. Open START.md in that folder for [the walkthrough](docs/author-kit.md). The kit includes Studio, CLI, Player, 20 standalone launchers, 20 SVG images and an offline gallery at index.html with 13 playable projects, offline retrieval examples and a language guide. Rush, Pace, Skiff, Fleet, Trio, Crosswind and Tandem use editable scenes. The 13 scripted projects include editable .vproj folders, separate controllers and offline web pages. These are Airmail, Boarding, Bonus, Capacity, Controls, Dispatch, Flight, Hold, Scoreboard, Starlock, Sunvault, Tickets and Tidepost. The Python script exercises all 20 projects without opening windows. Add `--graphics` to check stage colors using the copied launchers. See [desktop verification](docs/platforms.md). This is a local development build.
+
+On macOS, the experimental [command-line kit](docs/author-kit-macos.md) supports testing recipes, logical replays and SVG output without a window. Native verification is pending. See the [build instructions](docs/platforms.md).
 
 On x86-64 Debian or Ubuntu with the native GNU toolchain and cached dependencies, try `python3 -B tests/preview.py target/LinuxKit`. See [the experimental Linux guide](docs/author-kit-linux.md). Native Linux verification remains pending.
 
@@ -34,6 +130,8 @@ On x86-64 Debian or Ubuntu with the native GNU toolchain and cached dependencies
 Run `cargo run --locked -q -p vetorim-cli -- inspect examples/balloon.json` or use the matching .vplay file. The CLI prints one JSON report with the layer order, local and stage coordinates at rest, motion, actions and key bindings. Use this read-only report to choose IDs for a recipe or compare a freshly compiled export with its source. See the [report fields](docs/rag/guide.md#inspect--inspect-layers-world-coordinates-and-actions-as-json).
 
 ## Capture the final frame
+
+For a static vector image, run `vetorim-player --svg Pace.vplay examples/pace.replay Pace.svg` from a newly built authoring kit. On Windows prefix the executable with `.\` and add `.exe`. On Linux use `./vetorim-player`. Choose a new .svg file. The image contains only the final stage, without scripts, controls or editable layers. A logical replay needs no GPU. Pixel assertions still require wgpu. The replay must pass at least one assertion and complete successfully before the file is created.
 
 From a Windows authoring kit, open PowerShell and run `.\vetorim-player.exe --capture Rush.vplay examples\rush-frame.replay Rush.bmp`. This saves a 900 × 540 stage image after the gold target disappears. Choose a new filename on each run. A working wgpu adapter is required. See [the Rush script](examples/rush-frame.replay) and [the Rewind script](examples/rewind-frame.replay).
 
@@ -46,7 +144,29 @@ From a Windows authoring kit, open PowerShell and run `.\vetorim-player.exe --ca
 | [Balloon](examples/balloon.json) | `.\Studio.cmd examples\balloon.json` | Control the balloon and basket independently. |
 | [Ball](examples/ball.json) | `.\Studio.cmd examples\ball.json` | Pause the ball or reset it with a separate button. |
 
+## Check keyboard access
+
+Press **Shift+T** in Studio edit mode or run `vetorim-cli inspect` on a source or export. For games, the report includes `collection_controls`. Trio can be won with the arrow keys alone. Rush requires at least five clicks because only one of six targets has a key. This count assumes perfect play. Check that the targets are visible and reachable within the time limit.
+
+In [Tandem](examples/tandem.recipe), two balloons follow opposite routes. Start with [Balloon](examples/balloon.json). Left toggles the red balloon and Right toggles the blue one. Click a panel to toggle its balloon. Red passes in front at the crossing. The [replay](examples/tandem.replay) tests separate controls and the overlapping hit.
+
+In edit mode press **Shift+W** to assign free arrows. Studio chooses targets by their starting positions, including parent offsets. It uses as many arrows as possible and keeps existing bindings. Press Ctrl+Z once to undo the assignment. To bind a specific layer manually use W. The [Crosswind recipe](examples/crosswind.recipe) uses `auto-keys` after placing four moving gems. Start with `examples/empty.json` and verify the export with [crosswind.replay](examples/crosswind.replay).
+
+## Choose two stars in Trio
+
+In [Trio](examples/trio.recipe), collect any two stars in three seconds. Click them or use Left, Up and Right. The third star stays visible after victory. Press R to restart and try a different pair.
+
+```powershell
+.\target\debug\vetorim-studio.exe --edit examples\empty.json examples\trio.recipe trio.json
+.\target\debug\vetorim-cli.exe build trio.json trio.vplay
+.\target\debug\vetorim-player.exe trio.vplay
+```
+
+Use `goal 2` after adding at least two collectibles. The optional JSON field `collection_goal` stays fixed when new targets are added. Use `goal all` to restore the default before reducing the target count below a fixed goal. The [replay](examples/trio.replay) uses `score 2 2` for a win. The CLI reports three available collectibles and a goal of two. Older readers reject the new field.
+
 ## Race the clock in Rush
+
+In a current workspace build, minimizing the Windows Player or Studio freezes its playback clock. Restoring the window preserves manual pause. Switching focus while the stage stays visible leaves time running. Experimental Linux follows X11 unmap and map notifications. The P20 kit predates this change.
 
 In [Rush](examples/rush.recipe) you have six seconds to click six moving targets. The right arrow can collect the pink square. R restarts and Space pauses the Player. From the project root after building on Windows, choose new output paths.
 
@@ -94,6 +214,8 @@ Open `.\Studio.cmd examples\orbit.json` and select the yellow rim of the probe. 
 
 Open `.\Studio.cmd examples\balloon.json`. Press Space and click the center stripe. The envelope stops while the attached basket keeps bobbing. Click its badge to toggle the basket’s own clock. Restart with R.
 
+To make a second boat, apply [fleet.recipe](examples/fleet.recipe) to the JSON created by [skiff.recipe](examples/skiff.recipe). Export and run [fleet.replay](examples/fleet.replay). Click the mint sail to pause its boat independently. Right controls the original.
+
 In edit mode select a child, press **P**, then click its new parent. Press **Esc** to cancel the choice or **U** to detach a selected child. The editor preserves the original stage position when linking. Dragging a parent moves its descendants. Move the child to change its local position. Global layer order still determines which shape receives a click. Duplicate copies one selected shape and its parent link, not its descendants. Detach children before deleting their parent.
 
 ## Make your first animation
@@ -121,7 +243,10 @@ Use the number row for keyboard shortcuts. Select a shape before changing its pr
 
 | Studio control | Effect |
 | --- | --- |
+| F2 | Rename the selected layer and update scene references in Windows Studio. |
+| Shift+left click | Cycle through overlapping shapes at the pointer in edit mode. Hold the mouse button and drag to move the reached layer. |
 | Click and drag | Select and move the topmost object. |
+| Shift+P, Shift+C, Shift+N | Select the parent, frontmost direct child or next sibling in Tab order. Top-level layers are siblings. |
 | Tab, Shift+Tab | Cycle through all layers, including covered and offstage shapes. Tab starts at the front and moves toward the back. Shift+Tab reverses the order. |
 | Home | Center the selected shape on stage, including covered or offstage layers. |
 | Shift+arrow | Move the selected layer by one pixel. Unmodified Left and Right still adjust timing. |
@@ -130,8 +255,10 @@ Use the number row for keyboard shortcuts. Select a shape before changing its pr
 | Ctrl+Left, Ctrl+Right | Decrease or increase width by ten pixels. |
 | Ctrl+Up, Ctrl+Down | Decrease or increase height by ten pixels. |
 | + and - on the number row | Adjust both dimensions. |
+| Shift+D | Duplicate the selection and all descendants in front. Drag the selected copy to reposition the group. Undo once to remove the duplication before further edits. |
+| Shift+Page Up, Shift+Page Down | Bring the selected layer and its descendants to the front or send them to the back. Undo once to restore the previous order. |
 | D, Page Up, Page Down | Duplicate, move forward one layer or move backward one layer. |
-| I, O | In edit mode choose the selected fill or stage background with the Windows color dialog. |
+| I, O | In edit mode choose the selected fill or stage background. Windows opens a color dialog. Experimental Linux accepts six hex digits, Enter to apply or Esc to cancel. |
 | H | Cycle the stage background, even with no selection. Undo restores custom colors. |
 | C, Delete | Cycle colors or delete the selection. Deletion cannot break another action. |
 | Q, Shift+Q | Bind or append reverse. Click an animated target to choose it. |
@@ -140,23 +267,33 @@ Use the number row for keyboard shortcuts. Select a shape before changing its pr
 | 0 | Clear the entire click program. Undo restores all its actions. |
 | P, U | Choose a parent with the next click or detach the selected child. |
 | Ctrl+N | Start an empty project. Save changes and exit preview first. |
-| Ctrl+B | Save the paused or finished preview as a new BMP on Windows. Requires a wgpu adapter. |
-| Ctrl+O | Open an existing JSON source on Windows. Leave preview and save changes first. |
+| Shift+V | Export a paused or finished stage as a new static SVG. Windows opens a file dialog. Experimental Linux picks the first free frame-N.svg in the working directory. |
+| Ctrl+B | Save the paused or finished preview as a new BMP. Windows opens a file dialog. Experimental Linux picks the first free frame-N.bmp in the working directory. Requires a wgpu adapter. |
+| Ctrl+O | Open a JSON source. Windows uses a dialog. Experimental Linux lists files in the launch directory. Use arrows, Enter or Esc. Leave preview and save changes first. |
 | Shift+S, Shift+E | Choose a new name and folder for editable JSON or compiled Player output on Windows. |
 | S, E | Save editable JSON or export a compiled `.vplay` file. |
 | T | Cycle the collection time limit through 5, 10, 30 and 60 seconds, then off. A custom limit switches off first. |
+| Shift+W | Assign free arrows to collectibles in one edit. Existing bindings stay in place. |
 | W | Cycle the selected action through available arrow keys and then clear its binding. In preview an arrow runs that action. |
+| Shift+T | Inspect the goal, deadline, collection keys and minimum number of clicks in edit mode. |
+| Ctrl+G | Restore the requirement to collect all targets, including future additions. |
+| Shift+G | Cycle the victory goal from all targets through each fixed count and back to all. |
 | G | Add or remove collection. Other actions are protected. Use G before A on a new target. |
 | M | Switch the selected motion between smooth and linear interpolation. |
 | A | Add a round trip and, if no action exists, a self-toggle. On animated objects, toggle autoplay. |
 | 8, 9 | Decrease or increase the relative duration of the leg leading to the selected destination. |
 | Shift+8, Shift+9 | Decrease or increase the return leg weight. |
-| J, L | Select the previous or next destination. The gold handle marks the current destination. Centering or nudging the layer keeps that destination selected. Esc returns to the last one. |
+| J, L | Select the previous or next destination. During Shift+B inspection, browse paused destinations. Space returns to editing the inspected point. The gold handle marks the current destination. Centering or nudging the layer keeps that destination selected. Esc returns to the last one. |
 | Right-drag, ← and → | Move the chosen destination of the animated object's center. The last destination is active by default. Adjust the full period by 100 ms. |
 | K, then right-drag | Append a destination to the selected animation. Esc cancels before the drag. |
+| Shift+K | Right-drag to insert a destination before the selected one. Esc cancels before placement. K still appends. |
+| Shift+J, Shift+L | Move the selected destination one place earlier or later with its incoming weight. |
+| Shift+Backspace | Remove the selected destination and its incoming weight. Keep at least one destination. |
 | Backspace | Remove the last extra destination. The first destination stays. |
 | Space | Switch between edit and preview. Each switch resets playback. |
+| Shift+B | In edit mode select an autoplay layer and use J or L to choose a destination. Open a paused preview at its arrival time, rounded to the nearest millisecond. The last destination is the default. |
 | B | In preview, choose Playback → Inspect from start to reset the scene and pause at zero. R resets and plays. |
+| Ctrl+0 through Ctrl+9 | Restart Studio preview at 0–90% of the round duration or the selected motion cycle and pause. With no selected motion, use the longest cycle. Previous actions and scores reset. |
 | F / N | In Studio preview, pause or resume with F. N advances 100 ms and stays paused unless the round ends first. Scene clicks are ignored while paused. |
 | Ctrl+Z, Ctrl+Y | Undo and redo up to 50 edits. One drag counts as a single edit. |
 
@@ -206,6 +343,8 @@ These commands resolve an exact, case-sensitive ID even if a layer is covered or
 
 ## Rename a layer
 
+In a current Windows build, select a layer in edit mode and press F2 or choose Edit → Rename layer. Confirm the new ID with Rename. Esc cancels. Ctrl+Z undoes the change and all reference updates together. The P20 kit predates this dialog.
+
 Use `select-id probe` and then `rename satellite` on separate recipe lines. Studio updates parent links and click instructions across the scene. Choose a unique, case-sensitive ID with 1–64 ASCII letters, digits or underscores. Update external replay commands separately. See [Rename](examples/rename.recipe) applied to [Orbit](examples/orbit.json) and its [matching replay](examples/rename.replay).
 
 ## Start an animation on click
@@ -246,7 +385,9 @@ python -B tests/verify.py
 python -B tests/retrieval.py
 ```
 
-Use `cargo test -p vetorim-studio` for focused iteration. **Status.cmd** displays the log, recent writes and separate results for workspace checks, the source ZIP and the authoring kit every five seconds. It does not start agents or read chat activity.
+Use `cargo test -p vetorim-studio` for focused iteration. **Status.cmd** displays the log, recent writes and separate results for workspace checks, the source ZIP, native checks and the authoring kit every five seconds. The first line after the title lists confirmed local workers using live locks. The journal separately records the next task and whether a maintainer response is needed. An idle worker list can coincide with editing or review. Check the current project chat for agent activity. The panel does not start agents or read chat activity.
+
+For an offline [native verification report](docs/platforms.md#native-verification-report), run `python -B tests/native.py --graphics target/windows-run.json` on Windows. Use a new output name. The report separates replay results from graphics checks and leaves visible interaction unverified.
 
 ## Make a portable Windows folder
 
@@ -298,14 +439,17 @@ The pixel check requires a working wgpu backend. Windows is verified. The [Linux
 
 ## AI-assisted authoring
 
-The [scene reference](docs/rag/guide.md) supplies the retrieval passages. The [JSONL corpus](docs/rag/vetorim-v1.jsonl) contains one record per topic or small example with id, version, source, title and text. Filter by version and retain the source when indexing. The included lexical search uses the Python standard library. It does not require an embedding service or training.
+The [scene reference](docs/rag/guide.md) supplies the retrieval passages. The [JSONL corpus](docs/rag/vetorim-v1.jsonl) contains one record per topic or small example with id, version, source, title and text. Filter by version and retain the source when indexing. The included lexical search uses the Python standard library. Search for a command such as `front-tree` or a shortcut such as `Shift+V` to prioritize exact matches. Ties use weighted word matches and then corpus order. Search returns up to three records. It does not require an embedding service or training.
 
 ```powershell
 python docs/rag/search.py "how to animate and pause on click"
+python docs/rag/search.py --json "overlapping balloons"
 python docs/rag/search.py --jsonl docs/rag/vetorim-v1.jsonl
 ```
 
-The second command regenerates the corpus. Search for Rewind, Pace, Beacon, Skiff, Rush, Compass, Catch, Signal, Launch, Relay, Tempo, Detour or Rename to retrieve a tested workflow. Each workflow names its base JSON and includes both an editable recipe and a Player replay. Use the two code blocks as separate UTF-8 files. Run `python -B tests/retrieval.py` to verify all thirteen workflows directly from the JSONL corpus offline. The runner uses a temporary directory and the local Cargo cache.
+To search for a command option, use `python -B docs/rag/search.py --json -- --project`. The extra `--` marks the end of search options.
+
+The second command prints a JSON array of up to three ranked records. An unmatched query returns `[]`. Decode piped search and status output as UTF-8. The third command regenerates the entire corpus. Search for Tandem, Rewind, Pace, Beacon, Skiff, Fleet, Rush, Trio, Compass, Crosswind, Catch, Signal, Launch, Relay, Tempo, Flyby, Reroute, Detour or Rename to retrieve a tested workflow. Each workflow names its base JSON and includes both an editable recipe and a Player replay. Save the blocks as separate UTF-8 files. The four scripted workflows include a VS41 command sequence for editable.vproj. The verifier reopens each project in a different directory and compares the bytecode and web files with direct exports. Search for Starlock, Tidepost, Controls or Scoreboard to retrieve a complete scripted workflow including the VTS controller and web export instructions. For Starlock, apply the setup block as a separate Studio recipe first to stay within the 512-command limit. Run `python -B tests/retrieval.py` to verify all 23 workflows directly from the JSONL corpus offline. The runner uses a temporary directory and the local Cargo cache.
 
 Try this prompt with a coding agent.
 

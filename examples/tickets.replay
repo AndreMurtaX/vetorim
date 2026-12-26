@@ -1,0 +1,50 @@
+counter tickets 0
+space
+click 740 110
+counter tickets 0 # ignored during pause
+space
+# Ground the balloon. An empty basket cannot spend a ticket.
+click 185 173
+click 185 310
+counter tickets 0
+click 740 110
+counter tickets 1
+click 185 173
+advance 4100
+position envelope 100 82
+# Buy one, spend one and check that one is insufficient.
+click 740 110
+counter tickets 2
+click 185 310
+counter tickets 1
+click 185 173
+advance 4100
+position envelope 100 82
+# The second ticket releases the balloon and consumes the balance.
+click 740 110
+counter tickets 2
+click 185 173
+counter tickets 0
+advance 4100
+position envelope 564 142
+click 649 233
+click 649 233
+advance 4100
+position envelope 564 142
+# Earn two and restart. The balance must be gone.
+click 740 110
+click 740 110
+counter tickets 2
+restart
+counter tickets 0
+click 185 173
+click 185 173
+advance 4100
+position envelope 100 82
+# Test a balance above the threshold.
+click 740 110
+click 740 110
+click 740 110
+click 185 173
+advance 4100
+position envelope 564 142

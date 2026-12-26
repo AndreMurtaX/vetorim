@@ -1,0 +1,28 @@
+# Catch any two stars before the clock expires.
+background 151331
+add star
+rename amber
+size 120 120
+place 120 210
+fill FFD166
+collect
+key left
+add star
+rename pearl
+size 120 120
+place 390 100
+fill 76EAD7
+collect
+key up
+animate
+period 4000
+destination 450 380
+add star
+rename ruby
+size 120 120
+place 660 210
+fill FF668C
+collect
+key right
+goal 2
+limit 3000

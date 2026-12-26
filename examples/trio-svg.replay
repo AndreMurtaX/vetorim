@@ -1,0 +1,8 @@
+click 180 270
+advance 2000
+press right
+won true
+score 2 2
+advance 5000
+remaining 1000
+position pearl 390 320

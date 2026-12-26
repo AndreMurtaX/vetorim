@@ -1,0 +1,20 @@
+public class Fractional {
+    public var sun:Sprite;
+    public var envelope:MovieClip;
+    private const UNITS:int = 3;
+    private const SCALE:Number = 2.5;
+    private const STEP:Number = this.SCALE * UNITS;
+    private const RISE:Number = -(STEP / 2.0);
+    private var bounds:Array<int> = [Math.floor(STEP), Math.ceil(STEP)];
+    public var distance:int = 0;
+
+    public function Fractional() {
+        sun.addEventListener(MouseEvent.CLICK, steer);
+        sun.bindKey(Keyboard.RIGHT);
+    }
+
+    private function steer(event:MouseEvent):void {
+        envelope.moveBy(Math.round(STEP), Math.round(RISE));
+        distance += bounds[1];
+    }
+}

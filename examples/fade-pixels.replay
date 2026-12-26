@@ -1,0 +1,12 @@
+pixel 740 110 FFDE93
+press right
+pixel 740 110 D8DEBF
+pixel 410 182 A5B6BD
+press right
+pixel 740 110 B0DEEB
+pixel 410 182 B0DEEB
+press left
+pixel 410 182 843F32
+pixel 740 110 FFDE93
+restart
+pixel 740 110 FFDE93

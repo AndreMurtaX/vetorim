@@ -1,0 +1,38 @@
+public class Tidepost {
+    public var day:Sprite;
+    public var night:Sprite;
+    public var tower:Sprite;
+    public var light:Sprite;
+    public var ferry:MovieClip;
+    public var cabin:MovieClip;
+
+    public function Tidepost() {
+        day.addEventListener(MouseEvent.CLICK, dusk);
+        night.addEventListener(MouseEvent.CLICK, dawn);
+        tower.addEventListener(MouseEvent.CLICK, switchLight);
+        ferry.addEventListener(MouseEvent.CLICK, toggleTrip);
+    }
+
+    private function dusk(event:MouseEvent):void {
+        day.visible = false;
+        light.visible = true;
+    }
+
+    private function dawn(event:MouseEvent):void {
+        day.visible = true;
+    }
+
+    private function switchLight(event:MouseEvent):void {
+        light.visible = !light.visible;
+    }
+
+    private function toggleTrip(event:MouseEvent):void {
+        if (ferry.playing) {
+            ferry.pause();
+            cabin.pause();
+        } else {
+            ferry.play();
+            cabin.play();
+        }
+    }
+}

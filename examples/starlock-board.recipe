@@ -1,0 +1,474 @@
+# Starlock | Orbital puzzle
+background 0B1228
+add rect
+size 558 488
+place 26 26
+fill 274367
+add rect
+size 552 482
+place 29 29
+fill 101D39
+add rect
+size 272 488
+place 602 26
+fill 243655
+add rect
+size 266 482
+place 605 29
+fill 141F39
+add ellipse
+size 8 8
+place 38 38
+fill 416188
+add ellipse
+size 8 8
+place 38 494
+fill 416188
+add ellipse
+size 8 8
+place 564 38
+fill 416188
+add ellipse
+size 8 8
+place 564 494
+fill 416188
+add ellipse
+size 8 8
+place 614 38
+fill 416188
+add ellipse
+size 8 8
+place 614 494
+fill 416188
+add ellipse
+size 8 8
+place 854 38
+fill 416188
+add ellipse
+size 8 8
+place 854 494
+fill 416188
+add diamond
+size 4 4
+place 51 53
+fill 51749C
+add diamond
+size 4 4
+place 154 132
+fill 355275
+add diamond
+size 4 4
+place 257 211
+fill 51749C
+add diamond
+size 4 4
+place 360 290
+fill 355275
+add diamond
+size 4 4
+place 463 369
+fill 51749C
+add diamond
+size 4 4
+place 71 448
+fill 355275
+add diamond
+size 4 4
+place 174 102
+fill 51749C
+add diamond
+size 4 4
+place 277 181
+fill 355275
+add diamond
+size 4 4
+place 380 260
+fill 51749C
+add diamond
+size 4 4
+place 483 339
+fill 355275
+add diamond
+size 4 4
+place 91 418
+fill 51749C
+add diamond
+size 4 4
+place 194 72
+fill 355275
+add diamond
+size 4 4
+place 297 151
+fill 51749C
+add diamond
+size 4 4
+place 400 230
+fill 355275
+add diamond
+size 4 4
+place 503 309
+fill 51749C
+add diamond
+size 4 4
+place 111 388
+fill 355275
+add diamond
+size 4 4
+place 214 467
+fill 51749C
+add diamond
+size 4 4
+place 317 121
+fill 355275
+add diamond
+size 4 4
+place 420 200
+fill 51749C
+add diamond
+size 4 4
+place 523 279
+fill 355275
+add diamond
+size 4 4
+place 131 358
+fill 51749C
+add diamond
+size 4 4
+place 234 437
+fill 355275
+add diamond
+size 4 4
+place 337 91
+fill 51749C
+add diamond
+size 4 4
+place 440 170
+fill 355275
+add diamond
+size 4 4
+place 543 249
+fill 51749C
+add diamond
+size 4 4
+place 151 328
+fill 355275
+add diamond
+size 4 4
+place 254 407
+fill 51749C
+add diamond
+size 4 4
+place 357 61
+fill 355275
+add diamond
+size 4 4
+place 460 140
+fill 51749C
+add diamond
+size 4 4
+place 68 219
+fill 355275
+add diamond
+size 4 4
+place 171 298
+fill 51749C
+add diamond
+size 4 4
+place 274 377
+fill 355275
+add diamond
+size 4 4
+place 377 456
+fill 51749C
+add diamond
+size 4 4
+place 480 110
+fill 355275
+add diamond
+size 4 4
+place 88 189
+fill 51749C
+add diamond
+size 4 4
+place 191 268
+fill 355275
+add diamond
+size 4 4
+place 294 347
+fill 51749C
+add rect
+size 4 300
+place 103 120
+fill 264362
+add rect
+size 4 300
+place 203 120
+fill 264362
+add rect
+size 4 300
+place 303 120
+fill 264362
+add rect
+size 4 300
+place 403 120
+fill 264362
+add rect
+size 4 300
+place 503 120
+fill 264362
+add rect
+size 400 4
+place 105 118
+fill 264362
+add rect
+size 400 4
+place 105 218
+fill 264362
+add rect
+size 400 4
+place 105 318
+fill 264362
+add rect
+size 400 4
+place 105 418
+fill 264362
+add ellipse
+size 76 76
+place 67 82
+fill 203D60
+add ellipse
+size 70 70
+place 70 85
+fill 152946
+add ellipse
+size 12 12
+place 99 114
+fill 3A6486
+add ellipse
+size 76 76
+place 167 82
+fill 203D60
+add ellipse
+size 70 70
+place 170 85
+fill 152946
+add ellipse
+size 12 12
+place 199 114
+fill 3A6486
+add ellipse
+size 76 76
+place 267 82
+fill 203D60
+add ellipse
+size 70 70
+place 270 85
+fill 152946
+add ellipse
+size 12 12
+place 299 114
+fill 3A6486
+add ellipse
+size 76 76
+place 367 82
+fill 203D60
+add ellipse
+size 70 70
+place 370 85
+fill 152946
+add ellipse
+size 12 12
+place 399 114
+fill 3A6486
+add ellipse
+size 76 76
+place 467 82
+fill 203D60
+add ellipse
+size 70 70
+place 470 85
+fill 152946
+add ellipse
+size 12 12
+place 499 114
+fill 3A6486
+add ellipse
+size 76 76
+place 67 182
+fill 203D60
+add ellipse
+size 70 70
+place 70 185
+fill 152946
+add ellipse
+size 12 12
+place 99 214
+fill 3A6486
+add ellipse
+size 76 76
+place 167 182
+fill 203D60
+add ellipse
+size 70 70
+place 170 185
+fill 152946
+add ellipse
+size 12 12
+place 199 214
+fill 3A6486
+add ellipse
+size 76 76
+place 267 182
+fill 203D60
+add ellipse
+size 70 70
+place 270 185
+fill 152946
+add ellipse
+size 12 12
+place 299 214
+fill 3A6486
+add ellipse
+size 76 76
+place 367 182
+fill 203D60
+add ellipse
+size 70 70
+place 370 185
+fill 152946
+add ellipse
+size 12 12
+place 399 214
+fill 3A6486
+add ellipse
+size 76 76
+place 467 182
+fill 203D60
+add ellipse
+size 70 70
+place 470 185
+fill 152946
+add ellipse
+size 12 12
+place 499 214
+fill 3A6486
+add ellipse
+size 76 76
+place 67 282
+fill 203D60
+add ellipse
+size 70 70
+place 70 285
+fill 152946
+add ellipse
+size 12 12
+place 99 314
+fill 3A6486
+add ellipse
+size 76 76
+place 167 282
+fill 203D60
+add ellipse
+size 70 70
+place 170 285
+fill 152946
+add ellipse
+size 12 12
+place 199 314
+fill 3A6486
+add ellipse
+size 76 76
+place 267 282
+fill 203D60
+add ellipse
+size 70 70
+place 270 285
+fill 152946
+add ellipse
+size 12 12
+place 299 314
+fill 3A6486
+add ellipse
+size 76 76
+place 367 282
+fill 203D60
+add ellipse
+size 70 70
+place 370 285
+fill 152946
+add ellipse
+size 12 12
+place 399 314
+fill 3A6486
+add ellipse
+size 76 76
+place 467 282
+fill 203D60
+add ellipse
+size 70 70
+place 470 285
+fill 152946
+add ellipse
+size 12 12
+place 499 314
+fill 3A6486
+add ellipse
+size 76 76
+place 67 382
+fill 203D60
+add ellipse
+size 70 70
+place 70 385
+fill 152946
+add ellipse
+size 12 12
+place 99 414
+fill 3A6486
+add ellipse
+size 76 76
+place 167 382
+fill 203D60
+add ellipse
+size 70 70
+place 170 385
+fill 152946
+add ellipse
+size 12 12
+place 199 414
+fill 3A6486
+add ellipse
+size 76 76
+place 267 382
+fill 203D60
+add ellipse
+size 70 70
+place 270 385
+fill 152946
+add ellipse
+size 12 12
+place 299 414
+fill 3A6486
+add ellipse
+size 76 76
+place 367 382
+fill 203D60
+add ellipse
+size 70 70
+place 370 385
+fill 152946
+add ellipse
+size 12 12
+place 399 414
+fill 3A6486
+add ellipse
+size 76 76
+place 467 382
+fill 203D60
+add ellipse
+size 70 70
+place 470 385
+fill 152946
+add ellipse
+size 12 12
+place 499 414
+fill 3A6486

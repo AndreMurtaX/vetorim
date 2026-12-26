@@ -1,0 +1,5 @@
+# Start from orbit.json. Keep the original 4800 ms period.
+select-id probe
+weights 1 2 3 1
+move-stop 2 earlier
+remove-stop 3

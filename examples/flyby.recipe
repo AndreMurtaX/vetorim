@@ -1,0 +1,4 @@
+# Apply to orbit.json. Add an upper-right turn before the eastern stop.
+select-id probe
+weights 1 2 1 1
+insert-stop 2 700 120

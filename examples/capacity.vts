@@ -1,0 +1,33 @@
+public class Capacity {
+    public var sun:Sprite;
+    public var envelope:MovieClip;
+    public var basket:MovieClip;
+    public var passengers:int = 0;
+    public var seats:int = 2;
+
+    public function Capacity() {
+        sun.addEventListener(MouseEvent.CLICK, addSeat);
+        basket.addEventListener(MouseEvent.CLICK, board);
+        envelope.addEventListener(MouseEvent.CLICK, depart);
+    }
+
+    private function addSeat(event:MouseEvent):void {
+        if (seats >= 5) { return; }
+        seats++;
+    }
+
+    private function board(event:MouseEvent):void {
+        if (this.passengers >= this.seats) { return; }
+        passengers++;
+    }
+
+    private function depart(event:MouseEvent):void {
+        if (passengers === seats) {
+            envelope.play();
+            basket.play();
+        } else {
+            envelope.pause();
+            basket.pause();
+        }
+    }
+}

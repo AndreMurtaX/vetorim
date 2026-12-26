@@ -1,0 +1,15 @@
+click 540 140
+counter turns 0
+click 460 260
+counter turns 1
+position sail 440 120
+click 460 260
+counter turns 1
+click 340 260
+counter turns 2
+position sail 360 120
+press right
+counter turns 3
+restart
+counter turns 0
+position sail 360 120

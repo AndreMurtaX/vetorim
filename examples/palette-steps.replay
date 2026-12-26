@@ -1,0 +1,23 @@
+press right
+counter xStep 8
+counter yStep 4
+counter check 24
+position envelope 108 86
+press right
+counter xStep 2
+counter yStep -1
+position envelope 110 85
+press left
+counter xStep 4
+counter yStep 3
+position envelope 114 88
+press right
+counter xStep 4
+counter yStep 3
+counter check 24
+position envelope 118 91
+restart
+counter check 0
+position envelope 100 82
+click 740 110
+position envelope 108 86

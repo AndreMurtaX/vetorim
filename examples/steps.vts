@@ -1,0 +1,18 @@
+public class Steps {
+    public var sun:Sprite;
+    public var envelope:MovieClip;
+    public var cursor:int = 0;
+    private var offsets:Array<int> = [12, -5, 10001];
+    private var rise:Number = -1.5;
+
+    public function Steps() {
+        sun.addEventListener(MouseEvent.CLICK, advance);
+        sun.bindKey(Keyboard.RIGHT);
+    }
+
+    private function advance(event:MouseEvent):void {
+        envelope.moveBy(offsets[cursor], Math.round(rise));
+        rise -= 0.5;
+        cursor++;
+    }
+}

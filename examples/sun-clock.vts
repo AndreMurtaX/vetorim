@@ -1,0 +1,35 @@
+public class SunClock {
+    public var sun:Sprite;
+    public var basket:MovieClip;
+    public var badge:Sprite;
+    private const PERIOD:int = 3 * 20;
+    private var velocity:Number = -0.75;
+    private var frozen:Boolean = false;
+    public var frames:int = 0;
+    public var pulses:int = 0;
+    public var sampled:int = 0;
+    public var switches:int = 0;
+
+    public function SunClock() {
+        badge.addEventListener(TimerEvent.TIMER, sample, PERIOD);
+        sun.addEventListener(Event.ENTER_FRAME, animate);
+        basket.addEventListener(MouseEvent.CLICK, freeze);
+        basket.bindKey(Keyboard.RIGHT);
+    }
+
+    private function animate(event:Event):void {
+        if (frozen) { return; }
+        frames++;
+        event.currentTarget.moveBy(Math.round(velocity), 0);
+    }
+
+    private function sample(event:TimerEvent):void {
+        pulses++;
+        sampled = frames;
+    }
+
+    private function freeze(event:MouseEvent):void {
+        switches++;
+        frozen = !frozen;
+    }
+}

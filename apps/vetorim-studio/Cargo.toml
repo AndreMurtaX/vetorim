@@ -9,3 +9,9 @@ vetorim-format = { path = "../../crates/vetorim-format" }
 vetorim-compiler = { path = "../../crates/vetorim-compiler" }
 vetorim-engine = { path = "../../crates/vetorim-engine" }
 vetorim-render = { path = "../../crates/vetorim-render" }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+libc = "0.2"
+
+[target.'cfg(windows)'.dev-dependencies]
+vetorim-render = { path = "../../crates/vetorim-render", features = ["menu-test"] }

@@ -1,0 +1,17 @@
+pixel 180 270 FFD166
+pixel 450 160 76EAD7
+pixel 720 270 FF668C
+click 180 270
+advance 2000
+press right
+won true
+pixel 180 270 151331
+pixel 720 270 151331
+pixel 450 380 76EAD7
+click 450 380
+advance 5000
+pixel 450 380 76EAD7
+remaining 1000
+restart
+pixel 450 160 76EAD7
+pixel 720 270 FF668C

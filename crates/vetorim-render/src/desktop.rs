@@ -20,7 +20,7 @@ use windows_sys::{
             },
             Input::KeyboardAndMouse::{
                 GetActiveWindow, GetCapture, GetKeyState, ReleaseCapture, SetCapture, VK_CONTROL,
-                VK_SHIFT,
+                VK_LMENU, VK_LWIN, VK_MENU, VK_RMENU, VK_RWIN, VK_SHIFT,
             },
             WindowsAndMessaging::*,
         },
@@ -29,19 +29,13 @@ use windows_sys::{
 };
 // WM_CLOSE can also arrive synchronously through WM_SYSCOMMAND.
 thread_local! {static CLOSING:std::cell::Cell<bool>=const {std::cell::Cell::new(false)};}
-// Menu tracking blocks DispatchMessageW. Do not apply its elapsed time to
-// the first frame after a selection or cancellation.
-thread_local! {static MENU_EXIT:std::cell::Cell<bool>=const {std::cell::Cell::new(false)};}
-fn elapsed_ms(last: &mut Instant, now: Instant) -> u64 {
-    if MENU_EXIT.replace(false) {
-        *last = now;
-        return 0;
-    }
-    let ms = (now - *last).as_millis() as u64;
-    *last += Duration::from_millis(ms);
-    ms
+// DispatchMessageW can enter a modal loop between frame samples.
+thread_local! {static RESET_CLOCK:std::cell::Cell<bool>=const {std::cell::Cell::new(false)};}
+fn elapsed_ms(clock: &mut FrameClock, now: Instant, iconic: bool) -> u64 {
+    clock.tick(now, iconic, RESET_CLOCK.replace(false))
 }
 const BAR: i32 = 42;
+mod toolbar;
 const MENU_EVENT: u32 = WM_APP + 1;
 
 fn command(menus: Menus, id: usize) -> Option<Input> {
@@ -97,21 +91,28 @@ fn attach_menus(hwnd: HWND, menus: Menus) -> Result<(), String> {
 fn color(rgb: u32) -> u32 {
     rgb.swap_bytes() >> 8
 }
+fn file_filter(extension: &str) -> Vec<u16> {
+    format!("Vetorim (*.{extension})\0*.{extension}\0\0")
+        .encode_utf16()
+        .collect()
+}
 fn file_with(
     open: bool,
     extension: &str,
     show: impl FnOnce(&mut OPENFILENAMEW) -> Result<bool, String>,
 ) -> Result<Option<std::path::PathBuf>, String> {
     use std::os::windows::ffi::OsStringExt;
-    let filter: Vec<u16> = format!("Vetorim (*.{extension})\0*.{extension}\0\0")
-        .encode_utf16()
-        .collect();
+    let filter = file_filter(extension);
     let mut buffer = vec![0u16; 32768];
     let mut params = OPENFILENAMEW {
         lStructSize: size_of::<OPENFILENAMEW>() as u32,
         lpstrFilter: filter.as_ptr(),
         nFilterIndex: 1,
-        lpstrTitle: if open {
+        lpstrTitle: if open && extension == "vcomp" {
+            w!("Insert Vetorim component")
+        } else if open && extension == "vts" {
+            w!("Attach Vetorim controller")
+        } else if open {
             w!("Open Vetorim source")
         } else {
             w!("Choose a new file name")
@@ -157,6 +158,73 @@ fn file_with(
 pub fn choose_output(extension: &str) -> Result<Option<std::path::PathBuf>, String> {
     choose_file(extension, false)
 }
+pub fn choose_layer_id(initial: &str) -> Result<Option<String>, String> {
+    // SAFETY: Both handles are queried on the UI thread.
+    let owner = unsafe {
+        if !GetCapture().is_null() {
+            return Err("Release the mouse before renaming a layer".into());
+        }
+        GetActiveWindow()
+    };
+    let answer = super::rename::choose(owner, initial);
+    RESET_CLOCK.set(true);
+    answer
+}
+pub fn edit_script(initial: &str, message: &str, line: usize) -> Result<Option<String>, String> {
+    edit_script_at(initial, message, (line, 1))
+}
+
+/// Open at a one-based line and Unicode scalar column.
+pub fn edit_script_at(
+    initial: &str,
+    message: &str,
+    position: (usize, usize),
+) -> Result<Option<String>, String> {
+    edit_script_checked(initial, message, position, None)
+}
+
+pub fn edit_script_checked(
+    initial: &str,
+    message: &str,
+    position: (usize, usize),
+    check: Option<super::script_editor::ScriptCheck>,
+) -> Result<Option<String>, String> {
+    #[cfg(feature = "menu-test")]
+    if super::script_editor::probing() {
+        return super::script_editor::show_checked(null_mut(), initial, message, position, check);
+    }
+    // SAFETY: Both handles are queried on the UI thread.
+    let owner = unsafe {
+        if !GetCapture().is_null() {
+            return Err("Release the mouse before editing a controller".into());
+        }
+        GetActiveWindow()
+    };
+    if owner.is_null() {
+        return Err("Activate Studio before editing a controller".into());
+    }
+    let result = super::script_editor::show_checked(owner, initial, message, position, check);
+    RESET_CLOCK.set(true);
+    result
+}
+
+pub fn choose_controller() -> Result<Option<std::path::PathBuf>, String> {
+    choose_file("vts", true)
+}
+
+#[test]
+fn controller_filter() {
+    file_with(true, "vts", |params| {
+        let expected: Vec<_> = "Vetorim (*.vts)\0*.vts\0\0".encode_utf16().collect();
+        assert_eq!(file_filter("vts"), expected);
+        assert_ne!(params.Flags & OFN_FILEMUSTEXIST, 0);
+        Ok(false)
+    })
+    .unwrap();
+}
+pub fn choose_component() -> Result<Option<std::path::PathBuf>, String> {
+    choose_file("vcomp", true)
+}
 pub fn choose_source() -> Result<Option<std::path::PathBuf>, String> {
     choose_file("json", true)
 }
@@ -175,7 +243,7 @@ fn choose_file(extension: &str, open: bool) -> Result<Option<std::path::PathBuf>
                 GetSaveFileNameW(params)
             } != 0;
             let error = if accepted { 0 } else { CommDlgExtendedError() };
-            MENU_EXIT.set(true);
+            RESET_CLOCK.set(true);
             if error != 0 {
                 return Err(format!("File dialog failed ({error})"));
             }
@@ -302,7 +370,7 @@ pub fn choose_color(initial: u32) -> Result<Option<u32>, String> {
             }
             let accepted = ChooseColorW(params) != 0;
             let error = if accepted { 0 } else { CommDlgExtendedError() };
-            MENU_EXIT.set(true);
+            RESET_CLOCK.set(true);
             if error != 0 {
                 return Err(format!("Color dialog failed ({error})"));
             }
@@ -332,8 +400,10 @@ unsafe extern "system" fn window(hwnd: HWND, msg: u32, w: WPARAM, l: LPARAM) -> 
             PostMessageW(hwnd, MENU_EVENT, w, 0);
             return 0;
         }
-        if msg == WM_EXITMENULOOP {
-            MENU_EXIT.set(true);
+        if matches!(msg, WM_EXITMENULOOP | WM_EXITSIZEMOVE)
+            || (msg == WM_SIZE && w == SIZE_MINIMIZED as usize)
+        {
+            RESET_CLOCK.set(true);
         }
         if msg == WM_CLOSE {
             CLOSING.set(true);
@@ -383,7 +453,87 @@ unsafe fn transfer(dc: HDC, pixels: &[u8]) -> bool {
 }
 
 // SAFETY: dc is a valid memory context with a selected bitmap.
+#[cfg(test)]
 unsafe fn paint(dc: HDC, f: &Frame, renderer: &mut Option<Offscreen>) {
+    unsafe { paint_frame(dc, f, renderer, None) }
+}
+
+const RAIL_LEFT: i32 = 14;
+const RAIL_SPAN: i32 = WIDTH - 2 * RAIL_LEFT;
+const RAIL_TOP: i32 = HEIGHT + 24;
+
+fn rail_x(value: u16) -> i32 {
+    RAIL_LEFT + (i32::from(value.min(1000)) * RAIL_SPAN + 500) / 1000
+}
+
+fn marker_x(value: u16) -> i32 {
+    rail_x(value).clamp(RAIL_LEFT + 5, WIDTH - RAIL_LEFT - 5)
+}
+
+#[derive(Clone)]
+struct MarkerDrag {
+    track: Keyframes,
+    index: usize,
+    start: i32,
+    x: i32,
+}
+impl MarkerDrag {
+    fn position(&self) -> Option<u16> {
+        if self.x.abs_diff(self.start) < 3 {
+            return None;
+        }
+        let Input::SeekPermille(value) = scrub(self.x, None) else {
+            unreachable!()
+        };
+        Some(value)
+    }
+}
+
+fn design_rail(track: &Keyframes) -> PreviewTimeline {
+    let total = track
+        .weights
+        .iter()
+        .map(|&x| u32::from(x))
+        .sum::<u32>()
+        .max(1);
+    let mut prefix = 0;
+    let mut rail = PreviewTimeline::default();
+    for (index, &weight) in track
+        .weights
+        .iter()
+        .take(track.weights.len().saturating_sub(1))
+        .enumerate()
+    {
+        prefix += u32::from(weight);
+        let value = ((1000 * prefix + total / 2) / total) as u16;
+        rail.destinations.push((index, value));
+        if index == track.active {
+            rail.position = value;
+        }
+    }
+    rail
+}
+
+fn scrub(x: i32, rail: Option<&PreviewTimeline>) -> Input {
+    if let Some((_, index)) = rail
+        .into_iter()
+        .flat_map(|rail| &rail.destinations)
+        .map(|&(index, value)| (x.abs_diff(marker_x(value)), index))
+        .filter(|&(distance, _)| distance <= 4)
+        .min()
+    {
+        return Input::InspectDestination(index);
+    }
+    let distance = x.clamp(RAIL_LEFT, WIDTH - RAIL_LEFT) - RAIL_LEFT;
+    Input::SeekPermille(((distance * 1000 + RAIL_SPAN / 2) / RAIL_SPAN) as u16)
+}
+
+unsafe fn paint_frame(
+    dc: HDC,
+    f: &Frame,
+    renderer: &mut Option<Offscreen>,
+    timeline: Option<&PreviewTimeline>,
+) {
     unsafe {
         let brush = GetStockObject(DC_BRUSH);
         let old = SelectObject(dc, brush);
@@ -404,9 +554,25 @@ unsafe fn paint(dc: HDC, f: &Frame, renderer: &mut Option<Offscreen>) {
                 *renderer = None;
             }
         }
-        if renderer.is_none() {
+        let composited = renderer.is_none()
+            && f.figures
+                .iter()
+                .any(|fig| fig.alpha != 255 || fig.transform.is_some())
+            && crate::software::composite(f.background, &f.figures)
+                .is_ok_and(|pixels| transfer(dc, &pixels));
+        if renderer.is_none() && !composited {
             SetDCBrushColor(dc, color(f.background));
-            Rectangle(dc, 0, 0, WIDTH, HEIGHT);
+            // FillRect covers the final row and column even with a null pen.
+            FillRect(
+                dc,
+                &RECT {
+                    left: 0,
+                    top: 0,
+                    right: WIDTH,
+                    bottom: HEIGHT,
+                },
+                brush,
+            );
             for fig in &f.figures {
                 let p = fig.pos;
                 let q = p.offset(fig.size);
@@ -418,7 +584,7 @@ unsafe fn paint(dc: HDC, f: &Frame, renderer: &mut Option<Offscreen>) {
                     Shape::Rect => {
                         Rectangle(dc, p.x, p.y, q.x, q.y);
                     }
-                    Shape::Diamond | Shape::Star => {
+                    Shape::Diamond | Shape::Star | Shape::Path(_) => {
                         let pts: Vec<_> = fig
                             .shape
                             .contour()
@@ -471,11 +637,59 @@ unsafe fn paint(dc: HDC, f: &Frame, renderer: &mut Option<Offscreen>) {
             SelectObject(dc, previous);
         }
         SetDCBrushColor(dc, color(0x101624));
-        Rectangle(dc, 0, HEIGHT, WIDTH, HEIGHT + BAR);
+        FillRect(
+            dc,
+            &RECT {
+                left: 0,
+                top: HEIGHT,
+                right: WIDTH,
+                bottom: HEIGHT + BAR,
+            },
+            brush,
+        );
         SetBkMode(dc, TRANSPARENT as i32);
         SetTextColor(dc, color(0xc8f7ea));
         let text: Vec<u16> = f.status.encode_utf16().collect();
-        TextOutW(dc, 14, HEIGHT + 11, text.as_ptr(), text.len() as i32);
+        let y = if timeline.is_some() {
+            HEIGHT + 3
+        } else {
+            HEIGHT + 11
+        };
+        TextOutW(dc, 14, y, text.as_ptr(), text.len() as i32);
+        if let Some(rail) = timeline {
+            let x = rail_x(rail.position);
+            let y = RAIL_TOP + 8;
+            SetDCBrushColor(dc, color(0x526681));
+            Rectangle(dc, RAIL_LEFT, y - 2, WIDTH - RAIL_LEFT + 1, y + 3);
+            SetDCBrushColor(dc, color(0x50ffdb));
+            Rectangle(dc, RAIL_LEFT, y - 2, x + 1, y + 3);
+            for i in 0..=10 {
+                let tick = RAIL_LEFT + (i * RAIL_SPAN + 5) / 10;
+                SetDCBrushColor(dc, color(if tick <= x { 0x50ffdb } else { 0x8194af }));
+                Rectangle(dc, tick, y - 4, tick + 2, y + 5);
+            }
+            for &(_, value) in &rail.destinations {
+                let center = marker_x(value);
+                SetDCBrushColor(dc, color(0xe7adff));
+                let diamond = [
+                    POINT {
+                        x: center,
+                        y: y - 6,
+                    },
+                    POINT { x: center + 5, y },
+                    POINT {
+                        x: center,
+                        y: y + 6,
+                    },
+                    POINT { x: center - 5, y },
+                ];
+                Polygon(dc, diamond.as_ptr(), 4);
+                // Keep the tip visible when the playhead is on this destination.
+                Rectangle(dc, center - 2, y - 8, center + 3, y - 5);
+            }
+            SetDCBrushColor(dc, color(0xffcf43));
+            Ellipse(dc, x - 6, y - 6, x + 7, y + 7);
+        }
         SelectObject(dc, pen);
         SelectObject(dc, old);
     }
@@ -483,9 +697,63 @@ unsafe fn paint(dc: HDC, f: &Frame, renderer: &mut Option<Offscreen>) {
 pub fn run_with_menus(
     title: &str,
     menus: Menus,
-    update: impl FnMut(&[Input], u64) -> Frame,
+    mut update: impl FnMut(&[Input], u64) -> Frame,
 ) -> Result<(), String> {
-    let mut renderer = if std::env::var("VETORIM_RENDERER").as_deref() == Ok("gdi") {
+    run_with_timeline(title, menus, |inputs, ms| (update(inputs, ms), None))
+}
+
+/// The optional preview position is measured in thousandths of a cycle.
+pub fn run_with_timeline(
+    title: &str,
+    menus: Menus,
+    mut update: impl FnMut(&[Input], u64) -> (Frame, Option<u16>),
+) -> Result<(), String> {
+    run_with_destinations(title, menus, |inputs, ms| {
+        let (frame, pos) = update(inputs, ms);
+        (
+            frame,
+            pos.map(|position| PreviewTimeline {
+                position,
+                ..Default::default()
+            }),
+        )
+    })
+}
+
+pub fn run_with_destinations(
+    title: &str,
+    menus: Menus,
+    update: impl FnMut(&[Input], u64) -> (Frame, Option<PreviewTimeline>),
+) -> Result<(), String> {
+    timeline_loop(
+        title,
+        menus,
+        update,
+        WindowMode::Visible,
+        &mut default_renderer(),
+    )
+}
+
+pub fn run_with_workspace(
+    title: &str,
+    menus: Menus,
+    mut update: impl FnMut(&[Input], u64) -> (Frame, Option<PreviewTimeline>, CommandBar),
+) -> Result<(), String> {
+    workspace_loop(
+        title,
+        menus,
+        |inputs, ms| {
+            let (frame, rail, bar) = update(inputs, ms);
+            (frame, rail, Some(bar))
+        },
+        WindowMode::Visible,
+        &mut default_renderer(),
+        toolbar::SIZE,
+    )
+}
+
+fn default_renderer() -> Option<Offscreen> {
+    if std::env::var("VETORIM_RENDERER").as_deref() == Ok("gdi") {
         None
     } else {
         match std::panic::catch_unwind(Offscreen::new) {
@@ -509,29 +777,192 @@ pub fn run_with_menus(
                 None
             }
         }
-    };
-    window_loop(title, menus, update, false, &mut renderer)
+    }
 }
+fn left_press(studio: bool, flags: usize, p: Point) -> Input {
+    const MK_SHIFT: usize = 0x0004;
+    if studio && flags & MK_SHIFT != 0 {
+        Input::ShiftDown(p)
+    } else {
+        Input::Down(p)
+    }
+}
+#[test]
+fn studio_pointer_selection() {
+    let p = Point { x: 42, y: 10 };
+    assert_eq!(left_press(true, 5, p), Input::ShiftDown(p));
+    assert_eq!(left_press(true, 1, p), Input::Down(p));
+    assert_eq!(left_press(false, 5, p), Input::Down(p));
+}
+fn window_key_input(code: usize, repeated: bool, down: impl Fn(u16) -> bool) -> Option<Input> {
+    // AltGr may also set Control. Do not turn system chords into editor commands.
+    if [VK_MENU, VK_LMENU, VK_RMENU, VK_LWIN, VK_RWIN]
+        .into_iter()
+        .any(&down)
+    {
+        return None;
+    }
+    key_input(code, down(VK_CONTROL), down(VK_SHIFT), repeated)
+}
+#[test]
+fn ignore_extra_modifiers() {
+    for extra in [VK_MENU, VK_LMENU, VK_RMENU, VK_LWIN, VK_RWIN] {
+        for code in [71, 84] {
+            for modifier in [VK_CONTROL, VK_SHIFT] {
+                assert_eq!(
+                    window_key_input(code, false, |k| k == extra || k == modifier),
+                    None,
+                    "{code} {extra} {modifier}"
+                );
+            }
+        }
+    }
+    assert_eq!(
+        window_key_input(71, false, |k| k == VK_CONTROL),
+        Some(Input::AllTargets)
+    );
+    assert_eq!(
+        window_key_input(84, false, |k| k == VK_SHIFT),
+        Some(Input::ShiftKey(84))
+    );
+}
+#[test]
+fn timeline_nudge_keys() {
+    for key in [188, 190] {
+        assert_eq!(
+            key_input(key, false, false, false),
+            Some(Input::Key(key as u32))
+        );
+        assert_eq!(
+            key_input(key, false, true, false),
+            Some(Input::ShiftKey(key as u32))
+        );
+        for shift in [false, true] {
+            assert_eq!(key_input(key, true, shift, false), None);
+            assert_eq!(key_input(key, false, shift, true), None);
+        }
+    }
+}
+
 fn key_input(code: usize, control: bool, shift: bool, repeated: bool) -> Option<Input> {
     use vetorim_core::Arrow::*;
     if repeated {
         return None;
     }
+    if matches!(code, 113..=120 | 122) && (control || shift) {
+        return None;
+    }
     Some(match (control, code) {
+        (true, 48..=57) if !shift => Input::SeekTenth((code - 48) as u8),
+        (true, 48..=57) => return None,
         (true, 66) if !shift => Input::Capture,
+        (true, 71) if !shift => Input::AllTargets,
         (true, 78) if !shift => Input::New,
         (true, 79) if !shift => Input::Open,
-        (true, 66 | 78 | 79) => return None,
+        (true, 66 | 78 | 79 | 188 | 190) => return None,
+        (_, 219 | 221) if control || shift => return None,
         (true, 90) => Input::Undo,
         (true, 89) => Input::Redo,
         (true, 37..=40) if !shift => Input::Resize([Left, Up, Right, Down][code - 37]),
-        (true, 37..=40 | 77 | 81 | 86 | 88) => return None,
-        (false, key @ (9 | 37..=40 | 52..=57 | 69 | 81 | 83)) if shift => {
-            Input::ShiftKey(key as u32)
+        (true, 8 | 33 | 34 | 37..=40 | 67 | 68 | 71 | 74..=77 | 80 | 81 | 84 | 86..=88) => {
+            return None;
         }
+        (
+            false,
+            key @ (8
+            | 9
+            | 33
+            | 34
+            | 37..=40
+            | 52..=57
+            | 66..=69
+            | 71
+            | 74..=76
+            | 78
+            | 80
+            | 81
+            | 83
+            | 84
+            | 86
+            | 87
+            | 89
+            | 188
+            | 190),
+        ) if shift => Input::ShiftKey(key as u32),
         (false, 37..=40) => Input::Arrow([Left, Up, Right, Down][code - 37]),
         _ => Input::Key(code as u32),
     })
+}
+
+#[test]
+fn hierarchy_shortcut() {
+    assert_eq!(key_input(122, false, false, false), Some(Input::Key(122)));
+    assert_eq!(key_input(117, false, false, false), Some(Input::Key(117)));
+    assert_eq!(key_input(118, false, false, false), Some(Input::Key(118)));
+    assert_eq!(key_input(119, false, false, false), Some(Input::Key(119)));
+    assert_eq!(key_input(120, false, false, false), Some(Input::Key(120)));
+    assert_eq!(key_input(114, false, false, false), Some(Input::Key(114)));
+    assert_eq!(key_input(115, false, false, false), Some(Input::Key(115)));
+    for (ctrl, shift, repeat) in [
+        (true, false, false),
+        (false, true, false),
+        (false, false, true),
+    ] {
+        assert_eq!(key_input(122, ctrl, shift, repeat), None);
+        assert_eq!(key_input(117, ctrl, shift, repeat), None);
+        assert_eq!(key_input(118, ctrl, shift, repeat), None);
+        assert_eq!(key_input(119, ctrl, shift, repeat), None);
+        assert_eq!(key_input(120, ctrl, shift, repeat), None);
+        assert_eq!(key_input(114, ctrl, shift, repeat), None);
+        assert_eq!(key_input(115, ctrl, shift, repeat), None);
+    }
+    assert_eq!(key_input(89, false, true, false), Some(Input::ShiftKey(89)));
+    assert_eq!(key_input(89, false, true, true), None);
+    assert_eq!(key_input(89, false, false, false), Some(Input::Key(89)));
+    assert_eq!(key_input(89, true, false, false), Some(Input::Redo));
+    assert_eq!(key_input(89, false, false, true), None);
+    assert_eq!(key_input(116, false, false, false), Some(Input::Key(116)));
+    assert_eq!(key_input(116, true, false, false), None);
+    assert_eq!(key_input(116, false, true, false), None);
+    assert_eq!(key_input(116, false, false, true), None);
+    assert_eq!(key_input(113, false, false, false), Some(Input::Key(113)));
+    assert_eq!(key_input(113, false, true, false), None);
+    assert_eq!(key_input(113, true, false, false), None);
+    assert_eq!(key_input(113, false, false, true), None);
+    assert_eq!(key_input(71, true, false, false), Some(Input::AllTargets));
+    assert_eq!(key_input(71, true, false, true), None);
+    assert_eq!(key_input(84, true, false, false), None);
+    for code in [8, 33, 34, 66, 67, 71, 74, 75, 76, 78, 80, 84, 86, 87] {
+        assert_eq!(
+            key_input(code, false, true, false),
+            Some(Input::ShiftKey(code as u32))
+        );
+        assert_eq!(
+            key_input(code, false, false, false),
+            Some(Input::Key(code as u32))
+        );
+        assert_eq!(key_input(code, true, true, false), None);
+        assert_eq!(key_input(code, false, true, true), None);
+    }
+    assert_eq!(key_input(78, true, false, false), Some(Input::New));
+    assert_eq!(key_input(68, false, true, false), Some(Input::ShiftKey(68)));
+    assert_eq!(key_input(68, true, true, false), None);
+    assert_eq!(key_input(68, false, false, false), Some(Input::Key(68)));
+}
+#[test]
+fn seek_shortcuts() {
+    for code in 48..=57 {
+        assert_eq!(
+            key_input(code, true, false, false),
+            Some(Input::SeekTenth((code - 48) as u8))
+        );
+        assert_eq!(key_input(code, true, true, false), None);
+        assert_eq!(key_input(code, true, false, true), None);
+        assert_eq!(
+            key_input(code, false, false, false),
+            Some(Input::Key(code as u32))
+        );
+    }
 }
 
 #[test]
@@ -570,13 +1001,91 @@ fn arrow_shortcuts() {
     }
 }
 
+enum WindowMode {
+    Visible,
+    #[cfg(test)]
+    Smoke,
+    #[cfg(test)]
+    Scrub,
+    #[cfg(test)]
+    Toolbar,
+    #[cfg(feature = "menu-test")]
+    FileItem(&'static str),
+}
+
+/// Resolve a label on the attached native File menu and collect the delivered events.
+/// No command is dispatched to another process or to a visible window.
+#[cfg(feature = "menu-test")]
+pub fn dispatch_file_item(menus: Menus, label: &'static str) -> Result<Vec<Input>, String> {
+    let mut received = Vec::new();
+    window_loop(
+        "Vetorim menu check",
+        menus,
+        |inputs, _| {
+            received.extend_from_slice(inputs);
+            Frame {
+                dirty: false,
+                active_point: None,
+                path: None,
+                background: 0,
+                figures: vec![],
+                selected: None,
+                status: String::new(),
+            }
+        },
+        WindowMode::FileItem(label),
+        &mut None,
+    )?;
+    Ok(received)
+}
+
+#[cfg(any(test, feature = "menu-test"))]
 fn window_loop(
     title: &str,
     menus: Menus,
     mut update: impl FnMut(&[Input], u64) -> Frame,
-    smoke: bool,
+    mode: WindowMode,
     renderer: &mut Option<Offscreen>,
 ) -> Result<(), String> {
+    timeline_loop(
+        title,
+        menus,
+        |inputs, ms| (update(inputs, ms), None),
+        mode,
+        renderer,
+    )
+}
+
+fn timeline_loop(
+    title: &str,
+    menus: Menus,
+    mut update: impl FnMut(&[Input], u64) -> (Frame, Option<PreviewTimeline>),
+    mode: WindowMode,
+    renderer: &mut Option<Offscreen>,
+) -> Result<(), String> {
+    workspace_loop(
+        title,
+        menus,
+        |inputs, ms| {
+            let (frame, rail) = update(inputs, ms);
+            (frame, rail, None)
+        },
+        mode,
+        renderer,
+        0,
+    )
+}
+
+fn workspace_loop(
+    title: &str,
+    menus: Menus,
+    mut update: impl FnMut(&[Input], u64) -> (Frame, Option<PreviewTimeline>, Option<CommandBar>),
+    mode: WindowMode,
+    renderer: &mut Option<Offscreen>,
+    header: i32,
+) -> Result<(), String> {
+    let width = WIDTH + if header > 0 { toolbar::PANEL } else { 0 };
+    let smoke = !matches!(mode, WindowMode::Visible);
     // SAFETY: UTF-16 strings remain valid throughout the calls. GDI objects are
     // deselected before destruction. No handle escapes this loop.
     unsafe {
@@ -593,8 +1102,8 @@ fn window_loop(
         let mut rect = RECT {
             left: 0,
             top: 0,
-            right: WIDTH,
-            bottom: HEIGHT + BAR,
+            right: width,
+            bottom: HEIGHT + BAR + header,
         };
         AdjustWindowRect(&mut rect, style, i32::from(!menus.is_empty()));
         let name: Vec<_> = title.encode_utf16().chain([0]).collect();
@@ -621,7 +1130,7 @@ fn window_loop(
         }
         let screen = GetDC(hwnd);
         let dc = CreateCompatibleDC(screen);
-        let bitmap = CreateCompatibleBitmap(screen, WIDTH, HEIGHT + BAR);
+        let bitmap = CreateCompatibleBitmap(screen, width, HEIGHT + BAR + header);
         ReleaseDC(hwnd, screen);
         if dc.is_null() || bitmap.is_null() {
             DeleteObject(bitmap);
@@ -643,11 +1152,42 @@ fn window_loop(
             }
             let mut client = RECT::default();
             assert_ne!(GetClientRect(hwnd, &mut client), 0);
-            assert_eq!((client.right, client.bottom), (WIDTH, HEIGHT + BAR));
+            assert_eq!(
+                (client.right, client.bottom),
+                (width, HEIGHT + BAR + header)
+            );
+        }
+        #[cfg(feature = "menu-test")]
+        if let WindowMode::FileItem(label) = mode {
+            assert_eq!(IsWindowVisible(hwnd), 0);
+            let file = GetSubMenu(GetMenu(hwnd), 0);
+            for index in 0..GetMenuItemCount(file) {
+                let mut text = [0u16; 256];
+                let len = GetMenuStringW(
+                    file,
+                    index as u32,
+                    text.as_mut_ptr(),
+                    text.len() as i32,
+                    MF_BYPOSITION,
+                );
+                if len > 0 && String::from_utf16_lossy(&text[..len as usize]) == label {
+                    let id = GetMenuItemID(file, index);
+                    SendMessageW(hwnd, WM_COMMAND, id as usize, 0);
+                }
+            }
         }
         #[cfg(test)]
-        if smoke {
+        if matches!(mode, WindowMode::Smoke) {
             assert_eq!(IsWindowVisible(hwnd), 0);
+            if menus.is_empty() {
+                // Exercise synchronous notifications while keeping the test window hidden.
+                RESET_CLOCK.set(false);
+                SendMessageW(hwnd, WM_SIZE, SIZE_MINIMIZED as usize, 0);
+                SendMessageW(hwnd, WM_SIZE, SIZE_RESTORED as usize, 0);
+                assert!(RESET_CLOCK.replace(false));
+                SendMessageW(hwnd, WM_EXITSIZEMOVE, 0, 0);
+                assert!(RESET_CLOCK.get());
+            }
             assert_ne!(PostMessageW(hwnd, WM_KEYDOWN, 32, 0), 0);
             if !menus.is_empty() {
                 SendMessageW(hwnd, WM_COMMAND, 1, 0);
@@ -667,22 +1207,358 @@ fn window_loop(
         if !smoke {
             ShowWindow(hwnd, SW_SHOW);
         }
-        let mut last = Instant::now();
+        let mut clock = FrameClock::new(Instant::now());
         #[cfg(test)]
-        if smoke && !menus.is_empty() {
-            last -= Duration::from_secs(5);
+        if smoke {
+            clock.last -= Duration::from_secs(5);
         }
         let mut inputs = Vec::new();
         let mut targeting = false;
+        #[cfg(test)]
+        let mut batch = 0;
+        let mut rail = None;
+        let mut scrubbing = false;
+        let mut marker_drag: Option<MarkerDrag> = None;
+        let mut bar: Option<CommandBar> = None;
+        let mut pressed: Option<(usize, CommandBar)> = None;
+        let mut cancelled = false;
+        let mut pending_button: Option<(usize, CommandBar)> = None;
+        let mut secondary_release = None;
         'frames: loop {
+            #[cfg(test)]
+            if matches!(mode, WindowMode::Toolbar) {
+                let post = |msg, flags, x: i32, y: i32| {
+                    let point = ((y as u16 as u32) << 16) | (x as u16 as u32);
+                    assert_ne!(PostMessageW(hwnd, msg, flags, point as isize), 0);
+                };
+                match batch {
+                    1 => {
+                        post(WM_LBUTTONDOWN, 1, 150, 24);
+                        post(WM_LBUTTONUP, 0, 150, 24);
+                    }
+                    2 => {
+                        post(WM_LBUTTONDOWN, 1, 250, 24);
+                        post(WM_MOUSEMOVE, 1, 260, 120);
+                        post(WM_LBUTTONUP, 0, 260, 120);
+                    }
+                    3 => {
+                        post(WM_LBUTTONDOWN, 1, 70, header);
+                        post(WM_LBUTTONUP, 0, 70, header);
+                    }
+                    4 => {
+                        post(WM_LBUTTONDOWN, 1, 450, RAIL_TOP + header);
+                        post(WM_LBUTTONUP, 0, 450, RAIL_TOP + header);
+                    }
+                    5 => post(WM_LBUTTONDOWN, 1, 250, 24),
+                    6 => {
+                        ReleaseCapture();
+                        post(WM_LBUTTONUP, 0, 250, 24);
+                    }
+                    7 => {
+                        post(WM_LBUTTONDOWN, 1, 150, 24);
+                        post(WM_KEYDOWN, 32, 0, 0);
+                    }
+                    8 => {
+                        post(WM_LBUTTONUP, 0, 150, 24);
+                        post(WM_LBUTTONDOWN, 1, 200, 24);
+                        post(WM_LBUTTONUP, 0, 250, 150);
+                    }
+                    9 => {
+                        for x in [250, 350] {
+                            post(WM_LBUTTONDOWN, 1, x, 24);
+                            post(WM_LBUTTONUP, 0, x, 24);
+                        }
+                    }
+                    11 => {
+                        post(WM_KEYDOWN, 16, 0, 0);
+                        post(WM_LBUTTONDOWN, 1, 350, 24);
+                        post(WM_LBUTTONUP, 0, 350, 24);
+                    }
+                    13 | 14 => {
+                        let (first, second, down, up, other, release) = if batch == 13 {
+                            (
+                                1,
+                                2,
+                                WM_LBUTTONDOWN,
+                                WM_LBUTTONUP,
+                                WM_RBUTTONDOWN,
+                                WM_RBUTTONUP,
+                            )
+                        } else {
+                            (
+                                2,
+                                1,
+                                WM_RBUTTONDOWN,
+                                WM_RBUTTONUP,
+                                WM_LBUTTONDOWN,
+                                WM_LBUTTONUP,
+                            )
+                        };
+                        post(down, first, 450, 100 + header);
+                        post(other, first | second, 150, 24);
+                        post(release, first, 150, 24);
+                        post(WM_MOUSEMOVE, first, 480, 125 + header);
+                        post(up, 0, 480, 125 + header);
+                    }
+                    15 => {
+                        post(WM_KEYDOWN, 32, 0, 0);
+                        post(WM_LBUTTONDOWN, 1, 250, 24);
+                        post(WM_LBUTTONUP, 0, 250, 24);
+                    }
+                    17 => {
+                        post(WM_LBUTTONDOWN, 1, WIDTH + 210, 160);
+                        post(WM_LBUTTONUP, 0, WIDTH + 210, 160);
+                        post(WM_KEYDOWN, 32, 0, 0);
+                    }
+                    18 => {
+                        post(WM_LBUTTONDOWN, 1, WIDTH + 210, 160);
+                        post(WM_LBUTTONUP, 0, WIDTH + 210, 160);
+                    }
+                    19 => {
+                        post(WM_LBUTTONDOWN, 1, WIDTH + 210, 160);
+                        post(WM_KEYDOWN, 9, 0, 0);
+                    }
+                    20 => {
+                        post(WM_LBUTTONUP, 0, WIDTH + 210, 160);
+                        post(WM_RBUTTONDOWN, 2, WIDTH + 18, 116);
+                        post(WM_RBUTTONUP, 0, WIDTH + 18, 116);
+                        post(WM_LBUTTONDOWN, 1, WIDTH + 210, 160);
+                        post(WM_LBUTTONUP, 0, 110, 160);
+                    }
+                    22..=24 => {
+                        let (x, y) = match batch {
+                            22 => (80, 449),
+                            23 => (220, 412),
+                            _ => (170, 412),
+                        };
+                        post(WM_LBUTTONDOWN, 1, WIDTH + x, y);
+                        post(WM_LBUTTONUP, 0, WIDTH + x, y);
+                    }
+                    25 => {
+                        post(WM_LBUTTONDOWN, 1, WIDTH + 50, 449);
+                        post(WM_KEYDOWN, 9, 0, 0);
+                        post(WM_LBUTTONUP, 0, WIDTH + 50, 449);
+                    }
+                    27..=31 => {
+                        let y = header + RAIL_TOP + 8;
+                        post(WM_LBUTTONDOWN, 1, marker_x(250), y);
+                        if batch != 27 {
+                            post(WM_MOUSEMOVE, 1, marker_x(375), y);
+                        }
+                        match batch {
+                            27 => post(WM_LBUTTONUP, 0, marker_x(250) + 1, y),
+                            28 => post(WM_LBUTTONUP, 0, marker_x(375), y),
+                            29 | 30 => {
+                                post(WM_KEYDOWN, if batch == 29 { 27 } else { 9 }, 0, 0);
+                                post(WM_LBUTTONUP, 0, marker_x(375), y);
+                            }
+                            _ => {}
+                        }
+                    }
+                    32 => {
+                        assert_eq!(GetCapture(), hwnd);
+                        ReleaseCapture();
+                        post(WM_LBUTTONUP, 0, 900, header + RAIL_TOP);
+                    }
+                    21 => {
+                        post(WM_LBUTTONDOWN, 1, WIDTH + 60, 350);
+                        post(WM_LBUTTONUP, 0, WIDTH + 60, 350);
+                    }
+                    _ => {}
+                }
+                batch += 1;
+            }
+            #[cfg(test)]
+            if matches!(mode, WindowMode::Scrub) {
+                let post = |msg, flags, x: i32, y: i32| {
+                    let point = ((y as u16 as u32) << 16) | (x as u16 as u32);
+                    assert_ne!(PostMessageW(hwnd, msg, flags, point as isize), 0);
+                };
+                match batch {
+                    0 => post(WM_LBUTTONDOWN, 1, 450, RAIL_TOP),
+                    1 => post(WM_LBUTTONDOWN, 1, 450, RAIL_TOP + 5),
+                    2 => {
+                        assert_eq!(GetCapture(), hwnd);
+                        post(WM_MOUSEMOVE, 1, 700, 80);
+                        post(WM_MOUSEMOVE, 1, 999, 70);
+                    }
+                    3 => post(WM_LBUTTONUP, 0, -100, 20),
+                    4 => {
+                        assert!(GetCapture().is_null());
+                        post(WM_LBUTTONDOWN, 1, 70, 40);
+                        post(WM_MOUSEMOVE, 1, 200, RAIL_TOP);
+                        post(WM_LBUTTONUP, 0, 200, RAIL_TOP);
+                    }
+                    _ => {}
+                }
+                batch += 1;
+            }
             inputs.clear();
+            // Deliver queued clicks in order after confirming the previous
+            // command did not replace the toolbar.
+            if let Some((index, original)) = pending_button.take()
+                && toolbar::matches_target(index, bar.as_ref(), &original)
+            {
+                inputs.push(toolbar::action(&original, index));
+            }
             let mut msg = MSG::default();
             while PeekMessageW(&mut msg, null_mut(), 0, 0, PM_REMOVE) != 0 {
-                let p = Point {
+                let client = Point {
                     x: msg.lParam as i16 as i32,
                     y: (msg.lParam >> 16) as i16 as i32,
                 };
+                let p = Point {
+                    x: client.x,
+                    y: client.y - header,
+                };
+                if marker_drag.is_some()
+                    && (GetCapture() != hwnd
+                        || matches!(
+                            msg.message,
+                            WM_KEYDOWN | WM_SYSKEYDOWN | MENU_EVENT | WM_CANCELMODE | WM_KILLFOCUS
+                        ))
+                {
+                    marker_drag = None;
+                    cancelled = true;
+                    if GetCapture() == hwnd {
+                        ReleaseCapture();
+                    }
+                    if msg.message == WM_KEYDOWN && msg.wParam == 27 {
+                        continue;
+                    }
+                }
+                if pressed.is_some() && GetCapture() != hwnd {
+                    pressed = None;
+                    cancelled = true;
+                }
+                if msg.message == WM_LBUTTONDOWN {
+                    cancelled = false;
+                }
+                if scrubbing && GetCapture() != hwnd {
+                    scrubbing = false;
+                }
+                if header > 0 {
+                    if secondary_release == Some(msg.message) {
+                        secondary_release = None;
+                        continue;
+                    }
+                    // Only the button that began capture owns its release.
+                    if GetCapture() == hwnd
+                        && matches!(msg.message, WM_LBUTTONDOWN | WM_RBUTTONDOWN)
+                    {
+                        if (msg.message == WM_LBUTTONDOWN) == targeting {
+                            secondary_release = Some(if targeting {
+                                WM_LBUTTONUP
+                            } else {
+                                WM_RBUTTONUP
+                            });
+                        }
+                        continue;
+                    }
+                    if matches!(msg.message, WM_LBUTTONDOWN | WM_RBUTTONDOWN) {
+                        secondary_release = None;
+                    }
+                }
                 match msg.message {
+                    WM_MOUSEMOVE if cancelled && msg.wParam & 1 != 0 => {}
+                    WM_LBUTTONUP if cancelled => {
+                        cancelled = false;
+                    }
+                    WM_LBUTTONUP if pressed.is_some() => {
+                        let (index, original) = pressed.take().unwrap();
+                        ReleaseCapture();
+                        if toolbar::matches_target(index, bar.as_ref(), &original)
+                            && toolbar::control(client, &original) == Some(index)
+                        {
+                            if !inputs.is_empty() {
+                                pending_button = Some((index, original));
+                                break;
+                            }
+                            inputs.push(toolbar::action(&original, index));
+                        }
+                    }
+                    WM_MOUSEMOVE | WM_LBUTTONDOWN | WM_RBUTTONDOWN | WM_RBUTTONUP
+                        if pressed.is_some() => {}
+                    WM_LBUTTONDOWN
+                        if header > 0 && (p.y < 0 || p.x >= WIDTH) && GetCapture().is_null() =>
+                    {
+                        cancelled = true;
+                        if let Some(current) = bar.as_ref()
+                            && let Some(index) = toolbar::control(client, current)
+                        {
+                            SetCapture(hwnd);
+                            if GetCapture() == hwnd {
+                                cancelled = false;
+                                pressed = Some((index, current.clone()));
+                            }
+                        }
+                    }
+                    WM_RBUTTONDOWN | WM_RBUTTONUP | WM_LBUTTONUP
+                        if header > 0 && (p.y < 0 || p.x >= WIDTH) && GetCapture().is_null() => {}
+                    WM_MOUSEMOVE if marker_drag.is_some() => {
+                        if let Some(drag) = &mut marker_drag {
+                            drag.x = p.x;
+                        }
+                    }
+                    WM_LBUTTONUP if marker_drag.is_some() => {
+                        let mut drag = marker_drag.take().unwrap();
+                        drag.x = p.x;
+                        ReleaseCapture();
+                        if inputs.is_empty() {
+                            inputs.push(Input::TimeMarker {
+                                index: drag.index,
+                                position: drag.position(),
+                            });
+                        }
+                    }
+                    WM_LBUTTONDOWN
+                        if (RAIL_TOP..HEIGHT + BAR).contains(&p.y)
+                            && bar.as_ref().is_some_and(|b| b.keyframes.is_some())
+                            && GetCapture().is_null() =>
+                    {
+                        cancelled = true;
+                        if inputs.is_empty()
+                            && let Some(track) = bar.as_ref().and_then(|b| b.keyframes.as_ref())
+                            && let Input::InspectDestination(index) =
+                                scrub(p.x, Some(&design_rail(track)))
+                        {
+                            SetCapture(hwnd);
+                            if GetCapture() == hwnd {
+                                cancelled = false;
+                                marker_drag = Some(MarkerDrag {
+                                    track: track.clone(),
+                                    index,
+                                    start: p.x,
+                                    x: p.x,
+                                });
+                            }
+                        }
+                    }
+                    WM_LBUTTONDOWN
+                        if rail.is_some()
+                            && (RAIL_TOP..HEIGHT + BAR).contains(&p.y)
+                            && !targeting
+                            && GetCapture().is_null() =>
+                    {
+                        SetCapture(hwnd);
+                        scrubbing = GetCapture() == hwnd;
+                        inputs.push(scrub(p.x, rail.as_ref()));
+                    }
+                    WM_MOUSEMOVE if scrubbing => {
+                        if matches!(
+                            inputs.last(),
+                            Some(Input::SeekPermille(_) | Input::InspectDestination(_))
+                        ) {
+                            inputs.pop();
+                        }
+                        inputs.push(scrub(p.x, rail.as_ref()));
+                    }
+                    WM_LBUTTONUP if scrubbing => {
+                        inputs.push(scrub(p.x, rail.as_ref()));
+                        scrubbing = false;
+                        ReleaseCapture();
+                    }
+                    WM_RBUTTONDOWN | WM_RBUTTONUP if scrubbing => {}
                     MENU_EVENT if msg.hwnd == hwnd => {
                         if let Some(input) = command(menus, msg.wParam) {
                             inputs.push(input);
@@ -691,7 +1567,7 @@ fn window_loop(
                     WM_QUIT => break 'frames,
                     WM_LBUTTONDOWN if p.y < HEIGHT => {
                         SetCapture(hwnd);
-                        inputs.push(Input::Down(p))
+                        inputs.push(left_press(!menus.is_empty(), msg.wParam, p))
                     }
                     WM_RBUTTONDOWN if p.y < HEIGHT => {
                         targeting = true;
@@ -707,11 +1583,10 @@ fn window_loop(
                         ReleaseCapture();
                         inputs.push(Input::Up)
                     }
-                    WM_KEYDOWN => inputs.extend(key_input(
+                    WM_KEYDOWN => inputs.extend(window_key_input(
                         msg.wParam,
-                        GetKeyState(VK_CONTROL as i32) < 0,
-                        GetKeyState(VK_SHIFT as i32) < 0,
                         msg.lParam & (1 << 30) != 0,
+                        |key| GetKeyState(key as i32) < 0,
                     )),
                     _ => {}
                 }
@@ -719,27 +1594,135 @@ fn window_loop(
                 DispatchMessageW(&msg);
             }
             let now = Instant::now();
-            let ms = elapsed_ms(&mut last, now);
-            let frame = update(&inputs, ms);
-            if CLOSING.replace(false)
-                && (!frame.dirty
+            let iconic = IsIconic(hwnd) != 0;
+            let ms = elapsed_ms(&mut clock, now, iconic);
+            if iconic && inputs.is_empty() && !CLOSING.get() {
+                std::thread::sleep(Duration::from_millis(32));
+                continue;
+            }
+            let (mut frame, timeline, next_bar) = update(&inputs, ms);
+            if let Some(drag) = &marker_drag
+                && (GetCapture() != hwnd
+                    || next_bar.as_ref().and_then(|b| b.keyframes.as_ref()) != Some(&drag.track))
+            {
+                marker_drag = None;
+                cancelled = true;
+                if GetCapture() == hwnd {
+                    ReleaseCapture();
+                }
+            }
+            if pressed
+                .as_ref()
+                .is_some_and(|(i, b)| !toolbar::matches_target(*i, next_bar.as_ref(), b))
+            {
+                pressed = None;
+                cancelled = true;
+                if GetCapture() == hwnd {
+                    ReleaseCapture();
+                }
+            }
+            bar = next_bar;
+            rail = timeline;
+            if scrubbing && rail.is_none() {
+                scrubbing = false;
+                if GetCapture() == hwnd {
+                    ReleaseCapture();
+                }
+            }
+            if CLOSING.replace(false) {
+                if !frame.dirty
                     || MessageBoxW(
                         hwnd,
                         w!("Discard unsaved changes? Choose No to return and press S to save."),
                         w!("Vetorim Studio"),
                         MB_YESNO | MB_ICONWARNING | MB_DEFBUTTON2,
-                    ) == IDYES)
-            {
-                DestroyWindow(hwnd);
-                continue;
+                    ) == IDYES
+                {
+                    DestroyWindow(hwnd);
+                    continue;
+                }
+                RESET_CLOCK.set(true);
             }
-            if smoke {
+            #[cfg(test)]
+            let close = match mode {
+                WindowMode::Scrub => batch >= 5,
+                WindowMode::Toolbar => batch >= 33,
+                _ => true,
+            };
+            #[cfg(not(test))]
+            let close = true;
+            if smoke && close {
                 SendMessageW(hwnd, WM_SYSCOMMAND, SC_CLOSE as usize, 0);
             }
             if IsIconic(hwnd) == 0 {
-                paint(dc, &frame, renderer);
+                let design = bar
+                    .as_ref()
+                    .and_then(|b| b.keyframes.as_ref())
+                    .map(|track| {
+                        if let Some(drag) = &marker_drag {
+                            let mut draft = track.clone();
+                            draft.active = drag.index;
+                            if let Some(value) = drag.position() {
+                                draft.weights = track.retimed(drag.index, value);
+                            }
+                            frame.status = format!(
+                                "Stop {}   |   {} / {} ms   |   Release to apply   Esc to cancel",
+                                draft.active + 1,
+                                draft.arrival(draft.active),
+                                draft.period
+                            );
+                            design_rail(&draft)
+                        } else {
+                            design_rail(track)
+                        }
+                    });
+                paint_frame(dc, &frame, renderer, rail.as_ref().or(design.as_ref()));
                 let dst = GetDC(hwnd);
-                BitBlt(dst, 0, 0, WIDTH, HEIGHT + BAR, dc, 0, 0, SRCCOPY);
+                if let Some(strip) = &bar {
+                    let mut mouse = POINT::default();
+                    let hot =
+                        if GetCursorPos(&mut mouse) != 0 && ScreenToClient(hwnd, &mut mouse) != 0 {
+                            toolbar::control(
+                                Point {
+                                    x: mouse.x,
+                                    y: mouse.y,
+                                },
+                                strip,
+                            )
+                        } else {
+                            None
+                        };
+                    toolbar::draw(dc, strip, hot, pressed.as_ref().map(|s| s.0));
+                    #[cfg(test)]
+                    if matches!(mode, WindowMode::Toolbar) && batch == 1 {
+                        assert_eq!(GetPixel(dc, marker_x(250), RAIL_TOP + 8), color(0xffcf43));
+                        assert_eq!(GetPixel(dc, marker_x(500), RAIL_TOP + 8), color(0xe7adff));
+                        assert_eq!(GetPixel(dc, WIDTH + 11, 450), color(0x50ffdb));
+                        assert_eq!(GetPixel(dc, WIDTH + 30, 350), color(0x86fff0));
+                        assert_eq!(
+                            GetPixel(dc, WIDTH + toolbar::PANEL - 1, HEIGHT + BAR + header - 1),
+                            color(0x151f32)
+                        );
+                        toolbar::draw(dc, strip, Some(1), None);
+                        assert_eq!(GetPixel(dc, 110, HEIGHT + BAR + 20), color(0x50ffdb));
+                        assert_eq!(GetPixel(dc, 208, HEIGHT + BAR + 20), color(0x415577));
+                        toolbar::draw(dc, strip, Some(1), Some(1));
+                        assert_eq!(GetPixel(dc, 208, HEIGHT + BAR + 20), color(0xffcf43));
+                    }
+                    BitBlt(
+                        dst,
+                        WIDTH,
+                        0,
+                        toolbar::PANEL,
+                        HEIGHT + BAR + header,
+                        dc,
+                        WIDTH,
+                        0,
+                        SRCCOPY,
+                    );
+                    BitBlt(dst, 0, 0, WIDTH, header, dc, 0, HEIGHT + BAR, SRCCOPY);
+                }
+                BitBlt(dst, 0, header, WIDTH, HEIGHT + BAR, dc, 0, 0, SRCCOPY);
                 ReleaseDC(hwnd, dst);
             }
             std::thread::sleep(Duration::from_millis(16).saturating_sub(now.elapsed()));
@@ -760,6 +1743,191 @@ fn window_loop(
     }
 }
 #[test]
+fn marker_hit_testing() {
+    let rail = PreviewTimeline {
+        position: 0,
+        destinations: vec![(3, 500), (2, 500), (4, 505), (1, 0), (5, 1000)],
+    };
+    let at = |x| scrub(x, Some(&rail));
+    assert_eq!(at(450), Input::InspectDestination(2));
+    assert_eq!(at(454), Input::InspectDestination(4));
+    assert_eq!(at(14), Input::SeekPermille(0));
+    assert_eq!(at(886), Input::SeekPermille(1000));
+    assert_eq!(at(445), Input::SeekPermille(494));
+    assert_eq!(scrub(450, None), Input::SeekPermille(500));
+}
+
+#[test]
+fn toolbar_window() {
+    let mut batches = Vec::new();
+    let mut preview = false;
+    let mut selected = 0;
+    workspace_loop(
+        "Toolbar",
+        &[],
+        |events, _| {
+            batches.push(events.to_vec());
+            if events.contains(&Input::Key(32)) {
+                preview = !preview;
+            }
+            if events.contains(&Input::Key(9)) {
+                selected += 1;
+            }
+            let mut actions = [Input::Key(73); 10];
+            actions[1] = Input::ShiftKey(39);
+            let mut bar = CommandBar {
+                keyframes: (!preview).then(|| Keyframes {
+                    layer: selected,
+                    id: format!("obj{selected}"),
+                    period: 4800,
+                    weights: vec![1, 1, 1, 1],
+                    active: 0,
+                }),
+                layers: (!preview).then(|| LayerPage {
+                    rows: vec![LayerRow {
+                        index: selected,
+                        id: format!("obj{selected}"),
+                        depth: 1,
+                        selected: true,
+                    }],
+                    page: 0,
+                    count: 2,
+                    previous: None,
+                    next: Some(7),
+                }),
+                properties: (!preview).then(|| Properties {
+                    index: selected,
+                    id: format!("obj{selected}"),
+                    parent: None,
+                    shape: "Ellipse",
+                    color: 0x86fff0,
+                    position: Point::default(),
+                    size: Point { x: 40, y: 40 },
+                    actions,
+                }),
+                hint: "Select a layer",
+                mode: if preview { "Preview" } else { "Design" },
+                buttons: [("Test", Input::Key(49)); 8],
+            };
+            bar.buttons[0] = ("Play", Input::Key(32));
+            bar.buttons[2] = ("Ellipse", Input::Key(50));
+            (
+                Frame {
+                    dirty: false,
+                    active_point: None,
+                    path: None,
+                    background: 0,
+                    figures: vec![],
+                    selected: None,
+                    status: String::new(),
+                },
+                preview.then_some(PreviewTimeline::default()),
+                Some(bar),
+            )
+        },
+        WindowMode::Toolbar,
+        &mut None,
+        toolbar::SIZE,
+    )
+    .unwrap();
+    assert_eq!(batches[1], [Input::Key(32)]);
+    for n in [0, 2, 5, 6, 8] {
+        assert!(batches[n].is_empty(), "{n} {:?}", batches[n]);
+    }
+    assert_eq!(batches[3], [Input::Down(Point { x: 70, y: 0 }), Input::Up]);
+    assert_eq!(
+        batches[4],
+        [Input::SeekPermille(500), Input::SeekPermille(500)]
+    );
+    assert_eq!(batches[7], [Input::Key(32)]);
+    assert_eq!(batches[9], [Input::Key(49)]);
+    assert_eq!(batches[10], [Input::Key(50)]);
+    assert_eq!(batches[11], [Input::Key(16)]);
+    assert_eq!(batches[12], [Input::Key(50)]);
+    let a = Point { x: 450, y: 100 };
+    let b = Point { x: 480, y: 125 };
+    assert_eq!(batches[13], [Input::Down(a), Input::Drag(b), Input::Up]);
+    assert_eq!(
+        batches[14],
+        [Input::Target(a), Input::TargetDrag(b), Input::Up]
+    );
+    assert_eq!(batches[15], [Input::Key(32)]);
+    assert!(batches[16].is_empty());
+    assert_eq!(batches[17], [Input::Key(32)]);
+    assert_eq!(batches[18], [Input::ShiftKey(39)]);
+    assert_eq!(batches[19], [Input::Key(9)]);
+    assert!(batches[20].is_empty());
+    assert_eq!(batches[21], [Input::Key(73)]);
+    assert_eq!(batches[22], [Input::SelectLayer(1)]);
+    assert_eq!(batches[23], [Input::SelectLayer(7)]);
+    assert!(batches[24].is_empty());
+    assert_eq!(batches[25], [Input::Key(9)]);
+    assert!(batches[26].is_empty());
+    assert_eq!(
+        batches[27],
+        [Input::TimeMarker {
+            index: 0,
+            position: None
+        }]
+    );
+    assert_eq!(
+        batches[28],
+        [Input::TimeMarker {
+            index: 0,
+            position: Some(375)
+        }]
+    );
+    assert!(batches[29].is_empty());
+    assert_eq!(batches[30], [Input::Key(9)]);
+    assert!(batches[31].is_empty() && batches[32].is_empty());
+}
+
+#[test]
+fn scrub_window() {
+    let mut batches = Vec::new();
+    timeline_loop(
+        "Timeline",
+        &[],
+        |events, _| {
+            batches.push(events.to_vec());
+            (
+                Frame {
+                    dirty: false,
+                    active_point: None,
+                    path: None,
+                    background: 0,
+                    figures: vec![],
+                    selected: None,
+                    status: String::new(),
+                },
+                Some(PreviewTimeline {
+                    position: 500,
+                    destinations: vec![(2, 500)],
+                }),
+            )
+        },
+        WindowMode::Scrub,
+        &mut None,
+    )
+    .unwrap();
+    assert!(batches[0].is_empty());
+    assert_eq!(batches[1], [Input::InspectDestination(2)]);
+    assert_eq!(batches[2], [Input::SeekPermille(1000)]);
+    assert_eq!(batches[3], [Input::SeekPermille(0)]);
+    assert_eq!(
+        batches[4],
+        [
+            Input::Down(Point { x: 70, y: 40 }),
+            Input::Drag(Point {
+                x: 200,
+                y: RAIL_TOP
+            }),
+            Input::Up
+        ]
+    );
+}
+
+#[test]
 fn hidden_window() {
     smoke_window(&mut None)
 }
@@ -769,7 +1937,10 @@ fn smoke_window(renderer: &mut Option<Offscreen>) {
     window_loop(
         "Vetorim test",
         &[],
-        |inputs, _| {
+        |inputs, ms| {
+            if !received {
+                assert_eq!(ms, 0);
+            }
             received |= inputs.iter().any(|e| matches!(e, Input::Key(32)));
             Frame {
                 dirty: false,
@@ -781,7 +1952,7 @@ fn smoke_window(renderer: &mut Option<Offscreen>) {
                 status: String::new(),
             }
         },
-        true,
+        WindowMode::Smoke,
         renderer,
     )
     .unwrap();
@@ -813,12 +1984,16 @@ fn gpu_window() {
             background: 0x789123,
             figures: vec![
                 Figure {
+                    transform: None,
+                    alpha: 255,
                     shape: Shape::Rect,
                     pos: Point { x: 40, y: 40 },
                     size: Point { x: 20, y: 20 },
                     rgb: 0x2468ac,
                 },
                 Figure {
+                    transform: None,
+                    alpha: 255,
                     shape: Shape::Ellipse,
                     pos: Point { x: 200, y: 200 },
                     size: Point { x: 0, y: 5 },
@@ -846,6 +2021,30 @@ fn verify_pixels(renderer: &mut Option<Offscreen>) {
         ReleaseDC(null_mut(), screen);
         let old = SelectObject(dc, bitmap);
         assert!(!transfer(dc, &[1, 2, 3]));
+        let empty = Frame {
+            dirty: false,
+            active_point: None,
+            path: None,
+            background: 0x123456,
+            figures: vec![],
+            selected: None,
+            status: String::new(),
+        };
+        let rail = PreviewTimeline {
+            position: 500,
+            destinations: vec![(0, 250), (1, 500)],
+        };
+        paint_frame(dc, &empty, renderer, Some(&rail));
+        assert_eq!(GetPixel(dc, marker_x(250), RAIL_TOP + 8), color(0xe7adff));
+        assert_eq!(GetPixel(dc, 450, HEIGHT - 1), color(0x123456));
+        assert_eq!(GetPixel(dc, WIDTH - 1, HEIGHT - 1), color(0x123456));
+        assert_eq!(GetPixel(dc, WIDTH - 1, HEIGHT + BAR - 1), color(0x101624));
+        assert_eq!(GetPixel(dc, 450, RAIL_TOP + 8), color(0xffcf43));
+        assert_eq!(GetPixel(dc, 450, RAIL_TOP), color(0xe7adff));
+        assert_eq!(GetPixel(dc, 200, RAIL_TOP + 8), color(0x50ffdb));
+        assert_eq!(GetPixel(dc, 700, RAIL_TOP + 8), color(0x526681));
+        paint(dc, &empty, renderer);
+        assert_eq!(GetPixel(dc, 450, RAIL_TOP + 8), color(0x101624));
         paint(
             dc,
             &Frame {
@@ -895,9 +2094,11 @@ fn verify_pixels(renderer: &mut Option<Offscreen>) {
                     path: None,
                     background: 0x112233,
                     figures: vec![Figure {
+                        transform: None,
+                        alpha: 255,
                         pos: Point { x: 20, y: 20 },
                         size: Point { x: 100, y: 100 },
-                        shape,
+                        shape: shape.clone(),
                         rgb: 0x55ffee,
                     }],
                     selected: None,
@@ -964,7 +2165,7 @@ fn native_menu_dispatch() {
                 status: String::new(),
             }
         },
-        true,
+        WindowMode::Smoke,
         &mut None,
     )
     .unwrap();
@@ -975,9 +2176,12 @@ fn native_menu_dispatch() {
 
 #[test]
 fn menu_exit_discards_only_the_blocked_interval() {
-    let mut last = Instant::now();
-    let exit = last + Duration::from_secs(5);
-    MENU_EXIT.set(true);
-    assert_eq!(elapsed_ms(&mut last, exit), 0);
-    assert_eq!(elapsed_ms(&mut last, exit + Duration::from_millis(16)), 16);
+    let mut clock = FrameClock::new(Instant::now());
+    let exit = clock.last + Duration::from_secs(5);
+    RESET_CLOCK.set(true);
+    assert_eq!(elapsed_ms(&mut clock, exit, false), 0);
+    assert_eq!(
+        elapsed_ms(&mut clock, exit + Duration::from_millis(16), false),
+        16
+    );
 }

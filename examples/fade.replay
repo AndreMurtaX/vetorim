@@ -1,0 +1,21 @@
+click 740 110
+counter clicks 1
+counter percent 50
+counter local 50
+position basket 400 150
+press right
+counter percent 0
+visible sun true
+click 740 110
+counter clicks 3
+counter percent 0
+counter local 50
+click 410 182
+counter percent 100
+press right
+counter percent 50
+restart
+counter clicks 0
+position basket 150 292
+press right
+counter percent 50

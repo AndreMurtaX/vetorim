@@ -19,3 +19,6 @@ wgpu = { version = "27", default-features = false, features = ["std", "vulkan", 
 [target.'cfg(any(windows, target_os = "linux"))'.dependencies]
 pollster = "0.4"
 bytemuck = { version = "1", features = ["derive"] }
+
+[features]
+menu-test = []

@@ -1,0 +1,13 @@
+click 300 200
+counter percent 60
+counter local 50
+counter clicks 1
+click 300 200
+counter percent 0
+counter clicks 2
+restart
+counter clicks 0
+press right
+counter percent 60
+counter local 50
+counter clicks 1

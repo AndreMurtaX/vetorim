@@ -1,0 +1,27 @@
+counter points 0
+counter lives 3
+click 740 110
+counter points 25
+click 185 173
+counter points 15
+counter lives 2
+click 185 173
+click 185 173
+counter lives 0
+counter points -5
+click 185 173
+click 740 110
+counter points -5
+counter lives 0
+advance 4100
+position envelope 100 82
+click 185 310
+counter lives 3
+counter points 0
+click 740 110
+counter points 25
+advance 4100
+position envelope 564 142
+restart
+counter lives 3
+counter points 0

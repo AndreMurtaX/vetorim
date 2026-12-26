@@ -1,0 +1,41 @@
+press left
+counter count 0
+counter first -99
+counter rise -99
+position envelope 100 82
+press right
+counter count 1
+counter first 1
+counter rise 0
+press right
+counter heightCount 2
+press up
+counter first 2
+counter rise 1
+position envelope 104 83
+press right
+press right
+counter count 3
+counter heightCount 3
+press up
+counter first 7
+counter rise -2
+press left
+counter count 2
+press up
+counter first 7
+counter rise -2
+press down
+counter count 0
+counter heightCount 0
+counter first -99
+counter rise -99
+press right
+counter first 5
+counter rise 5
+restart
+counter count 0
+position envelope 100 82
+click 740 110
+counter first 1
+counter heightCount 1

@@ -1,0 +1,41 @@
+public class Pilot {
+    public var envelope:MovieClip;
+    public var basket:MovieClip;
+    public var sun:Sprite;
+    public var badge:Sprite;
+    public var peak0:Sprite;
+
+    public function Pilot() {
+        envelope.addEventListener(MouseEvent.CLICK, east);
+        envelope.bindKey(Keyboard.RIGHT);
+        basket.addEventListener(MouseEvent.CLICK, west);
+        basket.bindKey(Keyboard.LEFT);
+        peak0.addEventListener(MouseEvent.CLICK, rise);
+        peak0.bindKey(Keyboard.UP);
+        badge.addEventListener(MouseEvent.CLICK, descend);
+        badge.bindKey(Keyboard.DOWN);
+        sun.addEventListener(MouseEvent.CLICK, dock);
+    }
+
+    private function east(event:MouseEvent):void {
+        envelope.moveBy(40, 0);
+    }
+
+    private function west(event:MouseEvent):void {
+        envelope.moveBy(-40, 0);
+    }
+
+    private function rise(event:MouseEvent):void {
+        envelope.moveBy(0, -30);
+    }
+
+    private function descend(event:MouseEvent):void {
+        envelope.moveBy(0, 30);
+    }
+
+    private function dock(event:MouseEvent):void {
+        envelope.reset();
+        basket.reset();
+        sun.moveBy(-160, 0);
+    }
+}

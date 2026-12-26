@@ -1,4 +1,9 @@
 use vetorim_bytecode::{Instruction, Op, Program};
+mod script;
+pub use script::{
+    HandlerLocation, LocatedController, compile_controller, compile_script, compile_with_locations,
+    read_script,
+};
 pub const MAX_ACTIONS: usize = Program::LIMIT;
 pub fn compile(source: &str) -> Result<Program, String> {
     let mut statements = source.split(';').enumerate().map(|(index, text)| {
@@ -27,6 +32,13 @@ pub fn rename_target(action: &str, old: &str, new: &str) -> Result<String, Strin
     if new.is_empty() || new.contains(';') || new.contains(char::is_whitespace) {
         return Err("Expected a single target token".into());
     }
+    remap_targets(action, |target| (target == old).then_some(new))
+}
+/// Rewrite each original target once without changing command text or spacing.
+pub fn remap_targets<'a>(
+    action: &str,
+    lookup: impl Fn(&str) -> Option<&'a str>,
+) -> Result<String, String> {
     let program = compile(action)?;
     let mut result = String::with_capacity(action.len());
     for (index, (statement, (_, target))) in
@@ -35,7 +47,10 @@ pub fn rename_target(action: &str, old: &str, new: &str) -> Result<String, Strin
         if index != 0 {
             result.push(';');
         }
-        if target == old {
+        if let Some(new) = lookup(target) {
+            if new.is_empty() || new.contains(';') || new.contains(char::is_whitespace) {
+                return Err("Expected a single target token".into());
+            }
             let end = statement.trim_end().len();
             result.push_str(&statement[..end - target.len()]);
             result.push_str(new);

@@ -1,0 +1,383 @@
+# Sunvault | A signal puzzle in three colors
+background 0E162C
+# Distant ridges, constellations and the vault rail
+add ellipse
+rename halo
+size 472 472
+place 214 0
+fill 152441
+add ellipse
+rename horizon
+size 390 390
+place 255 24
+fill 193150
+add triangle
+rename ridge0
+size 200 360
+place 0 135
+fill 14203B
+add triangle
+rename ridge1
+size 290 360
+place 73 170
+fill 182B49
+add triangle
+rename ridge2
+size 340 360
+place 525 172
+fill 14203B
+add triangle
+rename ridge3
+size 320 360
+place 702 90
+fill 182B49
+add diamond
+rename glint0
+size 6 6
+place 64 80
+fill 88BBD9
+add diamond
+rename glint1
+size 4 4
+place 127 118
+fill 88BBD9
+add diamond
+rename glint2
+size 8 8
+place 205 33
+fill 88BBD9
+add diamond
+rename glint3
+size 6 6
+place 282 129
+fill 88BBD9
+add diamond
+rename glint4
+size 4 4
+place 40 183
+fill 88BBD9
+add diamond
+rename glint5
+size 4 4
+place 246 190
+fill 88BBD9
+add diamond
+rename glint6
+size 6 6
+place 857 45
+fill 88BBD9
+add diamond
+rename glint7
+size 6 6
+place 745 115
+fill 88BBD9
+add diamond
+rename glint8
+size 4 4
+place 678 44
+fill 88BBD9
+add diamond
+rename glint9
+size 6 6
+place 629 125
+fill 88BBD9
+add diamond
+rename glint10
+size 4 4
+place 814 168
+fill 88BBD9
+add diamond
+rename glint11
+size 4 4
+place 578 25
+fill 88BBD9
+add rect
+rename rail
+size 770 22
+place 65 164
+fill 101C35
+add rect
+rename trackLine
+size 750 4
+place 75 173
+fill 407093
+add ellipse
+rename stop0
+size 34 34
+place 61 158
+fill 284E6B
+add ellipse
+rename bolt0
+size 14 14
+place 71 168
+fill 93D5E3
+add ellipse
+rename stop1
+size 34 34
+place 805 158
+fill 284E6B
+add ellipse
+rename bolt1
+size 14 14
+place 815 168
+fill 93D5E3
+# A collectible under a sliding door
+add ellipse
+rename rim
+size 250 250
+place 325 50
+fill 568599
+add ellipse
+rename well
+size 234 234
+place 333 58
+fill 071326
+add ellipse
+rename sunlight
+size 168 168
+place 366 91
+fill 6A4839
+add ellipse
+rename innerGlow
+size 136 136
+place 382 107
+fill AC6436
+add star
+rename prize
+size 112 112
+place 394 119
+fill FFE66E
+add rect
+rename gate
+size 210 210
+place 345 70
+fill 2C536F
+animate
+clear
+autoplay off
+destination 700 175
+period 6000
+add rect
+rename inlay
+size 194 194
+place 353 78
+fill 152C48
+parent-id gate
+add diamond
+rename seal
+size 168 168
+place 366 91
+fill 356484
+parent-id gate
+add diamond
+rename core
+size 152 152
+place 374 99
+fill 203C5A
+parent-id gate
+add ellipse
+rename crest
+size 88 88
+place 406 131
+fill 0E1B33
+parent-id gate
+add ellipse
+rename lock
+size 28 28
+place 436 151
+fill F9CD77
+parent-id gate
+add rect
+rename stem
+size 12 30
+place 444 165
+fill F9CD77
+parent-id gate
+add ellipse
+rename stud0
+size 10 10
+place 360 85
+fill 74A3B9
+parent-id gate
+add ellipse
+rename stud1
+size 10 10
+place 530 85
+fill 74A3B9
+parent-id gate
+add ellipse
+rename stud2
+size 10 10
+place 360 255
+fill 74A3B9
+parent-id gate
+add ellipse
+rename stud3
+size 10 10
+place 530 255
+fill 74A3B9
+parent-id gate
+# The code above the door shows two illuminated symbols and one dark socket
+add rect
+rename codePanel
+size 212 44
+place 344 8
+fill 0B172E
+add ellipse
+rename clue0
+size 26 26
+place 383 17
+fill FFB65F
+add diamond
+rename clue1
+size 26 26
+place 437 17
+fill 4F6481
+add diamond
+rename hollow
+size 16 16
+place 442 22
+fill 0B172E
+add triangle
+rename clue2
+size 26 26
+place 491 17
+fill 55E4CE
+# Switch board
+add rect
+rename deck
+size 900 223
+place 0 317
+fill 0A1225
+add rect
+rename deckEdge
+size 900 4
+place 0 317
+fill 355677
+add rect
+rename console
+size 756 168
+place 72 345
+fill 182D48
+add rect
+rename panel
+size 744 156
+place 78 351
+fill 102039
+# amber switch
+add rect
+rename amber
+size 128 134
+place 130 362
+fill 233E5C
+add rect
+rename amberSlot
+size 12 97
+place 188 380
+fill 0A192F
+parent-id amber
+add rect
+rename amberMark
+size 90 4
+place 149 391
+fill 7997AF
+parent-id amber
+add ellipse
+rename amberLamp
+size 58 58
+place 165 425
+fill FFB65F
+parent-id amber
+animate
+clear
+autoplay off
+destination 194 393
+period 1400
+append 194 393
+weights 1 5 1
+# rose switch
+add rect
+rename rose
+size 128 134
+place 293 362
+fill 233E5C
+add rect
+rename roseSlot
+size 12 97
+place 351 380
+fill 0A192F
+parent-id rose
+add rect
+rename roseMark
+size 90 4
+place 312 391
+fill 7997AF
+parent-id rose
+add diamond
+rename roseLamp
+size 58 58
+place 328 425
+fill FA7898
+parent-id rose
+animate
+clear
+autoplay off
+destination 357 393
+period 1400
+append 357 393
+weights 1 5 1
+# mint switch
+add rect
+rename mint
+size 128 134
+place 456 362
+fill 233E5C
+add rect
+rename mintSlot
+size 12 97
+place 514 380
+fill 0A192F
+parent-id mint
+add rect
+rename mintMark
+size 90 4
+place 475 391
+fill 7997AF
+parent-id mint
+add triangle
+rename mintLamp
+size 58 58
+place 491 425
+fill 55E4CE
+parent-id mint
+animate
+clear
+autoplay off
+destination 520 393
+period 1400
+append 520 393
+weights 1 5 1
+# Submit button with a nested right arrow
+add ellipse
+rename submit
+size 126 126
+place 649 366
+fill 3FD8B6
+add ellipse
+rename buttonFace
+size 108 108
+place 658 375
+fill 174657
+parent-id submit
+add rect
+rename shaft
+size 46 12
+place 680 423
+fill 7FF1CF
+parent-id submit
+add diamond
+rename arrow
+size 46 50
+place 703 404
+fill 7FF1CF
+parent-id submit

@@ -1,0 +1,29 @@
+press right
+counter marker 2
+counter total 3
+counter cursor 1
+position envelope 103 85
+press right
+counter marker 4
+counter total 1
+position envelope 101 84
+press right
+counter marker 6
+counter cursor 3
+counter total 1
+position envelope 101 84
+press left
+press left
+counter cursor 1
+press right
+counter total -1
+counter marker 8
+position envelope 99 83
+restart
+counter marker 0
+counter cursor 0
+press left
+counter cursor 1
+click 740 110
+counter total -2
+position envelope 98 81

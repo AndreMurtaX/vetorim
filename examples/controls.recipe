@@ -1,0 +1,47 @@
+# Flight controls | Pause and resume
+add rect
+rename shadow
+size 224 78
+place 338 446
+fill 182640
+add rect
+rename deck
+size 224 78
+place 338 440
+fill 243654
+add rect
+rename pausePad
+size 97 58
+place 348 450
+fill 576685
+parent-id deck
+add rect
+rename amber
+size 97 58
+place 348 450
+fill FFC56F
+parent-id pausePad
+add rect
+rename bar1
+size 10 28
+place 382 465
+fill 213049
+parent-id pausePad
+add rect
+rename bar2
+size 10 28
+place 401 465
+fill 213049
+parent-id pausePad
+add rect
+rename resumePad
+size 97 58
+place 455 450
+fill 73EDCE
+parent-id deck
+add triangle
+rename go
+size 36 31
+place 485 463
+fill 213049
+parent-id resumePad

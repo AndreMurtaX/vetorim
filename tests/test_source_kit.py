@@ -1,5 +1,6 @@
 """Fast packaging checks without compilation or host changes."""
 import io
+import sys
 from pathlib import Path
 import tempfile
 import unittest
@@ -10,11 +11,47 @@ import source_kit as kit
 
 
 class SourceTests(unittest.TestCase):
+    @unittest.skipUnless(sys.platform == "win32", "Windows batch launcher")
+    def test_flight_launcher(self):
+        import os
+        import subprocess
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory) / "Flight ! & test"
+            (root / "examples").mkdir(parents=True)
+            launcher = root / "FlightStudio.cmd"
+            launcher.write_bytes((kit.ROOT / launcher.name).read_bytes())
+            (root / "cargo.cmd").write_text(
+                '@echo off\nif not exist "examples\\flight.json" exit /b 90\n'
+                'echo ARGS %*\nexit /b %PROBE_RESULT%\n', encoding="ascii")
+            def run(code):
+                return subprocess.run(
+                    f'"{os.environ["COMSPEC"]}" /d /v:off /s /c ""Flight ! & test\\FlightStudio.cmd" ignored"',
+                    cwd=directory, env=dict(os.environ, PATH=str(root), PROBE_RESULT=str(code)),
+                    stdin=subprocess.DEVNULL, capture_output=True, timeout=5)
+            missing = run(0)
+            self.assertEqual(missing.returncode, 1, missing)
+            self.assertIn(b"Missing examples", missing.stdout, missing)
+            self.assertNotIn(b"ARGS", missing.stdout)
+            (root / "examples/flight.json").write_text("{}", encoding="ascii")
+            for code in (0, 37):
+                result = run(code)
+                self.assertEqual(result.returncode, code, result)
+                self.assertIn(b'ARGS run --locked --offline -p vetorim-studio -- "examples\\flight.json"',
+                              result.stdout.splitlines())
+                self.assertEqual(b"exited with code" in result.stdout, code != 0)
+
     def test_names(self):
         for bad in ("../draft.json", "a//b", "a/.", "/root", "C:/temp", "x:stream", "dir/x.",
                     "a/CON.txt", "dir\\other", ""):
             self.assertFalse(kit.safe_name(bad), bad)
         self.assertEqual(sum(n.endswith("/Cargo.toml") for n in kit.names()), 15)
+        self.assertIn("docs/author-kit-macos.md", kit.names())
+        self.assertIn("FlightStudio.cmd", kit.names())
+        self.assertIn("tests/FlightStudio.cmd", kit.names())
+        for path in ("BrowserCheck.cmd", "StarlockStudio.cmd", "TidepostStudio.cmd", "tests/templates.py",
+                     "tests/gallery.py", "tests/gallery.html", "tests/check_gallery.py",
+                     "examples/grid-step.vts", "docs/rag/vetorim-v1.jsonl"):
+            self.assertIn(path, kit.names())
 
     def test_inventory(self):
         with tempfile.TemporaryDirectory() as tmp:

@@ -1,0 +1,52 @@
+class Mover {
+    public var distance:Number = 0;
+    public var speed:Number = 1.5;
+    public var steps:int = 0;
+
+    public function step():void {
+        this.steps++;
+        this.distance += this.speed;
+    }
+}
+
+class Rocket extends Mover {
+    public var boost:Number = 0.5;
+    public var checkpoints:int = 0;
+
+    public function accelerate():void {
+        this.speed += this.boost;
+        this.boost *= 2;
+        this.checkpoints += this.steps;
+    }
+}
+
+public class FlightCrew {
+    public var sun:Sprite;
+    public var basket:MovieClip;
+    private var leader:Rocket = new Rocket();
+    private var partner:Rocket = new Rocket();
+    public var cycles:int = 0;
+    public var score:int = 0;
+    public var moves:int = 0;
+
+    public function FlightCrew() {
+        sun.addEventListener(MouseEvent.CLICK, launch);
+        sun.bindKey(Keyboard.RIGHT);
+        basket.addEventListener(MouseEvent.CLICK, follow);
+        basket.bindKey(Keyboard.LEFT);
+    }
+
+    private function launch(event:MouseEvent):void {
+        this.leader.step();
+        leader.accelerate();
+        cycles = leader.steps;
+        score = leader.checkpoints;
+        sun.x = 675 + leader.distance;
+    }
+
+    private function follow(event:MouseEvent):void {
+        partner.step();
+        moves = partner.steps;
+        basket.y = 210 - partner.distance;
+    }
+}

@@ -1,0 +1,29 @@
+counter tickets 0
+click 185 310
+click 185 173
+advance 1000
+position envelope 100 82
+counter tickets 0
+click 740 110
+counter tickets 1
+click 740 110
+click 740 110
+counter tickets 2
+click 185 173
+counter tickets 1
+click 185 310
+advance 4100
+position envelope 564 142
+counter tickets 1
+click 640 220
+counter tickets 0
+advance 800
+position envelope 564 142
+click 640 220
+advance 1000
+position envelope 564 142
+restart
+position envelope 100 82
+counter tickets 0
+advance 4100
+position envelope 564 142

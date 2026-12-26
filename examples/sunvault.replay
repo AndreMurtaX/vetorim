@@ -1,0 +1,50 @@
+# The gate and the paused controls intercept clicks.
+score 0 1
+click 450 175
+score 0 1
+space
+click 194 454
+space
+click 520 454
+click 712 429
+advance 3000
+position gate 345 70
+# Try all switches. Wrong submissions clear the board.
+click 194 454
+click 357 454
+click 520 454
+advance 200
+position amberLamp 165 364
+position roseLamp 328 364
+position mintLamp 491 364
+click 712 429
+advance 3000
+position gate 345 70
+position roseLamp 328 425
+# Submit the two solid symbols. Changing a switch closes the gate.
+click 194 454
+click 520 454
+click 712 429
+advance 3000
+position gate 595 70
+position lock 686 151
+click 357 454
+position gate 345 70
+click 450 175
+score 0 1
+click 357 454
+click 712 429
+advance 3000
+position gate 595 70
+click 450 175
+won true
+score 1 1
+advance 1800
+position gate 595 70
+restart
+won false
+score 0 1
+position gate 345 70
+click 712 429
+advance 3000
+position gate 345 70

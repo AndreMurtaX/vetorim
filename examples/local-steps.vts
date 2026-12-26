@@ -1,0 +1,44 @@
+public class LocalSteps {
+    public var sun:Sprite;
+    public var basket:MovieClip;
+    public var envelope:MovieClip;
+    private var offsets:Array<int> = [3, -2];
+    private var heights:Array<Number> = [1.25, -0.75];
+    public var cursor:int = 0;
+    public var total:int = 0;
+    public var marker:int = 0;
+
+    public function LocalSteps() {
+        sun.addEventListener(MouseEvent.CLICK, step);
+        sun.bindKey(Keyboard.RIGHT);
+        basket.addEventListener(MouseEvent.CLICK, rewind);
+        basket.bindKey(Keyboard.LEFT);
+    }
+
+    private function mark():void {
+        var dx:int = 1;
+        dx++;
+        marker += dx;
+    }
+
+    private function step(event:MouseEvent):void {
+        var index:int = cursor;
+        var dx:int = offsets[index];
+        var dy:Number = heights[index] * 2;
+        mark();
+        envelope.moveBy(dx, Math.round(dy));
+        total += dx;
+        cursor++;
+    }
+
+    private function rewind(event:MouseEvent):void {
+        if (cursor > 0) {
+            var next:int = cursor;
+            next--;
+            cursor = next;
+        } else {
+            var next:int = 1;
+            cursor = next;
+        }
+    }
+}

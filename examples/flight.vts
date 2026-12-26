@@ -1,0 +1,27 @@
+public class Flight {
+    public var envelope:MovieClip;
+    public var basket:MovieClip;
+    public var sun:Sprite;
+
+    public function Flight() {
+        envelope.addEventListener(MouseEvent.CLICK, toggleFlight);
+        basket.addEventListener(MouseEvent.CLICK, toggleBasket);
+        sun.addEventListener(MouseEvent.CLICK, returnHome);
+    }
+
+    private function toggleFlight(event:MouseEvent):void {
+        envelope.toggle();
+    }
+
+    private function toggleBasket(event:MouseEvent):void {
+        basket.toggle();
+    }
+
+    // The sun controls both tracks.
+    private function returnHome(event:MouseEvent):void {
+        envelope.reset();
+        basket.reset();
+        envelope.play();
+        basket.play();
+    }
+}

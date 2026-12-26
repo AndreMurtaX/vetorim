@@ -29,7 +29,7 @@ fn click(button: u8, x: i16, y: i16) -> Option<Input> {
 #[derive(Default)]
 struct Pointer(Option<u8>);
 impl Pointer {
-    fn press(&mut self, studio: bool, button: u8, x: i16, y: i16) -> Option<Input> {
+    fn press(&mut self, studio: bool, shift: bool, button: u8, x: i16, y: i16) -> Option<Input> {
         if self.0.is_some() {
             return None;
         }
@@ -37,6 +37,7 @@ impl Pointer {
             return None;
         };
         let input = match button {
+            1 if studio && shift => Input::ShiftDown(pos),
             1 => Input::Down(pos),
             3 if studio => Input::Target(pos),
             _ => return None,
@@ -81,18 +82,43 @@ fn key(held: &mut [bool; 256], code: u8, symbol: u32) -> Option<Input> {
     }
 }
 
+// Base-group keysyms cannot distinguish alternate layouts selected by extra modifiers.
+fn studio_shortcut(sym: u32, state: u16) -> Option<Input> {
+    // Mod1, Mod3, Mod4 and Mod5. Leave Caps Lock and conventional Num Lock alone.
+    const EXTRA_MODIFIERS: u16 = (1 << 3) | (1 << 5) | (1 << 6) | (1 << 7);
+    if state & EXTRA_MODIFIERS != 0 {
+        return None;
+    }
+    let command = shortcut(sym, state & 1 != 0, state & 4 != 0)?;
+    const LOCKS: u16 = (1 << 1) | (1 << 4);
+    if matches!(command, Input::Capture | Input::Open) && state & !LOCKS != 4 {
+        return None;
+    }
+    Some(command)
+}
+
 fn shortcut(sym: u32, shift: bool, ctrl: bool) -> Option<Input> {
     let k = match sym {
         97..=122 => sym - 32,
         65..=90 | 48..=57 | 32 => sym,
+        0xffc2 if !shift && !ctrl => 116,
+        0xffc3 if !shift && !ctrl => 117,
+        0xffc4 if !shift && !ctrl => 118,
+        0xffc5 if !shift && !ctrl => 119,
+        0xffc6 if !shift && !ctrl => 120,
+        0xffc8 if !shift && !ctrl => 122,
+        0xffc0 if !shift && !ctrl => 114,
         0xff08 => 8,
         0xff09 => 9,
+        0xff0d | 0xff8d if !shift => 13,
         0xff1b => 27,
         0xff50 => 36,
         0xff51..=0xff54 => sym - 0xff51 + 37,
         0xff55 => 33,
         0xff56 => 34,
         0xffff => 46,
+        91 if !shift && !ctrl => 219,
+        93 if !shift && !ctrl => 221,
         43 | 61 | 0xffab => 187,
         45 | 0xffad => 189,
         _ => return None,
@@ -103,7 +129,11 @@ fn shortcut(sym: u32, shift: bool, ctrl: bool) -> Option<Input> {
                 use vetorim_core::Arrow::*;
                 Some(Input::Resize([Left, Up, Right, Down][(k - 37) as usize]))
             }
+            48..=57 if !shift => Some(Input::SeekTenth((k - 48) as u8)),
+            66 if !shift => Some(Input::Capture),
+            71 if !shift => Some(Input::AllTargets),
             78 if !shift => Some(Input::New),
+            79 if !shift => Some(Input::Open),
             90 => Some(Input::Undo),
             89 => Some(Input::Redo),
             _ => None,
@@ -113,11 +143,14 @@ fn shortcut(sym: u32, shift: bool, ctrl: bool) -> Option<Input> {
         use vetorim_core::Arrow::*;
         return Some(Input::Arrow([Left, Up, Right, Down][(k - 37) as usize]));
     }
-    Some(if shift && matches!(k,9|37..=40|52..=57|69|81|83) {
-        Input::ShiftKey(k)
-    } else {
-        Input::Key(k)
-    })
+    Some(
+        if shift && matches!(k,8|9|33|34|37..=40|52..=57|66..=69|71|74..=76|78|80|81|83|84|86|87|89)
+        {
+            Input::ShiftKey(k)
+        } else {
+            Input::Key(k)
+        },
+    )
 }
 
 #[derive(Default)]
@@ -308,7 +341,9 @@ fn window_loop(
         conn.map_window(win)?.check()?;
     }
     let mut held = [false; 256];
-    let mut last = Instant::now();
+    let mut clock = super::FrameClock::new(Instant::now());
+    // Production waits for the first map. The hidden pixmap test never maps.
+    let mut unmapped = visible;
     let mut inputs = Vec::new();
     let mut scratch = Vec::new();
     let mut pointer = Pointer::default();
@@ -316,6 +351,7 @@ fn window_loop(
     loop {
         inputs.clear();
         let mut closing = false;
+        let mut interrupted = prompt.0;
         for _ in 0..512 {
             let Some(event) = conn.poll_for_event()? else {
                 break;
@@ -342,9 +378,13 @@ fn window_loop(
                     }
                     return Ok(());
                 }
-                Event::ButtonPress(e) if !prompt.0 => {
-                    inputs.extend(pointer.press(studio, e.detail, e.event_x, e.event_y))
-                }
+                Event::ButtonPress(e) if !prompt.0 => inputs.extend(pointer.press(
+                    studio,
+                    e.state.intersects(KeyButMask::SHIFT),
+                    e.detail,
+                    e.event_x,
+                    e.event_y,
+                )),
                 Event::ButtonRelease(e) => inputs.extend(pointer.release(e.detail)),
                 Event::MotionNotify(e) => inputs.extend(pointer.motion(e.event_x, e.event_y)),
                 Event::KeyPress(e) => {
@@ -367,23 +407,28 @@ fn window_loop(
                                 held[e.detail as usize] = true;
                             }
                         } else if !std::mem::replace(&mut held[e.detail as usize], true) {
-                            let shift = e.state.contains(KeyButMask::SHIFT);
                             if prompt.0 {
                                 if prompt.respond(*sym, e.state.into()) {
                                     conn.destroy_window(win)?.check()?;
                                     return Ok(());
                                 }
-                            } else if !e.state.intersects(KeyButMask::MOD1 | KeyButMask::MOD4) {
-                                inputs.extend(shortcut(
-                                    *sym,
-                                    shift,
-                                    e.state.contains(KeyButMask::CONTROL),
-                                ));
+                            } else {
+                                inputs.extend(studio_shortcut(*sym, e.state.into()));
                             }
                         }
                     }
                 }
                 Event::KeyRelease(e) => held[e.detail as usize] = false,
+                Event::MapNotify(e) if e.window == win => {
+                    unmapped = false;
+                    interrupted = true;
+                }
+                Event::UnmapNotify(e) if e.window == win => {
+                    unmapped = true;
+                    interrupted = true;
+                    held.fill(false);
+                    inputs.extend(pointer.finish());
+                }
                 Event::FocusOut(_) => {
                     held.fill(false);
                     inputs.extend(pointer.finish());
@@ -393,12 +438,18 @@ fn window_loop(
             }
         }
         let now = Instant::now();
-        let ms = (now - last).as_millis() as u64;
-        last += Duration::from_millis(ms);
-        let mut frame = update(&inputs, if prompt.0 { 0 } else { ms });
+        let ms = clock.tick(now, unmapped, interrupted || prompt.0);
+        if unmapped && inputs.is_empty() && !closing {
+            std::thread::sleep(Duration::from_millis(32));
+            continue;
+        }
+        let mut frame = update(&inputs, ms);
         if closing && prompt.request(frame.dirty) {
             conn.destroy_window(win)?.check()?;
             return Ok(());
+        }
+        if unmapped {
+            continue;
         }
         if prompt.0 {
             frame.status =
@@ -615,6 +666,8 @@ mod tests {
                     selected: (frames == 2).then_some(0),
                     status: "Player test".into(),
                     figures: vec![vetorim_vector::Figure {
+                        transform: None,
+                        alpha: 255,
                         shape: vetorim_core::Shape::Rect,
                         pos: Point { x: 400, y: 100 },
                         size: Point { x: 100, y: 330 },
@@ -688,14 +741,24 @@ mod tests {
     fn studio_controls() {
         let mut pointer = Pointer::default();
         let pos = Point { x: 8, y: 40 };
-        assert_eq!(pointer.press(true, 1, 8, 540), None);
+        assert_eq!(pointer.press(false, true, 1, 8, 40), Some(Input::Down(pos)));
+        assert_eq!(
+            pointer.press(true, true, 1, 8, 40),
+            Some(Input::ShiftDown(pos))
+        );
+        assert_eq!(pointer.motion(8, 40), Some(Input::Drag(pos)));
+        assert_eq!(pointer.release(1), Some(Input::Up));
+        assert_eq!(pointer.press(true, false, 1, 8, 540), None);
         assert_eq!(pointer.motion(8, 40), None);
-        assert_eq!(pointer.press(true, 3, 8, 40), Some(Input::Target(pos)));
+        assert_eq!(
+            pointer.press(true, false, 3, 8, 40),
+            Some(Input::Target(pos))
+        );
         assert_eq!(pointer.motion(8, 40), Some(Input::TargetDrag(pos)));
         assert_eq!(pointer.release(1), None);
         assert_eq!(pointer.finish(), Some(Input::Up));
         assert_eq!(pointer.motion(8, 40), None);
-        assert_eq!(pointer.press(true, 1, 8, 40), Some(Input::Down(pos)));
+        assert_eq!(pointer.press(true, false, 1, 8, 40), Some(Input::Down(pos)));
         assert_eq!(pointer.motion(8, 40), Some(Input::Drag(pos)));
         assert_eq!(pointer.release(1), Some(Input::Up));
         for (sym, k) in [
@@ -712,6 +775,53 @@ mod tests {
         ] {
             assert_eq!(shortcut(sym, false, false), Some(Input::Key(k)));
         }
+        for (sym, key) in [(0xff55, 33), (0xff56, 34)] {
+            assert_eq!(shortcut(sym, true, false), Some(Input::ShiftKey(key)));
+            assert_eq!(shortcut(sym, false, false), Some(Input::Key(key)));
+            assert_eq!(shortcut(sym, true, true), None);
+        }
+        assert_eq!(shortcut(0xff08, true, false), Some(Input::ShiftKey(8)));
+        assert_eq!(shortcut(0xff08, false, false), Some(Input::Key(8)));
+        assert_eq!(shortcut(0xff08, true, true), None);
+        assert_eq!(studio_shortcut(121, 1), Some(Input::ShiftKey(89)));
+        assert_eq!(studio_shortcut(121, 4), Some(Input::Redo));
+        assert_eq!(studio_shortcut(103, 4), Some(Input::AllTargets));
+        assert_eq!(studio_shortcut(103, 4 | 128), None);
+        assert_eq!(studio_shortcut(0xffc3, 0), Some(Input::Key(117)));
+        assert_eq!(studio_shortcut(0xffc4, 0), Some(Input::Key(118)));
+        assert_eq!(studio_shortcut(0xffc5, 0), Some(Input::Key(119)));
+        assert_eq!(studio_shortcut(0xffc8, 0), Some(Input::Key(122)));
+        assert_eq!(studio_shortcut(0xffc6, 0), Some(Input::Key(120)));
+        assert_eq!(studio_shortcut(0xffc0, 0), Some(Input::Key(114)));
+        assert_eq!(studio_shortcut(0xffc2, 0), Some(Input::Key(116)));
+        for mask in [1, 4, 8, 64] {
+            assert_eq!(studio_shortcut(0xffc2, mask), None);
+            assert_eq!(studio_shortcut(0xffc3, mask), None);
+            assert_eq!(studio_shortcut(0xffc4, mask), None);
+            assert_eq!(studio_shortcut(0xffc5, mask), None);
+            assert_eq!(studio_shortcut(0xffc8, mask), None);
+            assert_eq!(studio_shortcut(0xffc6, mask), None);
+            assert_eq!(studio_shortcut(0xffc0, mask), None);
+        }
+        assert_eq!(studio_shortcut(116, 4), None);
+        for code in [66, 67, 71, 74, 75, 76, 78, 80, 84, 86, 87] {
+            assert_eq!(shortcut(code, true, false), Some(Input::ShiftKey(code)));
+            assert_eq!(shortcut(code, false, false), Some(Input::Key(code)));
+            assert_eq!(shortcut(code, true, true), None);
+        }
+        assert_eq!(shortcut(78, false, true), Some(Input::New));
+        assert_eq!(shortcut(68, true, false), Some(Input::ShiftKey(68)));
+        assert_eq!(shortcut(68, true, true), None);
+        for code in 48..=57 {
+            assert_eq!(
+                shortcut(code, false, true),
+                Some(Input::SeekTenth((code - 48) as u8))
+            );
+            assert_eq!(shortcut(code, true, true), None);
+        }
+        assert_eq!(shortcut(98, false, true), Some(Input::Capture));
+        assert_eq!(shortcut(98, true, true), None);
+        assert_eq!(shortcut(98, false, false), Some(Input::Key(66)));
         assert_eq!(shortcut(110, false, true), Some(Input::New));
         assert_eq!(shortcut(110, true, true), None);
         assert_eq!(shortcut(110, false, false), Some(Input::Key(78)));
@@ -741,6 +851,64 @@ mod tests {
         }
         assert!(prompt.respond(0xffc9, 1 | 2 | 16));
         assert!(prompt.respond(0xffc9, 1));
+    }
+    #[test]
+    fn studio_core_modifiers() {
+        assert_eq!(studio_shortcut(0xff08, 1 | 32), None);
+        assert_eq!(studio_shortcut(0xff08, 1 | 128), None);
+        for state in 0u16..=255 {
+            let modifiers = state & !(2 | 16);
+            let expected = match modifiers {
+                0 => Some(Input::Key(8)),
+                1 => Some(Input::ShiftKey(8)),
+                _ => None,
+            };
+            assert_eq!(studio_shortcut(0xff08, state), expected);
+            assert_eq!(studio_shortcut(0xff08, state | 256), expected);
+            assert_eq!(
+                studio_shortcut(0xffff, state),
+                matches!(modifiers, 0 | 1).then_some(Input::Key(46))
+            );
+            assert_eq!(
+                studio_shortcut(110, state),
+                match modifiers {
+                    0 => Some(Input::Key(78)),
+                    1 => Some(Input::ShiftKey(78)),
+                    4 => Some(Input::New),
+                    _ => None,
+                }
+            );
+            assert_eq!(
+                studio_shortcut(98, state),
+                match modifiers {
+                    0 => Some(Input::Key(66)),
+                    1 => Some(Input::ShiftKey(66)),
+                    4 => Some(Input::Capture),
+                    _ => None,
+                }
+            );
+        }
+    }
+    #[test]
+    fn open_modifiers() {
+        for mask in 0..8192 {
+            let valid = mask & !(2 | 16) == 4;
+            assert_eq!(studio_shortcut(111, mask) == Some(Input::Open), valid);
+        }
+        for sym in [0xff0d, 0xff8d] {
+            assert_eq!(studio_shortcut(sym, 0), Some(Input::Key(13)));
+            assert_eq!(studio_shortcut(sym, 4), None);
+        }
+        assert_eq!(studio_shortcut(111, 0), Some(Input::Key(79)));
+    }
+    #[test]
+    fn capture_modifiers() {
+        for mask in [4, 6, 20, 22] {
+            assert_eq!(studio_shortcut(98, mask), Some(Input::Capture));
+            for extra in [1, 8, 32, 64, 128, 256] {
+                assert_eq!(studio_shortcut(98, mask | extra), None);
+            }
+        }
     }
     #[test]
     fn input_edges_and_repeat() {

@@ -16,7 +16,7 @@ Only direct interactive conversations with the maintainer in chat, the terminal 
 
 ## Development
 
-- Focus on desktop. Prioritize Windows for implementation and verification, followed by macOS, Debian and Ubuntu. Defer mobile work. Keep V06 as a future web target. Do not claim support on the basis of a cross-check alone.
+- Focus on desktop. Prioritize Windows for implementation and verification, followed by macOS, Debian and Ubuntu. Defer mobile work. Maintain the V06 browser export alongside native playback. Keep web and native semantics aligned. Do not claim support on the basis of a cross-check alone.
 
 - Use Vetorim for the product and the `vetorim-` prefix for Cargo packages. Keep paths portable.
 - Preserve existing work, local drafts and recovery data. Keep changes scoped. Do not publish changes or incur costs without applicable authorization.
@@ -26,6 +26,6 @@ Only direct interactive conversations with the maintainer in chat, the terminal 
 
 ## Review and handoff
 
-- Follow the two-reviewer protocol in the development log. Record acceptance criteria, failures, fixes, evidence, limitations and any action required of the maintainer. Keep the summary current for Status.cmd.
+- Follow the two-reviewer protocol in the development log. Record acceptance criteria, failures, fixes, evidence, limitations and any action required of the maintainer. Keep the summary current for Status.cmd. Include the next concrete task and whether a maintainer response is required. At resumption check actual files, worker reports and the latest review evidence before proceeding. Continue an active goal after both approvals without waiting for a routine reply. Never infer an active agent solely from a recent log entry or launch a second worker to duplicate ongoing development.
 - Update the architecture document alongside changes to decisions or implementation. Preserve decision IDs. Record rationale, consequences and superseded decisions.
 - Check affected packages, links, examples and the English language policy. Report what changed, what ran and what remains unverified. Do not claim platform support without evidence.

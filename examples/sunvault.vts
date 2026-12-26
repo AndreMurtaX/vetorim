@@ -1,0 +1,77 @@
+public class Sunvault {
+    public var amber:Sprite;
+    public var rose:Sprite;
+    public var mint:Sprite;
+    public var submit:Sprite;
+    public var prize:Sprite;
+    public var gate:MovieClip;
+    public var amberLamp:MovieClip;
+    public var roseLamp:MovieClip;
+    public var mintLamp:MovieClip;
+    private var circleOn:Boolean = false;
+    private var diamondOn:Boolean = false;
+    private var triangleOn:Boolean = false;
+
+    public function Sunvault() {
+        amber.addEventListener(MouseEvent.CLICK, toggleCircle);
+        rose.addEventListener(MouseEvent.CLICK, toggleDiamond);
+        mint.addEventListener(MouseEvent.CLICK, toggleTriangle);
+        submit.addEventListener(MouseEvent.CLICK, checkCode);
+        prize.addEventListener(MouseEvent.CLICK, claim);
+    }
+
+    private function toggleCircle(event:MouseEvent):void {
+        if (circleOn) {
+            gate.reset();
+            circleOn = false;
+            amberLamp.reset();
+        } else {
+            gate.reset();
+            circleOn = true;
+            amberLamp.play();
+        }
+    }
+
+    private function toggleDiamond(event:MouseEvent):void {
+        if (diamondOn) {
+            gate.reset();
+            diamondOn = false;
+            roseLamp.reset();
+        } else {
+            gate.reset();
+            diamondOn = true;
+            roseLamp.play();
+        }
+    }
+
+    private function toggleTriangle(event:MouseEvent):void {
+        if (triangleOn) {
+            gate.reset();
+            triangleOn = false;
+            mintLamp.reset();
+        } else {
+            gate.reset();
+            triangleOn = true;
+            mintLamp.play();
+        }
+    }
+
+    private function checkCode(event:MouseEvent):void {
+        if (circleOn && !diamondOn && triangleOn) {
+            gate.reset();
+            gate.play();
+        } else {
+            gate.reset();
+            amberLamp.reset();
+            roseLamp.reset();
+            mintLamp.reset();
+            circleOn = false;
+            diamondOn = false;
+            triangleOn = false;
+        }
+    }
+
+    private function claim(event:MouseEvent):void {
+        prize.collect();
+    }
+}

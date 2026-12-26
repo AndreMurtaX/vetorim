@@ -1,0 +1,21 @@
+score 0 4
+press down
+score 1 4
+position north 410 60
+position east 710 230
+position west 110 230
+advance 1600
+press left
+score 2 4
+position north 410 190
+position east 510 230
+press up
+score 3 4
+position east 510 230
+press right
+won true
+remaining 3400
+restart
+advance 5000
+timeout true
+score 0 4

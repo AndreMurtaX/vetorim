@@ -1,0 +1,31 @@
+public class Safety {
+    public var sun:Sprite;
+    public var envelope:MovieClip;
+    public var basket:MovieClip;
+    private var overrideOnce:Boolean = false;
+
+    public function Safety() {
+        sun.addEventListener(MouseEvent.CLICK, allowFlight);
+        basket.addEventListener(MouseEvent.CLICK, steadyBasket);
+        envelope.addEventListener(MouseEvent.CLICK, launch);
+    }
+
+    private function allowFlight(event:MouseEvent):void {
+        overrideOnce = true;
+    }
+
+    private function steadyBasket(event:MouseEvent):void {
+        basket.reset();
+    }
+
+    private function launch(event:MouseEvent):void {
+        // The sun bypasses both checks once. Otherwise both tracks must be at rest.
+        if (overrideOnce || !envelope.playing && !basket.playing) {
+            overrideOnce = false;
+            envelope.play();
+            basket.play();
+        } else {
+            envelope.pause();
+        }
+    }
+}

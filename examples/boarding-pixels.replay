@@ -1,0 +1,18 @@
+pixel 740 110 FFDE93
+pixel 185 173 FFF0D1
+click 185 310
+click 185 173
+advance 800
+counter tickets 0
+pixel 185 173 FFF0D1
+click 740 110
+click 740 110
+click 740 110
+counter tickets 2
+click 185 173
+advance 4100
+counter tickets 1
+pixel 649 233 FFF0D1
+restart
+counter tickets 0
+pixel 185 173 FFF0D1

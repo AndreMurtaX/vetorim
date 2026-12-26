@@ -1,0 +1,11 @@
+position envelope 100 82
+counter distance 0
+press right
+position envelope 108 78
+counter distance 8
+click 740 110
+position envelope 116 74
+counter distance 16
+restart
+position envelope 100 82
+counter distance 0

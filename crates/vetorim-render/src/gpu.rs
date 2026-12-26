@@ -65,7 +65,11 @@ impl Offscreen {
                 module: &shader,
                 entry_point: Some("fragment"),
                 compilation_options: Default::default(),
-                targets: &[Some(FORMAT.into())],
+                targets: &[Some(ColorTargetState {
+                    format: FORMAT,
+                    blend: Some(BlendState::ALPHA_BLENDING),
+                    write_mask: ColorWrites::ALL,
+                })],
             }),
             primitive: Default::default(),
             depth_stencil: None,
@@ -128,10 +132,10 @@ impl Offscreen {
             .vertices
             .iter()
             .map(|&([x, y], rgb)| {
-                let [_, r, g, b] = rgb.to_be_bytes();
+                let [a, r, g, b] = rgb.to_be_bytes();
                 Vertex {
                     pos: [2. * x / WIDTH as f32 - 1., 1. - 2. * y / HEIGHT as f32],
-                    color: [r, g, b, 255],
+                    color: [r, g, b, a],
                 }
             })
             .collect();
@@ -225,6 +229,8 @@ fn stage_pixels() {
         renderer.adapter.name, renderer.adapter.device_type, renderer.adapter.backend
     );
     let shape = |shape, x, y, rgb| Figure {
+        transform: None,
+        alpha: 255,
         shape,
         pos: Point { x, y },
         size: Point { x: 100, y: 100 },
@@ -251,6 +257,29 @@ fn stage_pixels() {
     assert_eq!(pixel(150, 80), [255, 0, 0, 255]);
     assert_eq!(pixel(199, 20), [86, 52, 18, 255]);
     assert_eq!(pixel(899, 539), [86, 52, 18, 255]);
+    let mut overlay = shape(Shape::Rect, 0, 0, 0xff0000);
+    overlay.alpha = 128;
+    let under = shape(Shape::Rect, 0, 0, 0x0000ff);
+    assert_eq!(
+        &renderer
+            .stage(0, &[under.clone(), overlay.clone()])
+            .unwrap()[..4],
+        &[127, 0, 128, 255]
+    );
+    overlay.alpha = 0;
+    assert_eq!(
+        &renderer
+            .stage(0, &[under.clone(), overlay.clone()])
+            .unwrap()[..4],
+        &[255, 0, 0, 255]
+    );
+    let mut turn = shape(Shape::Rect, 160, 20, 0x00ff00);
+    turn.transform = vetorim_core::Affine::local(turn.pos, 90., 0.5, 1.);
+    let pixels = renderer.draw(0, &[turn]).unwrap();
+    let sample = |x: usize, y: usize| &pixels[(y * ROW as usize + x * 4)..][..4];
+    assert_eq!(sample(65, 25), [0, 255, 0, 255]);
+    assert_eq!(sample(65, 75), [0, 0, 0, 255]);
+    assert_eq!(sample(165, 25), [0, 0, 0, 255]);
     let blank = renderer.draw(0x102030, &[]).unwrap();
     assert!(
         blank
@@ -266,12 +295,17 @@ fn stage_pixels() {
 fn cached_stage() {
     use vetorim_core::{Point, Shape};
     let mut gpu = Offscreen::new().unwrap();
-    let mut figures = [Figure {
-        shape: Shape::Rect,
-        pos: Point { x: 0, y: 0 },
-        size: Point { x: 40, y: 40 },
-        rgb: 0xff0000,
-    }; 2];
+    let mut figures = vec![
+        Figure {
+            transform: None,
+            alpha: 255,
+            shape: Shape::Rect,
+            pos: Point { x: 0, y: 0 },
+            size: Point { x: 40, y: 40 },
+            rgb: 0xff0000,
+        };
+        2
+    ];
     figures[1].rgb = 0x00ff00;
     for _ in 0..20 {
         assert_eq!(&gpu.stage(0, &figures).unwrap()[..4], &[0, 255, 0, 255]);

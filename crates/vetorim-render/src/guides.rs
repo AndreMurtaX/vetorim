@@ -111,6 +111,8 @@ mod tests {
             active_point: Some(b),
             background: 0,
             figures: vec![Figure {
+                transform: None,
+                alpha: 255,
                 shape: vetorim_core::Shape::Rect,
                 pos: Point { x: 103, y: 23 },
                 size: Point { x: 16, y: 40 },

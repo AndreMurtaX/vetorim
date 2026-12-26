@@ -1,0 +1,25 @@
+public class VectorStep {
+    public var sun:Sprite;
+    public var envelope:MovieClip;
+    private const X:int = 0;
+    private const Y:int = 1;
+    private const UNIT:Number = 0.25;
+    private var velocity:Array<Number> = [UNIT * 5, -1.5];
+    private var boost:Array<Number> = [0.5, -UNIT];
+    private var display:Array<int> = [0, 0];
+    public var axes:int = velocity.length;
+    public var lastX:int = 0;
+
+    public function VectorStep() {
+        sun.addEventListener(MouseEvent.CLICK, steer);
+        sun.bindKey(Keyboard.RIGHT);
+    }
+
+    private function steer(event:MouseEvent):void {
+        display[X] = Math.round(velocity[X]);
+        lastX = display[X];
+        envelope.moveBy(lastX, Math.round(this.velocity[this.Y]));
+        velocity[X] += boost[0];
+        velocity[Y] += boost[Y];
+    }
+}

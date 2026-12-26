@@ -1,0 +1,36 @@
+# Four moving gems. Keys follow the starting positions.
+background 141A38
+add diamond
+rename south
+place 410 400
+fill E790FF
+collect
+animate
+period 3200
+destination 450 310
+add star
+rename east
+place 710 230
+fill 57DCFF
+collect
+animate
+period 3200
+destination 550 270
+add diamond
+rename north
+place 410 60
+fill FFC857
+collect
+animate
+period 3200
+destination 450 230
+add star
+rename west
+place 110 230
+fill FF6B7C
+collect
+animate
+period 3200
+destination 350 270
+auto-keys
+limit 5000

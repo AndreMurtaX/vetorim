@@ -1,0 +1,30 @@
+public class Stride {
+    public var sun:Sprite;
+    public var basket:MovieClip;
+    public var envelope:MovieClip;
+    private var steps:Array<Number> = [1.25, 2.5, 4.75];
+    private var gain:Array<Number> = [0.5, 0.25];
+    public var cursor:int = 0;
+    private var mode:int = 1;
+    public var last:int = 0;
+
+    public function Stride() {
+        sun.addEventListener(MouseEvent.CLICK, forward);
+        sun.bindKey(Keyboard.RIGHT);
+        basket.addEventListener(MouseEvent.CLICK, previous);
+        basket.bindKey(Keyboard.LEFT);
+    }
+
+    private function forward(event:MouseEvent):void {
+        steps[cursor] += this.gain[this.mode];
+        last = Math.round(steps[cursor]);
+        envelope.moveBy(Math.round(steps[cursor]), -1);
+        cursor++;
+    }
+
+    private function previous(event:MouseEvent):void {
+        cursor--;
+        mode = 0;
+        last = Math.floor(steps[cursor]);
+    }
+}

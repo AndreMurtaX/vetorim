@@ -1,6 +1,6 @@
 use vetorim_format::Arrow;
 use vetorim_render::{
-    Input::{Capture, Key, New, Open, Redo, Resize, ShiftKey, Undo},
+    Input::{AllTargets, Capture, Key, New, Open, Redo, Resize, ShiftKey, Undo},
     Menus,
 };
 
@@ -9,12 +9,58 @@ pub const STUDIO: Menus = &[
         "&File",
         &[
             ("New project\tCtrl+N", New),
+            #[cfg(windows)]
+            (
+                "New Starlock game",
+                vetorim_render::Input::NewTemplate("starlock"),
+            ),
+            #[cfg(windows)]
+            (
+                "New Tidepost animation",
+                vetorim_render::Input::NewTemplate("tidepost"),
+            ),
             ("Open source...\tCtrl+O", Open),
+            #[cfg(windows)]
+            (
+                "Open scripted project (scene.json)...",
+                vetorim_render::Input::OpenProject,
+            ),
+            #[cfg(windows)]
+            (
+                "Attach or replace controller...",
+                vetorim_render::Input::AttachController,
+            ),
+            #[cfg(windows)]
+            ("Detach controller", vetorim_render::Input::DetachController),
             ("Save paused or final frame...\tCtrl+B", Capture),
+            ("Export frame as SVG...\tShift+V", ShiftKey(86)),
             ("Save source as...\tShift+S", ShiftKey(83)),
             ("Export as...\tShift+E", ShiftKey(69)),
             ("Save new source\tS", Key(83)),
+            ("Copy scripted project\tF7", Key(118)),
+            ("Inspect click handler\tF3", Key(114)),
+            #[cfg(windows)]
+            ("Edit controller copy...\tF4", Key(115)),
+            ("Create controller for selection\tF8", Key(119)),
+            ("Create controller for all tracks\tF9", Key(120)),
+            #[cfg(windows)]
+            (
+                "Save selection as component...",
+                vetorim_render::Input::SaveComponent,
+            ),
+            #[cfg(windows)]
+            (
+                "Insert component...",
+                vetorim_render::Input::InsertComponent,
+            ),
+            ("Insert playback panel", vetorim_render::Input::InsertPanel),
+            (
+                "Create playback controller",
+                vetorim_render::Input::BindPanel,
+            ),
             ("Export for Player\tE", Key(69)),
+            ("Export for web\tF6", Key(117)),
+            ("Export for Player and web\tF11", Key(122)),
         ],
     ),
     (
@@ -22,16 +68,24 @@ pub const STUDIO: Menus = &[
         &[
             ("Undo\tCtrl+Z", Undo),
             ("Redo\tCtrl+Y", Redo),
+            #[cfg(windows)]
+            ("Rename layer...\tF2", Key(113)),
             ("Select next layer\tTab", Key(9)),
             ("Select previous layer\tShift+Tab", ShiftKey(9)),
+            ("Select parent\tShift+P", ShiftKey(80)),
+            ("Select frontmost child\tShift+C", ShiftKey(67)),
+            ("Select next sibling\tShift+N", ShiftKey(78)),
             ("Center on stage\tHome", Key(36)),
             ("Move left one pixel\tShift+Left", ShiftKey(37)),
             ("Move up one pixel\tShift+Up", ShiftKey(38)),
             ("Move right one pixel\tShift+Right", ShiftKey(39)),
             ("Move down one pixel\tShift+Down", ShiftKey(40)),
             ("Duplicate\tD", Key(68)),
+            ("Duplicate hierarchy\tShift+D", ShiftKey(68)),
             ("Move forward\tPage Up", Key(33)),
             ("Move backward\tPage Down", Key(34)),
+            ("Bring hierarchy to front\tShift+Page Up", ShiftKey(33)),
+            ("Send hierarchy to back\tShift+Page Down", ShiftKey(34)),
             ("Choose parent...\tP", Key(80)),
             ("Detach\tU", Key(85)),
             ("Delete\tDel", Key(46)),
@@ -45,6 +99,10 @@ pub const STUDIO: Menus = &[
             ("Triangle\t3", Key(51)),
             ("Diamond\tX", Key(88)),
             ("Star\tV", Key(86)),
+            ("Pen tool or close path\tZ", Key(90)),
+            ("Edit path points\tY", Key(89)),
+            ("Decrease opacity\t[", Key(219)),
+            ("Increase opacity\t]", Key(221)),
             ("Choose fill...\tI", Key(73)),
             ("Choose background...\tO", Key(79)),
             ("Cycle background\tH", Key(72)),
@@ -64,7 +122,11 @@ pub const STUDIO: Menus = &[
             ("Toggle smooth or linear motion\tM", Key(77)),
             ("Previous destination\tJ", Key(74)),
             ("Next destination\tL", Key(76)),
+            ("Move destination earlier\tShift+J", ShiftKey(74)),
+            ("Move destination later\tShift+L", ShiftKey(76)),
+            ("Remove selected destination\tShift+Backspace", ShiftKey(8)),
             ("Add destination...\tK", Key(75)),
+            ("Insert before destination...\tShift+K", ShiftKey(75)),
             ("Remove last extra destination\tBackspace", Key(8)),
             ("Decrease selected leg weight\t8", Key(56)),
             ("Increase selected leg weight\t9", Key(57)),
@@ -79,7 +141,11 @@ pub const STUDIO: Menus = &[
         &[
             ("Cycle time limit\tT", Key(84)),
             ("Cycle arrow binding\tW", Key(87)),
+            ("Assign free arrows\tShift+W", ShiftKey(87)),
             ("Toggle collection\tG", Key(71)),
+            ("Cycle collection goal\tShift+G", ShiftKey(71)),
+            ("Require all targets\tCtrl+G", AllTargets),
+            ("Show game rules\tShift+T", ShiftKey(84)),
             ("Bind toggle...\t4", Key(52)),
             ("Bind play...\t5", Key(53)),
             ("Bind pause...\t6", Key(54)),
@@ -100,7 +166,11 @@ pub const STUDIO: Menus = &[
             ("Pause or resume preview\tF", Key(70)),
             ("Step 100 ms\tN", Key(78)),
             ("Inspect from start\tB", Key(66)),
+            ("Inspect selected destination\tShift+B", ShiftKey(66)),
             ("Restart preview\tR", Key(82)),
+            ("Watch next variable\tY", Key(89)),
+            ("Watch layer input\tShift+Y", ShiftKey(89)),
+            ("Reload controller and play\tF5", Key(116)),
         ],
     ),
 ];
@@ -168,7 +238,11 @@ fn playback_shortcuts() {
             ("F", Key(70)),
             ("N", Key(78)),
             ("B", Key(66)),
-            ("R", Key(82))
+            ("Shift+B", ShiftKey(66)),
+            ("R", Key(82)),
+            ("Y", Key(89)),
+            ("Shift+Y", ShiftKey(89)),
+            ("F5", Key(116))
         ]
     );
 }
@@ -187,10 +261,54 @@ fn menu_authoring() {
     let mut s =
         Studio::new(Scene::parse(include_bytes!("../../../examples/empty.json")).unwrap()).unwrap();
     assert_eq!(item("Save paused or final frame..."), Input::Capture);
+    assert_eq!(item("Export frame as SVG..."), Input::ShiftKey(86));
     assert_eq!(item("New project"), Input::New);
     assert_eq!(item("Open source..."), Input::Open);
+    assert_eq!(item("Export for web"), Key(117));
+    assert_eq!(item("Export for Player and web"), Key(122));
+    assert_eq!(item("Copy scripted project"), Key(118));
+    assert_eq!(item("Inspect click handler"), Key(114));
+    #[cfg(windows)]
+    assert_eq!(item("Edit controller copy..."), Key(115));
+    assert_eq!(item("Create controller for selection"), Key(119));
+    assert_eq!(item("Create controller for all tracks"), Key(120));
+    assert_eq!(item("Insert playback panel"), Input::InsertPanel);
+    assert_eq!(item("Create playback controller"), Input::BindPanel);
+    #[cfg(windows)]
+    {
+        assert_eq!(
+            item("Attach or replace controller..."),
+            Input::AttachController
+        );
+        assert_eq!(item("New Starlock game"), Input::NewTemplate("starlock"));
+        assert_eq!(
+            item("New Tidepost animation"),
+            Input::NewTemplate("tidepost")
+        );
+        assert_eq!(item("Detach controller"), Input::DetachController);
+        assert_eq!(
+            item("Open scripted project (scene.json)..."),
+            Input::OpenProject
+        );
+    }
     assert_eq!(item("Save source as..."), ShiftKey(83));
     assert_eq!(item("Export as..."), ShiftKey(69));
+    #[cfg(windows)]
+    assert_eq!(item("Rename layer..."), Key(113));
+    assert_eq!(item("Duplicate hierarchy"), ShiftKey(68));
+    assert_eq!(item("Bring hierarchy to front"), ShiftKey(33));
+    assert_eq!(item("Send hierarchy to back"), ShiftKey(34));
+    assert_eq!(item("Select parent"), ShiftKey(80));
+    assert_eq!(item("Select frontmost child"), ShiftKey(67));
+    assert_eq!(item("Select next sibling"), ShiftKey(78));
+    assert_eq!(item("Move destination earlier"), ShiftKey(74));
+    assert_eq!(item("Move destination later"), ShiftKey(76));
+    assert_eq!(item("Remove selected destination"), ShiftKey(8));
+    assert_eq!(item("Insert before destination..."), ShiftKey(75));
+    assert_eq!(item("Cycle collection goal"), ShiftKey(71));
+    assert_eq!(item("Require all targets"), AllTargets);
+    assert_eq!(item("Show game rules"), ShiftKey(84));
+    assert_eq!(item("Assign free arrows"), ShiftKey(87));
     let bg = item("Cycle background");
     assert_eq!(bg, Key(72));
     let initial = s.source.clone();
@@ -249,4 +367,212 @@ fn menu_authoring() {
         s.source.objects[1].on_click.as_deref(),
         Some("reset obj1; play obj1")
     );
+}
+
+fn layer_page(studio: &super::Studio) -> vetorim_render::LayerPage {
+    use vetorim_render::{LAYER_ROWS, LayerPage, LayerRow};
+    let Ok(parents) = studio.source.parent_indices() else {
+        return LayerPage::default();
+    };
+    // Index linked sibling lists from the back to the front of the paint stack.
+    let n = parents.len();
+    let mut first = vec![None; n + 1];
+    let mut sibling = vec![None; n];
+    for (i, parent) in parents.iter().enumerate() {
+        sibling[i] = first[parent.unwrap_or(n)].replace(i);
+    }
+    let mut order = Vec::with_capacity(n);
+    let mut stack = vec![(first[n], 0)];
+    while let Some((Some(i), depth)) = stack.pop() {
+        order.push((i, depth));
+        if sibling[i].is_some() {
+            stack.push((sibling[i], depth));
+        }
+        if first[i].is_some() {
+            stack.push((first[i], depth + 1));
+        }
+    }
+    let page = order
+        .iter()
+        .position(|&(i, _)| Some(i) == studio.selected)
+        .unwrap_or(0)
+        / LAYER_ROWS;
+    let start = page * LAYER_ROWS;
+    LayerPage {
+        rows: order
+            .iter()
+            .skip(start)
+            .take(LAYER_ROWS)
+            .map(|&(i, depth)| LayerRow {
+                id: studio.source.objects[i].id.clone(),
+                index: i,
+                depth,
+                selected: studio.selected == Some(i),
+            })
+            .collect(),
+        page,
+        count: order.len().div_ceil(LAYER_ROWS),
+        previous: start.checked_sub(LAYER_ROWS).map(|j| order[j].0),
+        next: order.get(start + LAYER_ROWS).map(|item| item.0),
+    }
+}
+
+pub(super) fn workspace(studio: &super::Studio) -> vetorim_render::CommandBar {
+    use super::Shape;
+    let mut bar = command_bar(studio.preview, studio.paused);
+    if studio.vertices.is_some() {
+        bar.mode = "Points";
+        bar.hint = "Drag a point or use arrows.";
+        bar.buttons = [
+            ("Apply", Key(13)),
+            ("Next", Key(9)),
+            ("Anchor", Key(49)),
+            ("In", Key(50)),
+            ("Out", Key(51)),
+            ("Corner", Key(67)),
+            ("Revert", Key(82)),
+            ("Cancel", Key(27)),
+        ];
+        return bar;
+    }
+    if studio.pen.is_some() {
+        bar.mode = "Pen";
+        bar.hint = "Click for corners. Drag for curves.";
+        bar.buttons = [
+            ("Finish", Key(13)),
+            ("Back", Key(8)),
+            ("Corner", Key(67)),
+            ("Left", Key(37)),
+            ("Up", Key(38)),
+            ("Down", Key(40)),
+            ("Right", Key(39)),
+            ("Cancel", Key(27)),
+        ];
+        return bar;
+    }
+    if !studio.preview {
+        bar.layers = Some(layer_page(studio));
+    }
+    if !studio.preview
+        && let Some(index) = studio.selected
+        && let Some(o) = studio.source.objects.get(index)
+    {
+        if studio.pending_stop.is_none()
+            && studio.choosing_action.is_none()
+            && !studio.choosing_parent
+        {
+            bar.keyframes = studio.keyframes();
+        }
+        bar.properties = Some(vetorim_render::Properties {
+            index,
+            id: o.id.clone(),
+            parent: o.parent.clone(),
+            shape: match o.shape {
+                Shape::Rect => "Rectangle",
+                Shape::Ellipse => "Ellipse",
+                Shape::Star => "Star",
+                Shape::Triangle => "Triangle",
+                Shape::Diamond => "Diamond",
+                Shape::Path(_) => "Path",
+            },
+            color: u32::from_str_radix(o.color.trim_start_matches('#'), 16).unwrap_or_default(),
+            position: o.pos,
+            size: o.size,
+            actions: [
+                ShiftKey(37),
+                ShiftKey(39),
+                ShiftKey(38),
+                ShiftKey(40),
+                Resize(Arrow::Left),
+                Resize(Arrow::Right),
+                Resize(Arrow::Up),
+                Resize(Arrow::Down),
+                Key(73),
+                Key(113),
+            ],
+        });
+    }
+    bar
+}
+
+pub fn command_bar(preview: bool, paused: bool) -> vetorim_render::CommandBar {
+    use vetorim_render::CommandBar;
+    if preview {
+        CommandBar {
+            mode: "Preview",
+            properties: None,
+            layers: None,
+            keyframes: None,
+            hint: "Return to Edit to inspect a layer.",
+            buttons: [
+                ("Edit", Key(32)),
+                (if paused { "Resume" } else { "Pause" }, Key(70)),
+                ("+100 ms", Key(78)),
+                ("Rewind", Key(66)),
+                ("Restart", Key(82)),
+                ("Watch", Key(89)),
+                ("Input", ShiftKey(89)),
+                ("Export", Key(122)),
+            ],
+        }
+    } else {
+        CommandBar {
+            mode: "Design",
+            properties: None,
+            layers: None,
+            keyframes: None,
+            hint: "Select a layer on the stage.",
+            buttons: [
+                ("Preview", Key(32)),
+                ("Rectangle", Key(49)),
+                ("Ellipse", Key(50)),
+                ("Fill", Key(73)),
+                ("Undo", Undo),
+                ("Redo", Redo),
+                ("Script", Key(115)),
+                ("Export", Key(122)),
+            ],
+        }
+    }
+}
+
+#[test]
+fn toolbar_authoring() {
+    use super::{Scene, Studio};
+    let mut studio =
+        Studio::new(Scene::parse(include_bytes!("../../../examples/empty.json")).unwrap()).unwrap();
+    let click = |s: &mut Studio, name: &str| {
+        let bar = command_bar(s.preview, s.paused);
+        let action = bar
+            .buttons
+            .iter()
+            .find(|(label, _)| *label == name)
+            .unwrap()
+            .1;
+        s.update(&[action], 0);
+    };
+    click(&mut studio, "Rectangle");
+    click(&mut studio, "Ellipse");
+    assert_eq!(studio.source.objects.len(), 2);
+    click(&mut studio, "Undo");
+    assert_eq!(studio.source.objects.len(), 1);
+    click(&mut studio, "Redo");
+    let scene = studio.source.clone();
+    let history = studio.undo.len();
+    click(&mut studio, "Preview");
+    assert!(studio.preview);
+    click(&mut studio, "Pause");
+    assert!(studio.paused);
+    click(&mut studio, "+100 ms");
+    assert_eq!(studio.engine.elapsed_ms(), 100);
+    click(&mut studio, "Rewind");
+    assert_eq!(studio.engine.elapsed_ms(), 0);
+    click(&mut studio, "Resume");
+    assert!(!studio.paused);
+    click(&mut studio, "Edit");
+    assert!(!studio.preview && studio.source == scene && studio.undo.len() == history);
+    for preview in [true, false] {
+        let bar = command_bar(preview, false);
+        assert_eq!(bar.buttons[7], ("Export", Key(122)));
+    }
 }

@@ -1,0 +1,27 @@
+click 740 110
+counter cycles 1
+counter score 1
+position sun 677 45
+press right
+counter cycles 2
+counter score 3
+position sun 679 45
+press left
+counter moves 1
+position basket 150 291
+press right
+counter cycles 3
+counter score 6
+position sun 682 45
+click 160 320
+counter moves 2
+counter score 6
+position basket 150 289
+restart
+counter cycles 0
+counter score 0
+counter moves 0
+position sun 675 45
+press right
+counter score 1
+position sun 677 45

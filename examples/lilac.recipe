@@ -1,0 +1,6 @@
+# Start with Fleet.json. Visit mast, pennant, then sail.
+select-id twin_sail
+select-parent
+select-child
+select-sibling
+fill D37DFF

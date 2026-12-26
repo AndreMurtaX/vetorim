@@ -48,8 +48,8 @@ def verify(player, work):
 
 
 if __name__ == "__main__":
-    if platform.system() not in ("Windows", "Linux"):
-        raise SystemExit("Bundle checks require Windows or Linux")
+    if platform.system() not in ("Windows", "Linux", "Darwin"):
+        raise SystemExit("Bundle checks require Windows, Linux or macOS")
     player_name = "vetorim-player.exe" if os.name == "nt" else "vetorim-player"
     with tempfile.TemporaryDirectory(prefix="vetorim-bundles-") as directory:
         verify(ROOT / "target/debug" / player_name, Path(directory))

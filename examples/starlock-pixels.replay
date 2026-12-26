@@ -1,0 +1,20 @@
+pixel 105 405 1C3B60
+pixel 205 420 FF967C
+pixel 505 120 FFF4B1
+pixel 738 145 633D41
+pixel 738 285 65F5E0
+press up
+press right
+press up
+press up
+press right
+press right
+press right
+pixel 105 420 3A6486
+pixel 505 105 1C3B60
+pixel 738 145 633D41
+click 738 145
+pixel 738 145 FFCE64
+click 738 145
+won true
+pixel 738 145 65F5E0

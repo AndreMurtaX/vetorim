@@ -1,0 +1,27 @@
+public class Dispatch {
+    public var envelope:MovieClip;
+    public var basket:MovieClip;
+    public var sun:Sprite;
+    public var clicks:int = 0;
+
+    public function Dispatch() {
+        envelope.addEventListener(MouseEvent.CLICK, toggleTrack);
+        basket.addEventListener(MouseEvent.CLICK, toggleTrack);
+        sun.addEventListener(MouseEvent.CLICK, home);
+        envelope.bindKey(Keyboard.RIGHT);
+        basket.bindKey(Keyboard.LEFT);
+    }
+
+    private function toggleTrack(event:MouseEvent):void {
+        event.currentTarget.toggle();
+        clicks++;
+    }
+
+    private function home(event:MouseEvent):void {
+        event.currentTarget.moveBy(-20, 0);
+        envelope.reset();
+        basket.reset();
+        envelope.play();
+        basket.play();
+    }
+}

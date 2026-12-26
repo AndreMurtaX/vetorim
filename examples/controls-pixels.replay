@@ -1,0 +1,15 @@
+pixel 362 465 FFC56F
+pixel 387 477 213049
+pixel 504 483 213049
+click 387 477
+pixel 362 465 576685
+pixel 387 477 213049
+press left
+counter pauses 1
+pixel 362 465 576685
+click 504 483
+pixel 362 465 FFC56F
+press left
+pixel 362 465 576685
+restart
+pixel 362 465 FFC56F

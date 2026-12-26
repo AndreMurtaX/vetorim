@@ -1,0 +1,6 @@
+# Apply to the JSON produced by skiff.recipe.
+select-id hull
+duplicate-tree twin_
+place 72 234
+select-id twin_sail
+fill A1F3E5

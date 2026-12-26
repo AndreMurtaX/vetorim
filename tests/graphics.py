@@ -21,9 +21,8 @@ def suites(system, display):
     checks = [
         ("vetorim-render", "--lib", windows | {"gpu::stage_pixels", "gpu::cached_stage"}, "Adapter:"),
         ("vetorim-player", "--bins", {"replay::rendered_projects"}, "Pixel checks:"),
+        ("vetorim-studio", "--bins", {"tests::capture_stage", "browser::inline_rgb_export_pixels"}, "Studio adapter:"),
     ]
-    if system == "Windows":
-        checks.append(("vetorim-studio", "--bins", {"tests::capture_stage"}, "Studio adapter:"))
     return checks
 
 

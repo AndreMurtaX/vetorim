@@ -1,0 +1,54 @@
+public class Acceleration {
+    public var envelope:MovieClip;
+    public var basket:MovieClip;
+    public var sun:Sprite;
+    private var dt:Number = 0.5;
+    private var speed:Number = 1.0;
+    private var acceleration:Number = 2.0;
+    private var distance:Number = 0.0;
+    private var samples:Array<Number> = Array.withCapacity(3);
+    private var zero:Number = 0.0;
+    public var pixels:int = 0;
+    public var count:int = 0;
+    public var latest:int = -1;
+
+    public function Acceleration() {
+        sun.addEventListener(MouseEvent.CLICK, advance);
+        sun.bindKey(Keyboard.RIGHT);
+        basket.addEventListener(MouseEvent.CLICK, invert);
+        basket.bindKey(Keyboard.LEFT);
+        envelope.addEventListener(MouseEvent.CLICK, probe);
+        envelope.bindKey(Keyboard.UP);
+    }
+
+    private function display():void {
+        pixels = Math.round(distance * 2 + 0.25);
+        count = samples.length;
+    }
+
+    private function advance(event:MouseEvent):void {
+        speed += acceleration * dt;
+        distance += speed * dt;
+        samples.push(distance + speed * dt);
+        envelope.moveBy(Math.round(speed * dt), Math.floor(-(speed + dt) / 2));
+        display();
+    }
+
+    private function invert(event:MouseEvent):void {
+        speed = -(speed + dt) / 2;
+        samples.fill(samples[0] * 2 + dt);
+        samples[0] = samples[0] - dt;
+        latest = Math.round(samples[0] * 2);
+        envelope.moveBy(Math.ceil(speed * 2), Math.round(samples[0] - dt));
+        display();
+    }
+
+    private function probe(event:MouseEvent):void {
+        distance = 1 / (speed / zero);
+        samples.push(samples[2] + 1);
+        samples.fill(speed / zero);
+        latest = Math.round(samples[2] + dt);
+        envelope.moveBy(10, Math.floor(speed / zero));
+        display();
+    }
+}

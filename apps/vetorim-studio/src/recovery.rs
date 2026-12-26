@@ -193,6 +193,31 @@ mod tests {
         Scene::parse(super::super::DEMO).unwrap()
     }
     #[test]
+    fn inspection_does_not_follow_new_document() {
+        use super::super::{Input, Studio};
+        let dir = root();
+        let mut backup = Backup::new(dir.clone(), "demo:orbit".into());
+        let mut s =
+            Studio::new(Scene::parse(include_bytes!("../../../examples/orbit.json")).unwrap())
+                .unwrap();
+        let probe = s
+            .source
+            .objects
+            .iter()
+            .position(|o| o.id == "probe")
+            .unwrap();
+        s.select_layer(probe).unwrap();
+        s.update(&[Input::ShiftKey(66), Input::Key(74)], 0);
+        let closed = || panic!("Unexpected dialog");
+        assert!(!s.switch_document(Input::New, &mut backup, closed).unwrap());
+        assert_eq!(s.inspected_stop, Some(1));
+        s.handle(&Input::Key(32)).unwrap();
+        assert_eq!(s.active_stop, Some(1));
+        assert!(s.switch_document(Input::New, &mut backup, closed).unwrap());
+        assert!(s.selected.is_none() && s.inspected_stop.is_none() && s.active_stop.is_none());
+        fs::remove_dir_all(dir).unwrap();
+    }
+    #[test]
     fn blank_project_lifecycle() {
         use super::super::{BLANK_KEY, Input, Studio};
         let dir = root();
@@ -239,6 +264,133 @@ mod tests {
         assert!(export.objects[0].code.is_some());
         super::super::Engine::new(export).unwrap();
         fs::remove_dir_all(dir).unwrap();
+    }
+    #[test]
+    fn linux_source_browser() {
+        use super::super::{Arrow, Input, Studio, browser::Browser, project_key};
+        // Isolate the launch directory without changing it for parallel tests.
+        const CHILD: &str = "VETORIM_OPEN_TEST_CHILD";
+        if std::env::var_os(CHILD).is_none() {
+            let result = std::process::Command::new(std::env::current_exe().unwrap())
+                .args([
+                    "--exact",
+                    "recovery::tests::linux_source_browser",
+                    "--nocapture",
+                ])
+                .env(CHILD, "1")
+                .output()
+                .unwrap();
+            assert!(result.status.success(), "{result:?}");
+            assert!(String::from_utf8_lossy(&result.stdout).contains("1 passed"));
+            return;
+        }
+        let original = std::env::current_dir().unwrap();
+        let sandbox = root();
+        let fixture = sandbox.join("launch");
+        fs::create_dir(&fixture).unwrap();
+        std::env::set_current_dir(&fixture).unwrap();
+        let dir = std::env::current_dir().unwrap();
+        let mut browser = Browser::default();
+        let mut backup = Backup::new(dir.join("recovery"), "old".into());
+        let mut s = Studio::new(demo()).unwrap();
+        s.draft_dir = dir.clone();
+        let enter = Input::Key(13);
+        let edit = Input::Key(49);
+        let empty = super::super::EMPTY;
+        fs::create_dir(dir.join("folder.json")).unwrap();
+        for skip in [
+            ".hidden.json",
+            "player.vplay",
+            &format!("{}.json", "n".repeat(68)),
+        ] {
+            fs::write(dir.join(skip), empty).unwrap();
+        }
+        let frame = browser.update(&mut s, &mut backup, &[Input::Open, edit], 0);
+        assert!(frame.status.contains("No visible") && !frame.dirty);
+        let path = dir.join("B moon.JSON");
+        fs::write(&path, empty).unwrap();
+        fs::write(dir.join("A.json"), b"bad").unwrap();
+        s.update(&[edit], 0);
+        assert!(
+            browser
+                .update(&mut s, &mut backup, &[Input::Open, Input::Undo], 0)
+                .dirty
+        );
+        s.update(&[Input::Undo], 0);
+        s.recovered = true;
+        assert!(browser.update(&mut s, &mut backup, &[Input::Open], 0).dirty);
+        s.recovered = false;
+        s.selected = Some(0);
+        let before = s.redo.clone();
+        let frame = browser.update(&mut s, &mut backup, &[Input::Open, enter], 0);
+        assert!(frame.status.starts_with("Open 1/2") && frame.status.ends_with("A.json"));
+        for (key, name) in [
+            (Arrow::Left, "B moon.JSON"),
+            (Arrow::Right, "A.json"),
+            (Arrow::Down, "B moon.JSON"),
+            (Arrow::Up, "A.json"),
+        ] {
+            let frame = browser.update(
+                &mut s,
+                &mut backup,
+                &[edit, Input::New, Input::Arrow(key)],
+                0,
+            );
+            assert!(frame.status.ends_with(name));
+        }
+        browser.update(&mut s, &mut backup, &[Input::Key(27), edit], 0);
+        assert!(s.source == demo() && s.selected == Some(0) && s.redo == before);
+        browser.update(&mut s, &mut backup, &[Input::Open], 0);
+        browser.update(&mut s, &mut backup, &[enter, edit], 0);
+        assert!(backup.key == "old" && s.source == demo() && s.redo == before);
+        browser.update(&mut s, &mut backup, &[Input::Open], 0);
+        fs::remove_file(dir.join("A.json")).unwrap();
+        let frame = browser.update(&mut s, &mut backup, &[enter, edit], 0);
+        assert!(frame.status.contains("unavailable") && s.redo == before && backup.key == "old");
+        browser.update(&mut s, &mut backup, &[Input::Key(32), Input::Open], 0);
+        assert!(s.preview);
+        browser.update(&mut s, &mut backup, &[Input::Key(32), Input::Open], 0);
+        let frame = browser.update(&mut s, &mut backup, &[enter, edit], 0);
+        assert!(frame.status == "Opened B moon.JSON" && !frame.dirty && s.selected.is_none());
+        assert!(s.redo.is_empty() && s.undo.is_empty() && s.source.objects.is_empty());
+        let key = project_key(&path).unwrap();
+        assert_eq!(backup.key, key);
+        browser.update(&mut s, &mut backup, &[edit], 0);
+        backup.tick(&s.source, true, 0).unwrap();
+        drop(backup);
+        assert!(Backup::new(dir.join("recovery"), key).recover().unwrap() == s.source);
+        assert_eq!(fs::read(&path).unwrap(), empty);
+        let mut backup = Backup::new(dir.join("recovery"), "original".into());
+        let mut s = Studio::new(demo()).unwrap();
+        browser.update(&mut s, &mut backup, &[Input::Open], 0);
+        s.draft_dir = dir.join("other");
+        let frame = browser.update(&mut s, &mut backup, &[enter, edit], 0);
+        assert!(
+            frame.status.contains("directory changed")
+                && backup.key == "original"
+                && s.source == demo()
+        );
+        #[cfg(target_os = "linux")]
+        {
+            s.draft_dir = dir.clone();
+            browser.update(&mut s, &mut backup, &[Input::Open], 0);
+            let moved = dir.with_extension("moved");
+            let replacement = dir.join("other");
+            fs::create_dir(&replacement).unwrap();
+            fs::write(replacement.join("B moon.JSON"), empty).unwrap();
+            fs::rename(&dir, &moved).unwrap();
+            std::os::unix::fs::symlink(moved.join("other"), &dir).unwrap();
+            let frame = browser.update(&mut s, &mut backup, &[enter, edit], 0);
+            fs::remove_file(&dir).unwrap();
+            fs::rename(&moved, &dir).unwrap();
+            assert!(
+                frame.status.contains("directory changed")
+                    && backup.key == "original"
+                    && s.source == demo()
+            );
+        }
+        std::env::set_current_dir(original).unwrap();
+        fs::remove_dir_all(sandbox).unwrap();
     }
     #[test]
     fn open_document_isolation() {

@@ -1,0 +1,36 @@
+public class Airmail {
+    public var sun:Sprite;
+    public var envelope:MovieClip;
+    public var basket:MovieClip;
+    public var points:int = 0;
+    public var lives:int = 3;
+
+    public function Airmail() {
+        sun.addEventListener(MouseEvent.CLICK, deliver);
+        envelope.addEventListener(MouseEvent.CLICK, miss);
+        basket.addEventListener(MouseEvent.CLICK, retry);
+    }
+
+    private function deliver(event:MouseEvent):void {
+        if (lives > 0) {
+            this.points += 25;
+        } else {
+            envelope.pause();
+            basket.pause();
+        }
+    }
+
+    private function miss(event:MouseEvent):void {
+        if (lives > 0) {
+            points -= 10;
+            lives -= 1;
+        }
+    }
+
+    private function retry(event:MouseEvent):void {
+        points = 0;
+        lives = 3;
+        envelope.play();
+        basket.play();
+    }
+}

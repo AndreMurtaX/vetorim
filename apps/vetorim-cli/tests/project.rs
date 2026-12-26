@@ -140,3 +140,225 @@ fn inspect_empty() {
         "time_limit_ms":null,"layers":[],"counts":{"layers":0,"animated":0,"collectibles":0,"instructions":0}})
     );
 }
+
+#[test]
+fn external_controller() {
+    let cli = || Command::new(env!("CARGO_BIN_EXE_vetorim-cli"));
+    let path = std::env::temp_dir().join(format!(
+        "vetorim-flight-{}-{}.vplay",
+        std::process::id(),
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos()
+    ));
+    let args = [
+        "../../examples/flight.json",
+        "--script",
+        "../../examples/flight.vts",
+    ];
+    let build = || cli().arg("build").args(args).arg(&path).output().unwrap();
+    assert!(
+        cli()
+            .arg("check")
+            .args(args)
+            .output()
+            .unwrap()
+            .status
+            .success()
+    );
+    for bad in [
+        "../../examples/balloon.json",
+        "../../examples/balloon.vplay",
+        "../../examples/empty.json",
+    ] {
+        assert!(
+            !cli()
+                .args(["build", bad, args[1], args[2]])
+                .arg(&path)
+                .output()
+                .unwrap()
+                .status
+                .success()
+        );
+        assert!(!path.exists());
+    }
+    assert!(build().status.success());
+    let data = fs::read(&path).unwrap();
+    let scene = Scene::parse(&data).unwrap();
+    scene.validate().unwrap();
+    assert!(scene.objects.iter().all(|o| o.on_click.is_none()));
+    assert_eq!(report(&path)["counts"]["instructions"], 6);
+    assert!(!build().status.success());
+    assert_eq!(data, fs::read(&path).unwrap());
+    fs::remove_file(path).unwrap();
+}
+
+#[test]
+fn incomplete_script_option_never_becomes_a_destination() {
+    let root = std::env::temp_dir().join(format!(
+        "vetorim-options-{}-{}",
+        std::process::id(),
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos()
+    ));
+    fs::create_dir(&root).unwrap();
+    let scene = fs::canonicalize("../../examples/flight.json").unwrap();
+    for option in ["--script", "--script=foo", "--scrip"] {
+        let result = Command::new(env!("CARGO_BIN_EXE_vetorim-cli"))
+            .current_dir(&root)
+            .arg("build")
+            .arg(&scene)
+            .arg(option)
+            .output()
+            .unwrap();
+        assert!(!result.status.success());
+        assert!(!root.join(option).exists());
+    }
+    let script = fs::canonicalize("../../examples/flight.vts").unwrap();
+    let result = Command::new(env!("CARGO_BIN_EXE_vetorim-cli"))
+        .current_dir(&root)
+        .arg("build")
+        .arg(&scene)
+        .arg("--script")
+        .arg(script)
+        .arg("--script")
+        .output()
+        .unwrap();
+    assert!(!result.status.success());
+    assert!(!root.join("--script").exists());
+    fs::remove_dir(root).unwrap();
+}
+
+#[test]
+fn inspect_conditional_export() {
+    let path = std::env::temp_dir().join(format!(
+        "vetorim-mooring-{}-{}.vplay",
+        std::process::id(),
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos()
+    ));
+    let result = Command::new(env!("CARGO_BIN_EXE_vetorim-cli"))
+        .args([
+            "build",
+            "../../examples/flight.json",
+            "--script",
+            "../../examples/mooring.vts",
+        ])
+        .arg(&path)
+        .output()
+        .unwrap();
+    assert!(result.status.success());
+    let doc = report(&path);
+    let layer = doc["layers"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|l| l["id"] == "envelope")
+        .unwrap();
+    assert_eq!(layer["actions"][0]["op"], "pause");
+    assert_eq!(layer["branch"]["playing"], "envelope");
+    assert_eq!(layer["branch"]["otherwise"][1]["target"], "basket");
+    assert_eq!(layer["branch"]["otherwise"][1]["op"], "play");
+    assert_eq!(doc["counts"]["instructions"], 4);
+    fs::remove_file(path).unwrap();
+}
+
+#[test]
+fn combined_export_preserves_sources_and_existing_outputs() {
+    use std::path::Path;
+    let root = std::env::temp_dir().join(format!(
+        "vetorim-pair-{}-{}",
+        std::process::id(),
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos()
+    ));
+    fs::create_dir(&root).unwrap();
+    let project = root.join("Paper sky.VPROJ");
+    fs::create_dir(&project).unwrap();
+    let drawing = project.join("scene.json");
+    let script = project.join("controller.vts");
+    let before = fs::read("../../examples/flight.json").unwrap();
+    let code = fs::read("../../examples/flight.vts").unwrap();
+    fs::write(&drawing, &before).unwrap();
+    let export = |src: &Path, dest: &Path, extra: &[&str], ok: bool| {
+        let result = Command::new(env!("CARGO_BIN_EXE_vetorim-cli"))
+            .current_dir(&root)
+            .arg("export")
+            .arg(src)
+            .arg(dest)
+            .args(extra)
+            .output()
+            .unwrap();
+        assert_eq!(
+            result.status.code(),
+            Some(if ok { 0 } else { 1 }),
+            "{result:?}"
+        );
+        assert_eq!(result.stdout.is_empty(), !ok);
+    };
+    let dest = Path::new("Build 🌙");
+    export(&project, dest, &[], false);
+    fs::write(&script, b"invalid controller").unwrap();
+    export(&project, dest, &[], false);
+    fs::write(&script, &code).unwrap();
+    export(&drawing, dest, &[], false);
+    export(&project, dest, &["extra"], false);
+    export(&project, dest, &["--script", "other.vts"], false);
+    assert!(!root.join(dest).exists());
+    let nested = project.join("nested");
+    fs::create_dir(&nested).unwrap();
+    for path in [
+        project.join("out"),
+        nested.join("out"),
+        nested.join("../out"),
+    ] {
+        export(&project, &path, &[], false);
+        assert!(!path.exists());
+    }
+    #[cfg(windows)]
+    {
+        let release = root.join("Release");
+        fs::create_dir(&release).unwrap();
+        fs::write(release.join("project.vplay"), b"prior").unwrap();
+        let count = fs::read_dir(&root).unwrap().count();
+        for bad in [
+            "Release.",
+            "Release ",
+            "Other.",
+            "Other ",
+            "nul",
+            "COM1.zip",
+            "LPT²",
+            "part:stream",
+        ] {
+            export(&project, Path::new(bad), &[], false);
+            assert_eq!(fs::read_dir(&root).unwrap().count(), count);
+        }
+        assert_eq!(fs::read(release.join("project.vplay")).unwrap(), b"prior");
+        assert_eq!(fs::read_dir(&release).unwrap().count(), 1);
+    }
+    let occupied = root.join("empty");
+    fs::create_dir(&occupied).unwrap();
+    export(&project, &occupied, &[], false);
+    assert_eq!(fs::read_dir(occupied).unwrap().count(), 0);
+    export(&project, dest, &[], true);
+    let folder = root.join(dest);
+    let program = folder.join("project.vplay");
+    Scene::read(&program).unwrap().validate().unwrap();
+    for name in ["index.html", "style.css", "player.js"] {
+        assert!(!fs::read(folder.join("Web").join(name)).unwrap().is_empty());
+    }
+    fs::write(&program, b"keep").unwrap();
+    export(&project, dest, &[], false);
+    assert_eq!(fs::read(program).unwrap(), b"keep");
+    assert_eq!(fs::read(drawing).unwrap(), before);
+    assert_eq!(fs::read(script).unwrap(), code);
+    fs::remove_dir_all(root).unwrap();
+}
