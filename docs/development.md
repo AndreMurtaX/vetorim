@@ -2,14 +2,14 @@
 
 Maintainer action - None required.  
 Desktop priority — Windows first, then native macOS, Debian and Ubuntu checks. Mobile deferred.  
-Current work — VS146 Apple Silicon automation approved locally.  
-Next — Verify all three hosted jobs, native Mac evidence and four browser reports.  
-Last approval — VS146 hosted Apple Silicon verification.  
+Current work — VS147 Safari verification on Apple Silicon.
+Next — Review Safari playback and verify five hosted browser reports.
+Last approval — VS147 Safari automation source.
 Workspace Studio — target/debug/vetorim-studio.exe. The portable VS66 copy predates VS68 and later language work.
 Latest approved Windows kit — target/VS138-bf39f62b6ea64e5297aee90592bc394d/START.md.  
-VS146 functional review — APPROVED. Integrity review — APPROVED.  
+VS147 functional review — APPROVED. Integrity review — APPROVED.
 Latest workspace verification - All six checks passed, including 348 assertions from 23 retrieved workflows.  
-Public baseline — [fc1f578](https://github.com/AndreMurtaX/vetorim/commit/fc1f578a699108d5aa4272af1f0275dc08d79693) through VS145.  
+Public baseline — [18cb85b](https://github.com/AndreMurtaX/vetorim/commit/18cb85bd22a610c5f434f80ed3c306d441767ad8) through VS146.  
 
 ## Protocol
 
@@ -2078,3 +2078,13 @@ Both corrected source reviews APPROVED. The local suite passed all six checks in
 Run a standard macOS ARM64 job after Windows and alongside Ubuntu. Require a native Rust host, no Rosetta, the native headless suite and 27 replays, both Windows reports from this commit and run, 48 matching digests and six fresh headless Chrome cases with 92 assertions and 24 matching digests. Force Chrome's arm64 slice and verify product, version and macOS agent. Keep Canvas pixel checks. Separate hosted verification from native Metal and AppKit checks. Preserve Windows and Ubuntu requirements and default Player pixel replays. Reject mismatched hosts, stale evidence and incomplete playback. Require independent functional and integrity reviews before publication and on hosted results.
 
 VS146 functional and integrity reviews APPROVED. All six workspace checks and 19 report tests passed. The hosted Mac template mode tested locally on Windows matched all 72 digest entries from VS145. The Mac host and browser still require direct hosted validation.
+
+[Run 9](https://github.com/AndreMurtaX/vetorim/actions/runs/52047165460) passed all three jobs for 18cb85b. Native macOS 15.8.3 on aarch64-apple-darwin passed 403 Rust tests and 268 assertions across 27 replays. Chrome 159.0.8154.59 ran with arch -arm64 on macOS. Windows passed Chrome 159.0.8154.59 and Edge 159.0.4402.55. Ubuntu passed Chromium 159.0.8154.112. Each browser passed six cases and 92 assertions. The four reports in target/VS67-52047165460 matched all 96 digests against the VS142 reference and fresh local exports. Native evidence is in target/mac-native-52047165460.json. Hosted functional and integrity reviews APPROVED. This headless run excludes Metal, AppKit and visible interaction.
+
+## VS147 - Safari on Apple Silicon
+
+Require the system Safari WebDriver on the same native Mac as Chrome. Run all six fresh cases with Canvas checks, 92 assertions and 24 matching digests. Reject other browsers, stale pages, inconsistent versions, missing verdicts and changed exports. Preserve VS146 checks. Require independent functional and integrity reviews before publication and on hosted evidence.
+
+Both initial reviews REJECTED malformed Safari agent tokens. The integrity review also reproduced a mismatch in the minor version. Require numeric components, full agent matching and consistent major and minor releases. Add negative tests for these defects.
+
+Corrected functional and integrity reviews APPROVED. All six local checks passed, including 22 report tests. Live Safari evidence requires the hosted Mac job.

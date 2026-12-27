@@ -209,6 +209,7 @@ def run_mac_chrome(baseline):
 
 def verify_macos():
     import native
+    import safari
     payload = os.environ.pop("VS67_REPORTS")
     identity = workflow_identity()
     if platform.system() != "Darwin" or native.architecture("Darwin") != "arm64":
@@ -231,6 +232,7 @@ def verify_macos():
     compare_pair(payload, identity, baseline)
     print("macOS matched all 48 Windows browser digests.")
     run_mac_chrome(baseline)
+    safari.verify(TARGET, TARGET / host / "debug", baseline)
 
 
 def verify_ubuntu():

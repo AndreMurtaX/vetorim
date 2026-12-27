@@ -11,10 +11,82 @@ import unittest
 import web
 import templates
 import browser_pair
+import safari
 from unittest.mock import patch
 
 
 class ReportTests(unittest.TestCase):
+    SAFARI = ("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 "
+              "(KHTML, like Gecko) Version/27.2 Safari/605.1.15")
+
+    @patch("builtins.print")
+    def test_safari_report(self, output):
+        with tempfile.TemporaryDirectory() as tmp:
+            site = Path(tmp)
+            for name in ("index.html", "style.css", "player.js"):
+                (site / name).write_bytes(b"<head></head>")
+            results = []
+            for case, count in templates.EXPECTED:
+                templates.check_browser(lambda page: (f"pass-{count}", self.SAFARI),
+                                        results, site, [], count, case)
+            path = templates.write_report(site, Path("Safari"), results, "27.2")
+            templates.compare_report(path, results)
+            for name, version, agent in (("chrome.exe", "27.2", self.SAFARI),
+                                         ("Safari", "26.1", self.SAFARI),
+                                         ("Safari", "27.9999", self.SAFARI),
+                                         ("Safari", "27.2", self.SAFARI.replace("27.2", "27...")),
+                                         ("Safari", "27.2", self.SAFARI.replace("605.1.15", ".")),
+                                         ("Safari", "27.2", self.SAFARI + "\n"),
+                                         ("Safari", "27.2", "Chrome/27.0.0.0 Safari/537.36"),
+                                         ("Safari", "27.2", self.SAFARI.replace("Macintosh", "iPad"))):
+                with self.assertRaises((ValueError, RuntimeError)):
+                    templates.write_report(site, Path(name), [dict(r, agent=agent) for r in results], version)
+            with self.assertRaises(RuntimeError):
+                templates.check_browser(lambda page: (None, self.SAFARI), [], site, [], 4, "Components")
+            results[-1]["sha256"]["check.js"] = "0" * 64
+            with self.assertRaises(RuntimeError):
+                templates.compare_report(path, results)
+
+    @patch("builtins.print")
+    def test_safari_navigation(self, output):
+        caps = dict(browserName="Safari", platformName="macOS", browserVersion="27.2")
+        self.assertEqual(safari.version_of(caps), "27.2")
+        for change in (dict(browserName="Chrome"), dict(platformName="iOS")):
+            with self.assertRaises(RuntimeError):
+                safari.version_of(dict(caps, **change))
+        url = "http://127.0.0.1/test.html"
+        record = [url, "MacIntel", self.SAFARI, self.SAFARI, "pass-4"]
+        with patch.object(safari, "serve") as serve, patch.object(safari, "request") as request:
+            serve.return_value.__enter__.return_value = url
+            request.side_effect = [None, record]
+            self.assertEqual(safari.navigate(1, "/session/id", None), ("pass-4", self.SAFARI))
+            for index in range(4):
+                bad = record.copy()
+                bad[index] = "unexpected"
+                request.side_effect = [None, bad]
+                with self.assertRaises(RuntimeError):
+                    safari.navigate(1, "/session/id", None)
+
+    def test_safari_resources(self):
+        from http.client import HTTPConnection
+        from urllib.parse import urlsplit
+        with tempfile.TemporaryDirectory() as tmp:
+            for name in (*safari.FILES, "other"):
+                (Path(tmp) / name).write_bytes(name.encode())
+            with safari.serve(Path(tmp) / "test.html") as address:
+                url = urlsplit(address)
+                self.assertEqual(url.hostname, "127.0.0.1")
+                for name in (*safari.FILES, "other", "../other"):
+                    conn = HTTPConnection(url.hostname, url.port, timeout=3)
+                    try:
+                        conn.request("GET", url.path.replace("test.html", name))
+                        response = conn.getresponse()
+                        self.assertEqual(response.status, 200 if name in safari.FILES else 404)
+                        if name in safari.FILES:
+                            self.assertEqual(response.read(), name.encode())
+                    finally:
+                        conn.close()
+
     def test_browser_script_bytes(self):
         with tempfile.TemporaryDirectory() as tmp:
             site = Path(tmp)

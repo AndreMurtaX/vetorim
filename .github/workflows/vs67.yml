@@ -71,7 +71,9 @@ jobs:
           persist-credentials: false
       - name: Fetch locked Apple Silicon dependencies
         run: cargo fetch --locked --target aarch64-apple-darwin
-      - name: Verify native tools, compare Windows reports and run ARM64 Chrome
+      - name: Enable system Safari WebDriver on the temporary Mac
+        run: sudo -n /usr/bin/safaridriver --enable
+      - name: Verify native tools, compare Windows reports and run Chrome and Safari
         env:
           VS67_REPORTS: ${{ needs.browsers.outputs.reports }}
         run: python3 -B -u tests/browser_pair.py --verify-macos

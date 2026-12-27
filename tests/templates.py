@@ -38,14 +38,23 @@ def browser_version(browser):
     return validate_version(version)
 
 
-def validate_results(results, version):
-    major = validate_version(version).split(".")[0]
+def validate_results(results, version, executable=None):
+    if executable == "Safari":
+        if not isinstance(version, str) or not re.fullmatch(r"[1-9][0-9]{0,2}(?:\.[0-9]{1,4}){1,3}", version):
+            raise ValueError("Expected a Safari product version")
+        release = re.escape(".".join(version.split(".")[:2]))
+        pattern = (r"\AMozilla/5\.0 \(Macintosh; Intel Mac OS X [0-9]+(?:[_.][0-9]+){1,3}\) "
+                   r"AppleWebKit/[0-9]+(?:\.[0-9]+)+ \(KHTML, like Gecko\) Version/"
+                   + release + r"(?:\.[0-9]+){0,2} Safari/[0-9]+(?:\.[0-9]+)+\Z")
+    else:
+        major = validate_version(version).split(".")[0]
+        pattern = r"\b(?:HeadlessChrome|Chrome|Chromium)/" + major + r"\."
     if [(item["case"], item["passed"]) for item in results] != EXPECTED:
         raise RuntimeError("Incomplete VS67 browser suite")
     if len({item["agent"] for item in results}) != 1:
         raise RuntimeError("Inconsistent browser identity")
     if not all(type(item["passed"]) is int and isinstance(item["agent"], str)
-               and re.search(r"\b(?:HeadlessChrome|Chrome|Chromium)/" + major + r"\.", item["agent"])
+               and re.search(pattern, item["agent"])
                for item in results):
         raise RuntimeError("Invalid browser record")
 
@@ -61,7 +70,7 @@ def compare_report(path, current):
             or not isinstance(report["executable"], str) or not report["executable"].strip()
             or datetime.fromisoformat(report["utc"]).tzinfo != timezone.utc):
         raise ValueError("Invalid VS67 summary")
-    validate_results(report["results"], report.get("version"))
+    validate_results(report["results"], report.get("version"), report["executable"])
     if [(item["case"], item["passed"]) for item in current] != EXPECTED:
         raise RuntimeError("Incomplete local comparison")
     for item, fresh in zip(report["results"], current):
@@ -86,7 +95,7 @@ def compare_reports(paths, current):
 
 
 def write_report(folder, browser, results, version):
-    validate_results(results, version)
+    validate_results(results, version, browser.name)
     report = dict(suite="Vetorim VS67", utc=datetime.now(timezone.utc).isoformat(),
                   executable=browser.name, version=version, passed=sum(count for _, count in EXPECTED), results=results)
     with tempfile.NamedTemporaryFile(mode="w", dir=folder, prefix="VS67-", suffix=".json",
@@ -111,11 +120,14 @@ def check_browser(browser, results, site, rows, count, label):
     if not browser:
         results.append(dict(case=label, passed=count, sha256=hashes))
         return
-    command = browser if isinstance(browser, tuple) else (browser,)
-    dom = web.run(*command, "--headless", "--no-first-run", "--no-default-browser-check",
-                  "--window-size=1250,950", f"--user-data-dir={site.parent / 'profile'}",
-                  "--dump-dom", page.as_uri())
-    verdicts = re.findall(r'<body data-verdict="([^"]*)" data-agent="([^"]+)">', dom)
+    if callable(browser):
+        verdicts = [browser(page)]
+    else:
+        command = browser if isinstance(browser, tuple) else (browser,)
+        dom = web.run(*command, "--headless", "--no-first-run", "--no-default-browser-check",
+                      "--window-size=1250,950", f"--user-data-dir={site.parent / 'profile'}",
+                      "--dump-dom", page.as_uri())
+        verdicts = re.findall(r'<body data-verdict="([^"]*)" data-agent="([^"]+)">', dom)
     if len(verdicts) != 1 or verdicts[0][0] != f"pass-{count}":
         raise RuntimeError(f"{label}: unexpected browser verdict {verdicts!r}")
     results.append(dict(case=label, passed=count, agent=verdicts[0][1], sha256=hashes))
