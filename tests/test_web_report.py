@@ -86,6 +86,79 @@ class ReportTests(unittest.TestCase):
             subprocess.run(["node", "-e", f"const failure = '{failure}';" + code + script +
                             f"if (calls !== {expected}) throw Error();"], check=True, timeout=10)
 
+    def test_original_safari_resources(self):
+        from http.client import HTTPConnection
+        from urllib.parse import urlsplit
+        with tempfile.TemporaryDirectory() as tmp:
+            page = Path(tmp) / "index.html"
+            hashes = {}
+            for name in (*safari.ORIGINAL, "test.html", "check.js"):
+                data = b'canvas.getContext("2d")' if name == "player.js" else name.encode()
+                (page.parent / name).write_bytes(data)
+                hashes[name] = hashlib.sha256(data).hexdigest()
+            with safari.serve(page, hashes) as address:
+                url = urlsplit(address)
+                self.assertTrue(url.path.endswith("/index.html"))
+                for name in hashes:
+                    conn = HTTPConnection(url.hostname, url.port, timeout=3)
+                    try:
+                        conn.request("GET", url.path.replace("index.html", name))
+                        response = conn.getresponse()
+                        if name in safari.ORIGINAL:
+                            self.assertEqual(hashlib.sha256(response.read()).hexdigest(), hashes[name])
+                        else:
+                            self.assertEqual(response.status, 404)
+                    finally:
+                        conn.close()
+            with self.assertRaisesRegex(RuntimeError, "Missing Safari"), safari.serve(page, hashes):
+                pass
+            page.write_bytes(b"changed")
+            with self.assertRaisesRegex(RuntimeError, "export bytes"), safari.serve(page, hashes):
+                pass
+
+    @patch("builtins.print")
+    @patch.object(safari, "request")
+    @patch.object(safari, "serve")
+    def test_original_safari_controls(self, serve, request, output):
+        serve.return_value.__enter__.return_value = "url"
+        record = dict(case="Components", agent=self.SAFARI)
+        fresh = dict(sha256={key: "a" * 64 for key in safari.ORIGINAL})
+        playing = ["url", "MacIntel", self.SAFARI, ["player.js"], 900, 540, False,
+                   "Pause", "Playing", [900, 600, 0, 0, 900, 540]]
+        paused = playing[:7] + ["Resume", "Paused", playing[-1]]
+        click = [{"element-6066-11e4-a52e-4f735466cecf": "id"}, None]
+        responses = [None, playing] + (click + [paused] + click + [playing]) * 2
+        request.side_effect = responses
+        safari.verify_original(1, "/session/id", None, record, fresh)
+        self.assertEqual([call.args[3]["value"] for call in request.call_args_list
+                          if call.args[2].endswith("/element")], ["#pause"] * 3 + ["#restart"])
+        for index, value in ((0, "stale"), (3, ["player.js", "check.js"]), (6, True), (8, "Paused")):
+            bad = playing.copy()
+            bad[index] = value
+            request.side_effect = [None, bad]
+            with self.assertRaises(RuntimeError):
+                safari.verify_original(1, "/session/id", None, record, fresh)
+        request.side_effect = responses[:-1] + [paused]
+        with self.assertRaises(RuntimeError):
+            safari.verify_original(1, "/session/id", None, record, fresh)
+
+    def test_original_safari_capture(self):
+        import struct
+        for rows, bits in ((2, 24), (-2, 32)):
+            bmp = bytearray(70)
+            bmp[:2] = b"BM"
+            struct.pack_into("<IIiiHH", bmp, 10, 54, 40, 2, rows, 1, bits)
+            start = 54 + (8 if rows > 0 else 0) + bits // 8
+            bmp[start:start + 3] = bytes.fromhex("7c96ff")
+            geometry = [2, 2, 0, 0, 2, 2]
+            samples = [(738, 145, "FF967C")]
+            self.assertEqual(safari.check_bitmap(bmp, geometry, samples), ["ff967c"])
+            with self.assertRaises(RuntimeError):
+                safari.check_bitmap(bmp[:-1], geometry, samples)
+            bmp[start:start + 3] = bytes(3)
+            with self.assertRaises(RuntimeError):
+                safari.check_bitmap(bmp, geometry, samples)
+
     def test_safari_resources(self):
         from http.client import HTTPConnection
         from urllib.parse import urlsplit

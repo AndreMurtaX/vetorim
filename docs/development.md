@@ -2,14 +2,14 @@
 
 Maintainer action - None required.  
 Desktop priority — Windows first, then native macOS, Debian and Ubuntu checks. Mobile deferred.  
-Current work — VS147 Safari verification on Apple Silicon.
-Next — Review Safari playback and verify five hosted browser reports.
-Last approval — VS147 Safari automation source.
+Current work — VS148 original Safari exports approved locally.
+Next — Verify original controls and viewport colors on Apple Silicon and review hosted evidence.
+Last approval — VS148 original export automation source.
 Workspace Studio — target/debug/vetorim-studio.exe. The portable VS66 copy predates VS68 and later language work.
 Latest approved Windows kit — target/VS138-bf39f62b6ea64e5297aee90592bc394d/START.md.  
-VS147 functional review — APPROVED. Integrity review — APPROVED.
+VS148 functional source review — APPROVED. Integrity source review — APPROVED.
 Latest workspace verification - All six checks passed, including 348 assertions from 23 retrieved workflows.  
-Public baseline — [18cb85b](https://github.com/AndreMurtaX/vetorim/commit/18cb85bd22a610c5f434f80ed3c306d441767ad8) through VS146.  
+Public baseline — [c78a614](https://github.com/AndreMurtaX/vetorim/commit/c78a61428822f3086aaa852d9ad62bf37b5df844) through VS147.
 
 ## Protocol
 
@@ -2096,3 +2096,13 @@ Functional and integrity reviews of the runner change APPROVED. All six workspac
 [Run 11](https://github.com/AndreMurtaX/vetorim/actions/runs/52099863968) on 4f0f529 passed native Mac checks and Chrome. Safari 27.2 opened Components but reported an invalid state. Test the Canvas readback hypothesis with an independent probe before playback, a readback hint only after InvalidStateError and a stage diagnostic on failure. Require all original verdicts, pixels and digests.
 
 Both diagnostic source reviews APPROVED. All six local checks passed, including 23 report tests. A run requiring the hint covers the instrumented test page only.
+
+[Run 12](https://github.com/AndreMurtaX/vetorim/actions/runs/52101264489) on c78a614 passed Chrome and Edge on Windows and Chromium on Ubuntu. The three records in target/VS67-52101264489 passed 276 assertions and matched all 72 digests against the VS142 baseline and fresh local exports. Jobs 161103318733, 161108817639 and 161114430304 were cancelled in the macos-26 queue with no test steps. Both hosted reviews REJECTED full acceptance. Native Mac, Chrome and Safari results remain required on this revision. Do not reuse the earlier Mac evidence. No local Mac changes were made.
+
+The fourth [Mac attempt](https://github.com/AndreMurtaX/vetorim/actions/runs/52101264489/job/161121525679) passed on c78a614. Run 12 concluded successfully. Native macOS 26.7.3 ARM64 passed 403 tests and 268 assertions across 27 replays. Windows Chrome and Edge, Ubuntu Chromium, macOS Chrome and Safari 27.2 passed 460 assertions in total. All 120 digests from target/VS67-52101264489 matched both the VS142 reference and fresh local exports. Native evidence is in target/mac-native-52101264489.json. Each Safari probe raised InvalidStateError and the test page requested willReadFrequently before playback. All six original verdicts and pixel checks passed. Default-context Safari playback, file URLs, manual input and Metal remain unverified here. Final functional and integrity reviews APPROVED for hosted automation.
+
+## VS148 - Original Safari exports
+
+Open all six original index pages in a separate system Safari session. Serve only the original HTML, CSS and JavaScript, matched to the native Mac export baseline. Require working player controls on each page and verify visible colors in Starlock and Tidepost through independent WebDriver screenshots. Reject altered inputs, test pages, stale navigation, failed controls and blank captures. No Canvas configuration, injected player code or simulated clock on this path. Preserve the VS147 suite and require two independent source and hosted reviews.
+
+Functional and integrity source reviews APPROVED. All six workspace checks passed, including 26 report tests. Restart must resume playback from pause. This sequence does not prove a full scene reset. Hosted controls and viewport colors still require direct Safari evidence.

@@ -1,5 +1,7 @@
 """Exercise the VS67 exports with the system Safari WebDriver on a hosted Mac."""
 from contextlib import contextmanager
+import base64
+import hashlib
 from http.client import HTTPConnection
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
@@ -7,6 +9,7 @@ from pathlib import Path
 import re
 import secrets
 import socket
+import struct
 import subprocess
 import tempfile
 import threading
@@ -18,14 +21,25 @@ import templates
 HOST = "127.0.0.1"
 FILES = {"test.html": "text/html", "style.css": "text/css",
          "player.js": "text/javascript", "check.js": "text/javascript"}
+ORIGINAL = {"index.html": "text/html", "style.css": "text/css", "player.js": "text/javascript"}
 
 
 @contextmanager
-def serve(page):
-    # Only serve the four test resources. A fresh URL prevents stale navigation.
+def serve(page, expected=None):
+    # A fresh URL prevents stale navigation. Hash the exact bytes served.
     prefix = "/" + secrets.token_hex(16) + "/"
+    files = FILES if expected is None else ORIGINAL
     assets = {prefix + name: (mime, (page.parent / name).read_bytes())
-              for name, mime in FILES.items()}
+              for name, mime in files.items()}
+    if expected is not None:
+        if page.name != "index.html" or any(
+                hashlib.sha256(assets[prefix + name][1]).hexdigest() != expected[name]
+                for name in ORIGINAL):
+            raise RuntimeError("Unexpected Safari export bytes")
+        player = assets[prefix + "player.js"][1]
+        if b'canvas.getContext("2d")' not in player or b"willReadFrequently" in player:
+            raise RuntimeError("Expected the default Canvas context")
+    served = set()
 
     class Handler(BaseHTTPRequestHandler):
         def do_GET(self):
@@ -39,6 +53,7 @@ def serve(page):
             self.send_header("Cache-Control", "no-store")
             self.end_headers()
             self.wfile.write(data)
+            served.add(self.path)
 
         def log_message(self, *args):
             pass
@@ -47,7 +62,9 @@ def serve(page):
         thread = threading.Thread(target=server.serve_forever, args=(0.05,), daemon=True)
         thread.start()
         try:
-            yield f"http://{HOST}:{server.server_port}{prefix}test.html"
+            yield f"http://{HOST}:{server.server_port}{prefix}{page.name}"
+            if expected is not None and served != set(assets):
+                raise RuntimeError("Missing Safari export requests")
         finally:
             server.shutdown()
             thread.join()
@@ -59,8 +76,9 @@ def request(port, method, path, body=None):
         conn.request(method, path, None if body is None else json.dumps(body),
                      {"Content-Type": "application/json"})
         response = conn.getresponse()
-        data = response.read(65537)
-        if response.status != 200 or len(data) > 65536:
+        limit = 16 * 1024 * 1024 if path.endswith("/screenshot") else 65536
+        data = response.read(limit + 1)
+        if response.status != 200 or len(data) > limit:
             raise RuntimeError(f"Safari WebDriver {method} {path}: {response.status} {data[:500]!r}")
         return json.loads(data)["value"]
     finally:
@@ -121,7 +139,7 @@ def driver():
                 raise RuntimeError("Unexpected Safari session ID")
             session = "/session/" + data["sessionId"]
             try:
-                yield version_of(data["capabilities"]), lambda page: navigate(port, session, page)
+                yield version_of(data["capabilities"]), port, session
             finally:
                 request(port, "DELETE", session)
         finally:
@@ -132,11 +150,97 @@ def driver():
                 proc.kill()
 
 
+# Stable interior colors from the Starlock and Tidepost pixel replays.
+SAMPLES = {"starlock": [(205, 420, "FF967C"), (738, 145, "633D41"), (738, 285, "65F5E0")],
+           "tidepost": [(50, 50, "FA9B78"), (742, 86, "FFF3BE"), (745, 201, "FFFAC6")]}
+
+
+def check_bitmap(data, geometry, samples):
+    width, height, left, top, w, h = geometry
+    offset, _, columns, rows, planes, bits = struct.unpack_from("<IIiiHH", data, 10)
+    stride = ((columns * bits + 31) // 32) * 4
+    if (data[:2] != b"BM" or planes != 1 or bits not in (24, 32) or columns <= 0 or not rows
+            or offset < 54 or offset + stride * abs(rows) > len(data)
+            or not (0 <= left < left + w <= width + 1 and 0 <= top < top + h <= height + 1)
+            or abs(columns / width - abs(rows) / height) > 0.02):
+        raise RuntimeError(f"Unexpected Safari screenshot {columns}x{rows}/{bits} {geometry}")
+    colors = []
+    for x, y, expected in samples:
+        col = int((left + x * w / 900) * columns / width)
+        row = int((top + y * h / 540) * abs(rows) / height)
+        if rows > 0:
+            row = rows - 1 - row
+        start = offset + stride * row + col * (bits // 8)
+        color = data[start:start + 3][::-1]
+        colors.append(color.hex())
+        # Allow minor color conversion differences in the compositor screenshot.
+        if any(abs(a - b) > 8 for a, b in zip(color, bytes.fromhex(expected), strict=True)):
+            raise RuntimeError(f"Safari screenshot {x},{y} expected {expected}, got {color.hex()} "
+                               f"at {columns}x{rows} {geometry}")
+    return colors
+
+
+def capture(port, session, geometry, samples):
+    png = base64.b64decode(request(port, "GET", session + "/screenshot"), validate=True)
+    if not png.startswith(b"\x89PNG\r\n\x1a\n"):
+        raise RuntimeError("Expected a Safari viewport PNG")
+    with tempfile.TemporaryDirectory() as directory:
+        source, bitmap = Path(directory) / "view.png", Path(directory) / "view.bmp"
+        source.write_bytes(png)
+        subprocess.run(["/usr/bin/sips", "-s", "format", "bmp", str(source), "--out", str(bitmap)],
+                       check=True, timeout=15, stdout=subprocess.DEVNULL)
+        return check_bitmap(bitmap.read_bytes(), geometry, samples)
+
+
+def verify_original(port, session, page, record, fresh):
+    label = record["case"]
+    states = []
+    colors = []
+    with serve(page, fresh["sha256"]) as url:
+        request(port, "POST", session + "/url", {"url": url})
+        for button, paused in ((None, False), ("pause", True), ("pause", False),
+                               ("pause", True), ("restart", False)):
+            if button:
+                element = request(port, "POST", session + "/element",
+                                  {"using": "css selector", "value": "#" + button})
+                key = element["element-6066-11e4-a52e-4f735466cecf"]
+                request(port, "POST", session + "/element/" + key + "/click", {})
+            state = request(port, "POST", session + "/execute/sync", {
+                "script": """const canvas = document.querySelector("canvas");
+                    const r = canvas.getBoundingClientRect();
+                    return [location.href, navigator.platform, navigator.userAgent,
+                        Array.from(document.scripts, s => s.getAttribute("src")),
+                        canvas.width, canvas.height, canvas.hasAttribute("data-readback"),
+                        document.querySelector("#pause").textContent,
+                        document.querySelector("#status").textContent.split(" ")[0],
+                        [innerWidth, innerHeight, r.left, r.top, r.width, r.height]];""", "args": []})
+            expected = [url, "MacIntel", record["agent"], ["player.js"], 900, 540, False,
+                        "Resume" if paused else "Pause", "Paused" if paused else "Playing"]
+            if state[:-1] != expected or min(state[-1][-2:]) <= 0:
+                raise RuntimeError(f"Unexpected original Safari state for {label} after {button}: {state}")
+            states.append(state[-2])
+            if len(states) == 2 and label in SAMPLES:
+                colors = capture(port, session, state[-1], SAMPLES[label])
+    print("Original Safari", json.dumps(dict(case=label, states=states, colors=colors,
+          sha256={name: fresh["sha256"][name] for name in ORIGINAL})), flush=True)
+
+
 def verify(target, binary_dir, baseline):
     with tempfile.TemporaryDirectory(dir=target) as folder:
-        with driver() as (version, visit):
+        pages = []
+        with driver() as (version, port, session):
+            def visit(page):
+                pages.append(page.with_name("index.html"))
+                return navigate(port, session, page)
+
             results = templates.check(Path(folder), visit, binary_dir=binary_dir, hosted_mac=True)
         path = templates.write_report(Path(folder), Path("Safari"), results, version)
         templates.compare_report(path, baseline)
         print(path.read_text(encoding="utf-8"))
+        with driver() as (release, port, session):
+            if release != version or len(pages) != len(templates.EXPECTED):
+                raise RuntimeError("Unexpected Safari release or page count")
+            for page, record, fresh in zip(pages, results, baseline, strict=True):
+                verify_original(port, session, page, record, fresh)
+        print("Safari original exports passed six cases and 18 file comparisons.")
     print("Safari passed six cases and 92 assertions. All 24 digests matched.")
