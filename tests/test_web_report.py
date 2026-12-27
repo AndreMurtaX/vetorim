@@ -253,6 +253,19 @@ class ReportTests(unittest.TestCase):
                 self.assertEqual(version.call_args.args[0], [Path("/snap/bin/chromium"), "--version"])
 
     @patch("builtins.print")
+    def test_chromium_platform(self, _output):
+        agent = "Mozilla/5.0 (X11; Ubuntu; Linux x86_64) HeadlessChrome/159.0.0.0"
+        tag = f'<body data-platform="Linux x86_64" data-agent="{agent}">'
+        with tempfile.TemporaryDirectory() as folder, patch.object(web, "run", return_value=tag) as run:
+            self.assertEqual(browser_pair.probe_chromium(Path(folder)), agent)
+            for bad in ("", tag + tag, tag.replace("Linux x86_64", "Win32", 1),
+                        tag.replace("Ubuntu; Linux", "Windows"), tag.replace("Ubuntu", "Android"),
+                        tag.replace("HeadlessChrome", "Edg")):
+                run.return_value = bad
+                with self.assertRaises(RuntimeError):
+                    browser_pair.probe_chromium(Path(folder))
+
+    @patch("builtins.print")
     def test_linux_chromium_evidence(self, output):
         baseline = [dict(case=name, passed=count, sha256={key: "d" * 64 for key in
                     ("index.html", "style.css", "player.js", "check.js")})
@@ -262,6 +275,7 @@ class ReportTests(unittest.TestCase):
         identity = (Path("chrome"), 1, 2, 3, 4, "159.0.1234.0")
         with tempfile.TemporaryDirectory() as folder, patch.object(browser_pair, "TARGET", Path(folder)), \
                 patch.object(browser_pair, "chromium_identity", return_value=identity) as probe, \
+                patch.object(browser_pair, "probe_chromium", return_value=agent), \
                 patch.object(templates, "check", return_value=results) as check:
             browser_pair.run_chromium(baseline)
             self.assertEqual(check.call_args.args[1], Path("/snap/bin/chromium"))

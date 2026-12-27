@@ -123,18 +123,39 @@ def chromium_identity():
     return binary, info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, version
 
 
+def probe_chromium(folder):
+    page = folder / "platform.html"
+    page.write_bytes(b'<!doctype html><body><script>'
+                     b'document.body.dataset.platform = navigator.platform;'
+                     b'document.body.dataset.agent = navigator.userAgent;'
+                     b'</script></body>')
+    dom = web.run(CHROMIUM, "--headless", "--no-first-run", "--no-default-browser-check",
+                  "--window-size=1250,950", f"--user-data-dir={folder / 'identity-profile'}",
+                  "--dump-dom", page.as_uri())
+    records = re.findall(r'<body data-platform="([^"]*)" data-agent="([^"]+)">', dom)
+    if len(records) != 1:
+        raise RuntimeError("Missing or ambiguous Chromium platform")
+    system, agent = records[0]
+    print("Chromium platform and agent", repr(system), repr(agent), flush=True)
+    if (system != "Linux x86_64" or not re.search(r"\bLinux\b", agent)
+            or re.search(r"\b(?:Windows|Android|Macintosh|Edg/|aarch64|arm64)\b", agent, re.I)):
+        raise RuntimeError("Expected Linux x86-64 Chromium")
+    return agent
+
+
 def run_chromium(baseline):
     identity = chromium_identity()
     version = identity[-1]
     print("Testing native Chromium", version, identity[0], flush=True)
     with tempfile.TemporaryDirectory(dir=TARGET) as folder:
+        agent = probe_chromium(Path(folder))
+    with tempfile.TemporaryDirectory(dir=TARGET) as folder:
         results = templates.check(Path(folder), CHROMIUM, binary_dir=TARGET / LINUX / "debug")
     if chromium_identity() != identity:
         raise RuntimeError("Chromium changed during the suite")
     templates.validate_results(results, version)
-    agent = results[0]["agent"]
-    if "(X11; Linux x86_64)" not in agent or "Edg/" in agent:
-        raise RuntimeError("Expected a Linux x86-64 Chromium user agent")
+    if agent != results[0]["agent"]:
+        raise RuntimeError("Chromium user agent changed during the suite")
     # Keep candidate evidence private until it matches the independent VS144 export set.
     with tempfile.TemporaryDirectory(dir=TARGET) as folder:
         path = templates.write_report(Path(folder), CHROMIUM, results, version)
