@@ -2110,3 +2110,7 @@ Functional and integrity source reviews APPROVED. All six workspace checks passe
 [Run 13](https://github.com/AndreMurtaX/vetorim/actions/runs/52109401802) on ba3fc7a passed the instrumented suite. The original Components page reported Playing immediately after a pause click. Poll the previous state for up to three seconds without repeating input. Add delayed and stuck control tests and log each step across all cases.
 
 Both polling reviews APPROVED. All six workspace checks and 26 report tests passed. An in-flight WebDriver request has its own timeout.
+
+[Run 14](https://github.com/AndreMurtaX/vetorim/actions/runs/52112091591) on 442d527 confirmed all six original pages stayed in Playing after WebDriver element clicks. Exercise the same buttons through DOM activation to isolate listener behavior. Keep every state, hash and screenshot requirement. Pointer delivery remains unverified.
+
+Both DOM activation reviews APPROVED. All six local checks and 26 report tests passed.

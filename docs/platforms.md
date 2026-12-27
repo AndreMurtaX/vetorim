@@ -24,6 +24,8 @@ VS147 enables Safari WebDriver only on the disposable GitHub Mac. The system Saf
 
 VS148 additionally checks all six original index pages on loopback HTTP. Look for six Original Safari records with 18 file hashes and the playing, paused, playing, paused, playing sequence after launch, pause, resume, pause and restart. Starlock and Tidepost include three viewport color samples each. The original session uses the shipped Canvas defaults and no replay scripts. These checks cover the exported controls and selected visible colors separately from the deterministic VS147 suite.
 
+The original-page control checks use DOM button activation through SafariDriver. Pointer delivery and physical input require separate desktop testing.
+
 The Ubuntu 24.04 job follows the Windows browser job. It verifies the checkout and Rust host, builds the native Linux tools, and runs the template suite with Player, Node and offscreen Vulkan. Mesa provides a software rendering option for pixel replays. The VS144 comparison requires both Windows reports and 48 matching file digests. VS145 then launches the stable Chromium snap through /snap/bin/chromium on a fresh set of exports. Look for six real browser verdicts, the Linux JSON report and 24 matching file digests. The 92 assertions include synthetic DOM events and Canvas pixel reads. Neither headless playback nor software rendering establishes visible window support or hardware acceleration.
 
 | Platform | Rust target | Workspace check | Native execution | Window |

@@ -126,12 +126,14 @@ class ReportTests(unittest.TestCase):
         playing = ["url", "MacIntel", self.SAFARI, ["player.js"], 900, 540, False,
                    "Pause", "Playing", [900, 600, 0, 0, 900, 540]]
         paused = playing[:7] + ["Resume", "Paused", playing[-1]]
-        click = [{"element-6066-11e4-a52e-4f735466cecf": "id"}, None]
+        click = [None]
         responses = [None, playing] + (click + [paused] + click + [playing]) * 2
         request.side_effect = responses
         safari.verify_original(1, "/session/id", None, record, fresh)
-        self.assertEqual([call.args[3]["value"] for call in request.call_args_list
-                          if call.args[2].endswith("/element")], ["#pause"] * 3 + ["#restart"])
+        self.assertEqual([call.args[3]["args"][0] for call in request.call_args_list
+                          if ".click()" in call.args[3].get("script", "")], ["pause"] * 3 + ["restart"])
+        for call in request.call_args_list:
+            self.assertNotIn("getContext", call.args[3].get("script", ""))
         for index, value in ((0, "stale"), (3, ["player.js", "check.js"]), (6, True), (8, "Paused")):
             bad = playing.copy()
             bad[index] = value
@@ -141,7 +143,7 @@ class ReportTests(unittest.TestCase):
         request.reset_mock()
         request.side_effect = responses[:-1] + [paused, playing]
         safari.verify_original(1, "/session/id", None, record, fresh)
-        self.assertEqual(sum(c.args[2].endswith("/click") for c in request.call_args_list), 4)
+        self.assertEqual(sum(".click()" in c.args[3].get("script", "") for c in request.call_args_list), 4)
         request.side_effect = responses[:-1] + [paused]
         with patch.object(safari.time, "monotonic", side_effect=[0, 0, 0, 0, 0, 4]), self.assertRaises(RuntimeError):
             safari.verify_original(1, "/session/id", None, record, fresh)

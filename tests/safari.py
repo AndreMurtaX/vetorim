@@ -201,10 +201,10 @@ def verify_original(port, session, page, record, fresh):
         for button, paused in ((None, False), ("pause", True), ("pause", False),
                                ("pause", True), ("restart", False)):
             if button:
-                element = request(port, "POST", session + "/element",
-                                  {"using": "css selector", "value": "#" + button})
-                key = element["element-6066-11e4-a52e-4f735466cecf"]
-                request(port, "POST", session + "/element/" + key + "/click", {})
+                # Exercise the shipped listener through DOM activation. Safari's remote
+                # pointer command returned success without activating hosted buttons.
+                request(port, "POST", session + "/execute/sync", {
+                    "script": "document.getElementById(arguments[0]).click();", "args": [button]})
             read = {
                 "script": """const canvas = document.querySelector("canvas");
                     const r = canvas.getBoundingClientRect();
@@ -216,7 +216,6 @@ def verify_original(port, session, page, record, fresh):
                         [innerWidth, innerHeight, r.left, r.top, r.width, r.height]];""", "args": []}
             expected = [url, "MacIntel", record["agent"], ["player.js"], 900, 540, False,
                         "Resume" if paused else "Pause", "Paused" if paused else "Playing"]
-            # A successful element click can return before Safari dispatches the event.
             # Poll only the previous state and never retry the click.
             previous = (["Pause", "Playing"] if paused else ["Resume", "Paused"])
             deadline = time.monotonic() + 3
