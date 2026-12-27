@@ -18,7 +18,7 @@ VS138 passed 439 Windows and 403 Ubuntu tests with matching native inputs and 26
 
 ## Desktop verification evidence
 
-The VS144 Ubuntu 24.04 job follows the Windows browser job. It verifies the checkout and Rust host, builds the native Linux tools, and runs the template suite with Player, Node and offscreen Vulkan. Mesa provides a software rendering option for pixel replays. Success requires both Windows reports and 48 matching file digests. The 92 assertions per browser belong to Windows. Ubuntu checks export portability without launching a Linux browser. This job does not establish Linux window support or hardware acceleration.
+The Ubuntu 24.04 job follows the Windows browser job. It verifies the checkout and Rust host, builds the native Linux tools, and runs the template suite with Player, Node and offscreen Vulkan. Mesa provides a software rendering option for pixel replays. The VS144 comparison requires both Windows reports and 48 matching file digests. VS145 then launches the runner's /usr/bin/chromium on a fresh set of exports. Look for six real browser verdicts, the Linux JSON report and 24 matching file digests. The 92 assertions include synthetic DOM events and Canvas pixel reads. Neither headless playback nor software rendering establishes visible window support or hardware acceleration.
 
 | Platform | Rust target | Workspace check | Native execution | Window |
 | --- | --- | --- | --- | --- |

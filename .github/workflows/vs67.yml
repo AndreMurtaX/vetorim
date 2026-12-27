@@ -46,7 +46,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends libvulkan1 mesa-vulkan-drivers
           cargo fetch --locked --target x86_64-unknown-linux-gnu
-      - name: Compare Windows reports with native Ubuntu exports
+      - name: Compare Windows reports and run native Linux Chromium
         env:
           VS67_REPORTS: ${{ needs.browsers.outputs.reports }}
         run: python3 -B -u tests/browser_pair.py --verify-ubuntu

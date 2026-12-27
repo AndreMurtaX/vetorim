@@ -1,4 +1,4 @@
-"""Collect the Windows VS67 pair and compare its exports on native Ubuntu."""
+"""Collect the Windows VS67 pair, compare exports and run Chromium on native Ubuntu."""
 import json
 import os
 from pathlib import Path
@@ -104,6 +104,42 @@ def compare_pair(payload, identity, baseline):
         templates.compare_reports(paths, baseline)
 
 
+def chromium_identity(browser):
+    binary = browser.resolve(strict=True)
+    with binary.open("rb") as stream:
+        header = stream.read(20)
+        info = os.fstat(stream.fileno())
+    # ELF64, little endian, EM_X86_64. The runner's chromium link points to a file named chrome.
+    if header[:6] != b"\x7fELF\x02\x01" or header[18:20] != b"\x3e\x00":
+        raise RuntimeError("Expected a native x86-64 Chromium executable")
+    product = subprocess.check_output([browser, "--version"], text=True, timeout=10).strip()
+    name, _, version = product.partition(" ")
+    if name != "Chromium":
+        raise RuntimeError("Expected Chromium on Linux")
+    return binary, info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, templates.validate_version(version)
+
+
+def run_chromium(baseline):
+    browser = Path("/usr/bin/chromium")
+    identity = chromium_identity(browser)
+    version = identity[-1]
+    print("Testing native Chromium", version, identity[0], flush=True)
+    with tempfile.TemporaryDirectory(dir=TARGET) as folder:
+        results = templates.check(Path(folder), browser, binary_dir=TARGET / LINUX / "debug")
+    if chromium_identity(browser) != identity:
+        raise RuntimeError("Chromium changed during the suite")
+    templates.validate_results(results, version)
+    agent = results[0]["agent"]
+    if "(X11; Linux x86_64)" not in agent or "Edg/" in agent:
+        raise RuntimeError("Expected a Linux x86-64 Chromium user agent")
+    # Keep candidate evidence private until it matches the independent VS144 export set.
+    with tempfile.TemporaryDirectory(dir=TARGET) as folder:
+        path = templates.write_report(Path(folder), browser, results, version)
+        templates.compare_report(path, baseline)
+        print(path.read_text(encoding="utf-8"))
+    print("Linux Chromium passed six cases and 92 assertions. All 24 digests matched.")
+
+
 def verify_ubuntu():
     import native
     payload = os.environ.pop("VS67_REPORTS")
@@ -121,7 +157,8 @@ def verify_ubuntu():
     with tempfile.TemporaryDirectory(dir=TARGET) as folder:
         baseline = templates.check(Path(folder), compare=True, binary_dir=TARGET / host / "debug")
     compare_pair(payload, identity, baseline)
-    print("Ubuntu matched all 48 Windows browser digests. No Linux browser was run.")
+    print("Ubuntu matched all 48 Windows browser digests.")
+    run_chromium(baseline)
 
 
 if __name__ == "__main__":

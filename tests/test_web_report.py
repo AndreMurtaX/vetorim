@@ -231,6 +231,53 @@ class ReportTests(unittest.TestCase):
                 browser_pair.compare_pair(payload, identity, changed)
         output.assert_not_called()
 
+    def test_linux_chromium_identity(self):
+        with tempfile.TemporaryDirectory() as tmp, patch.object(subprocess, "check_output") as version:
+            browser = Path(tmp) / "chromium"
+            with self.assertRaises(FileNotFoundError):
+                browser_pair.chromium_identity(browser)
+            for bad in (b"", b"MZ", b"\x7fELF\x02\x01" + bytes(12) + b"\xb7\x00"):
+                browser.write_bytes(bad)
+                with self.assertRaisesRegex(RuntimeError, "native x86-64"):
+                    browser_pair.chromium_identity(browser)
+            version.assert_not_called()
+            browser.write_bytes(b"\x7fELF\x02\x01" + bytes(12) + b"\x3e\x00")
+            for bad in ("Google Chrome 159.0.1234.0", "Chromium 159.0.0.0", "Chromium 159"):
+                version.return_value = bad
+                with self.assertRaises((ValueError, RuntimeError)):
+                    browser_pair.chromium_identity(browser)
+            version.return_value = "Chromium 159.0.1234.0\n"
+            self.assertEqual(browser_pair.chromium_identity(browser)[-1], "159.0.1234.0")
+
+    @patch("builtins.print")
+    def test_linux_chromium_evidence(self, output):
+        baseline = [dict(case=name, passed=count, sha256={key: "d" * 64 for key in
+                    ("index.html", "style.css", "player.js", "check.js")})
+                    for name, count in templates.EXPECTED]
+        agent = "Mozilla/5.0 (X11; Linux x86_64) HeadlessChrome/159.0.0.0"
+        results = [dict(row, agent=agent) for row in baseline]
+        identity = (Path("chrome"), 1, 2, 3, 4, "159.0.1234.0")
+        with tempfile.TemporaryDirectory() as folder, patch.object(browser_pair, "TARGET", Path(folder)), \
+                patch.object(browser_pair, "chromium_identity", return_value=identity) as probe, \
+                patch.object(templates, "check", return_value=results) as check:
+            browser_pair.run_chromium(baseline)
+            self.assertEqual(check.call_args.args[1], Path("/usr/bin/chromium"))
+            self.assertEqual(check.call_args.kwargs["binary_dir"], Path(folder) / browser_pair.LINUX / "debug")
+            self.assertEqual(json.loads(output.call_args_list[-2].args[0])["passed"], 92)
+            output.reset_mock()
+            for bad in (results[:-1], [dict(r, agent=agent.replace("Linux", "Windows")) for r in results],
+                        [dict(r, agent=agent + " Edg/159.0") for r in results],
+                        results[:-1] + [dict(results[-1], sha256={})]):
+                check.return_value = bad
+                with self.assertRaises(RuntimeError):
+                    browser_pair.run_chromium(baseline)
+            check.return_value = results
+            probe.side_effect = [identity, (*identity[:-1], "159.0.1234.1")]
+            with self.assertRaisesRegex(RuntimeError, "changed"):
+                browser_pair.run_chromium(baseline)
+            self.assertNotIn("Linux Chromium passed", str(output.call_args_list))
+            self.assertFalse(list(Path(folder).iterdir()))
+
     def test_legacy_and_mixed(self):
         legacy = dict(suite="Vetorim web", expected=383, passed=383, ok=True, results=[
             dict(name=name, expected=count, ok=True, verdict=f"pass-{count}")

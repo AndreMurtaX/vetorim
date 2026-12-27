@@ -2,14 +2,14 @@
 
 Maintainer action - None required.  
 Desktop priority — Windows first, then native macOS, Debian and Ubuntu checks. Mobile deferred.  
-Current work — VS144 native Ubuntu report comparison approved locally.  
-Next — Check the Windows and Ubuntu job logs and compare all hosted digests.  
-Last approval — VS144 native Ubuntu report comparison.  
+Current work — VS145 native Linux Chromium playback approved locally.  
+Next — Check the hosted Linux browser verdicts and all three reports.  
+Last approval — VS145 native Linux Chromium playback.  
 Workspace Studio — target/debug/vetorim-studio.exe. The portable VS66 copy predates VS68 and later language work.
 Latest approved Windows kit — target/VS138-bf39f62b6ea64e5297aee90592bc394d/START.md.  
-VS144 functional review — APPROVED. Integrity review — APPROVED.  
+VS145 functional review — APPROVED. Integrity review — APPROVED.  
 Latest workspace verification - All six checks passed, including 348 assertions from 23 retrieved workflows.  
-Public baseline — [10237e3](https://github.com/AndreMurtaX/vetorim/commit/10237e35d6ffe0f48c2ee10fb1f70e8ebb18ed16) through VS143.  
+Public baseline — [3fbac73](https://github.com/AndreMurtaX/vetorim/commit/3fbac73f7cd04079aa2a2a325924ab706dce8551) through VS144.  
 
 ## Protocol
 
@@ -2058,3 +2058,11 @@ VS143 functional and integrity reviews APPROVED. The v7.0.1 release resolves to 
 Before editing, require a successful Windows pair and transfer only its two explicit reports within the same workflow run and commit. Build native Linux x86-64 tools on Ubuntu, regenerate all six cases and compare 48 exact digests. Reject stale, missing, duplicate, mislabeled and changed evidence. Keep Windows collection, strict comparison and read-only permissions. Test the transfer offline and require both reviews before publication. Inspect both hosted jobs and distinguish Linux export comparison from browser execution.
 
 VS144 functional and integrity reviews APPROVED. All six workspace checks and 13 report tests passed. The two VS143 records survived the local transfer test and matched the reference exports. Negative tests included wrong commit and run IDs, swapped browsers, duplicate keys and changed hashes for each file type. Hosted Windows collection and native Ubuntu comparison remain to be verified.
+
+[Actions run 5](https://github.com/AndreMurtaX/vetorim/actions/runs/52043325324) verified 3fbac73. The [Windows job](https://github.com/AndreMurtaX/vetorim/actions/runs/52043325324/job/160916954669) passed six headless cases and 92 assertions each in Chrome 159.0.8154.59 and Edge 159.0.4402.55. The [Ubuntu job](https://github.com/AndreMurtaX/vetorim/actions/runs/52043325324/job/160917995527) built native x86_64-unknown-linux-gnu tools on Ubuntu 24.04 and matched 48 digests. Both records under target/VS67-52043325324 matched the Windows log, Ubuntu transfer and fresh local exports. No Linux browser or visible window was tested. Hosted functional and integrity reviews APPROVED.
+
+## VS145 - Native Chromium playback on Linux
+
+Preserve the VS144 independent baseline and both Windows reports. Require a separate native Ubuntu Chromium run with the six VS67 cases, 92 assertions and 24 exact digests. Check the x86-64 binary, Chromium product and version before and after, Linux user agent and fresh report. Reject missing or changed browsers, malformed identity, incomplete results and altered exports. Keep the sandbox enabled, avoid browser substitution and require both reviews before publication and on hosted evidence.
+
+VS145 functional and integrity reviews APPROVED. All six local checks passed, including 15 report tests. Offline fixtures rejected missing and incompatible executables, other products, version changes, wrong browser agents, incomplete suites and mismatched digests. Real Chromium execution requires the hosted job.
