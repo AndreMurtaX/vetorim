@@ -192,6 +192,45 @@ class ReportTests(unittest.TestCase):
             for call in check.call_args_list:
                 self.assertEqual(call.kwargs["binary_dir"], Path(directory) / host / "debug")
 
+    @patch("builtins.print")
+    def test_windows_report_transfer(self, output):
+        identity = {"commit": "a" * 40, "run": "123"}
+        baseline = [dict(case=case, passed=count, sha256={key: "c" * 64 for key in
+                    ("index.html", "style.css", "player.js", "check.js")})
+                    for case, count in templates.EXPECTED]
+        with tempfile.TemporaryDirectory() as tmp:
+            paths = []
+            for name, suffix in (("chrome.exe", ""), ("msedge.exe", " Edg/159.0.0.0")):
+                report = dict(suite="Vetorim VS67", passed=92, executable=name,
+                              version="159.0.1234.1", utc="2026-12-26T12:00:00+00:00",
+                              results=[dict(item, agent="Chrome/159.0.0.0" + suffix) for item in baseline])
+                path = Path(tmp) / (name + ".json")
+                path.write_bytes(json.dumps(report, indent=2).replace("\n", "\r\n").encode())
+                paths.append(path)
+            payload = browser_pair.encode_pair(paths, identity)
+            self.assertEqual(len(payload.splitlines()), 1)
+            documents = json.loads(payload)["reports"]
+            self.assertEqual([s.encode() for s in documents], [p.read_bytes() for p in paths])
+            browser_pair.compare_pair(payload, identity, baseline)
+            with self.assertRaises(ValueError):
+                browser_pair.encode_pair(paths[:1], identity)
+        output.reset_mock()
+        for bad in ("", " " * 60001, payload.replace('"run": "123"', '"run": "456"'),
+                    payload.replace("a" * 40, "b" * 40), payload.replace("Edg/159", "Edg/158"),
+                    payload.replace("Edg/159", "Other/159"), payload.replace("msedge.exe", "chrome.exe"),
+                    payload.replace('"run":', '"run": "123", "run":')):
+            with self.assertRaises(ValueError):
+                browser_pair.compare_pair(bad, identity, baseline)
+        for bad in (documents[:1], documents[::-1], documents * 2, [documents[0]] * 2):
+            with self.assertRaises(ValueError):
+                browser_pair.compare_pair(json.dumps(dict(identity, reports=bad)), identity, baseline)
+        for key in baseline[-1]["sha256"]:
+            changed = copy.deepcopy(baseline)
+            changed[-1]["sha256"][key] = "d" * 64
+            with self.assertRaisesRegex(RuntimeError, "Different export"):
+                browser_pair.compare_pair(payload, identity, changed)
+        output.assert_not_called()
+
     def test_legacy_and_mixed(self):
         legacy = dict(suite="Vetorim web", expected=383, passed=383, ok=True, results=[
             dict(name=name, expected=count, ok=True, verdict=f"pass-{count}")

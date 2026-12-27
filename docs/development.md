@@ -2,14 +2,14 @@
 
 Maintainer action - None required.  
 Desktop priority — Windows first, then native macOS, Debian and Ubuntu checks. Mobile deferred.  
-Current work — VS143 checkout runtime update approved locally.  
-Next — Inspect the hosted checkout and cleanup logs and compare both browser reports with VS142.  
-Last approval — VS143 Node 24 checkout action.  
+Current work — VS144 native Ubuntu report comparison approved locally.  
+Next — Check the Windows and Ubuntu job logs and compare all hosted digests.  
+Last approval — VS144 native Ubuntu report comparison.  
 Workspace Studio — target/debug/vetorim-studio.exe. The portable VS66 copy predates VS68 and later language work.
 Latest approved Windows kit — target/VS138-bf39f62b6ea64e5297aee90592bc394d/START.md.  
-VS143 functional review — APPROVED. Integrity review — APPROVED.  
+VS144 functional review — APPROVED. Integrity review — APPROVED.  
 Latest workspace verification - All six checks passed, including 348 assertions from 23 retrieved workflows.  
-Public baseline — [3078e7e](https://github.com/AndreMurtaX/vetorim/commit/3078e7ea2b363060e4414a724d0240155a01b3f3) through VS142.  
+Public baseline — [10237e3](https://github.com/AndreMurtaX/vetorim/commit/10237e35d6ffe0f48c2ee10fb1f70e8ebb18ed16) through VS143.  
 
 ## Protocol
 
@@ -2050,3 +2050,11 @@ VS142 functional and integrity reviews APPROVED. All six workspace checks and 12
 Run 3 identified checkout v4 as the only source of the Node 20 deprecation warning. Require an upstream release declaring node24, a full commit pin and an otherwise identical workflow. Reject runtime overrides, permission changes, skipped browser checks and persistent credentials. Verify the local suite and both independent reviews before publication. Require a successful hosted push run, the expected checkout revision, no Node 20 warning, both reports and all 48 digests matching VS142.
 
 VS143 functional and integrity reviews APPROVED. The v7.0.1 release resolves to 3d3c42e5aac5ba805825da76410c181273ba90b1. Its action.yml declares node24. Byte comparison against 3078e7e confirmed that only the checkout reference changed in the workflow. All six local checks passed, including 12 report tests and 348 assertions from 23 retrieved workflows. The hosted run is required to verify the runner warning and browser results.
+
+[Actions run 4](https://github.com/AndreMurtaX/vetorim/actions/runs/52042370186/job/160913856967) verified 10237e3. All seven steps passed, including checkout and cleanup. The complete log contained no Node 20 warning or other warning annotations. Headless Chrome 159.0.8154.59 and Edge 159.0.4402.55 each passed six cases and 92 assertions on windows-2025. Both records in target/VS67-52042370186 matched the hosted JSON and all 48 VS142 digests. Hosted functional and integrity reviews APPROVED.
+
+## VS144 - Compare Windows browser reports on native Ubuntu
+
+Before editing, require a successful Windows pair and transfer only its two explicit reports within the same workflow run and commit. Build native Linux x86-64 tools on Ubuntu, regenerate all six cases and compare 48 exact digests. Reject stale, missing, duplicate, mislabeled and changed evidence. Keep Windows collection, strict comparison and read-only permissions. Test the transfer offline and require both reviews before publication. Inspect both hosted jobs and distinguish Linux export comparison from browser execution.
+
+VS144 functional and integrity reviews APPROVED. All six workspace checks and 13 report tests passed. The two VS143 records survived the local transfer test and matched the reference exports. Negative tests included wrong commit and run IDs, swapped browsers, duplicate keys and changed hashes for each file type. Hosted Windows collection and native Ubuntu comparison remain to be verified.

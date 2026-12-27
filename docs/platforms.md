@@ -18,6 +18,8 @@ VS138 passed 439 Windows and 403 Ubuntu tests with matching native inputs and 26
 
 ## Desktop verification evidence
 
+The VS144 Ubuntu 24.04 job follows the Windows browser job. It verifies the checkout and Rust host, builds the native Linux tools, and runs the template suite with Player, Node and offscreen Vulkan. Mesa provides a software rendering option for pixel replays. Success requires both Windows reports and 48 matching file digests. The 92 assertions per browser belong to Windows. Ubuntu checks export portability without launching a Linux browser. This job does not establish Linux window support or hardware acceleration.
+
 | Platform | Rust target | Workspace check | Native execution | Window |
 | --- | --- | --- | --- | --- |
 | Windows x64 | x86_64-pc-windows-msvc | Passed | Fresh exports passed 14 Fireflies, 10 Balloon, 9 Orbit, 8 Duet, 5 Catch, 4 Signal, 3 Restart, 4 Detour, 6 Tempo, 5 Reroute, 6 Flyby, 8 Launch, 6 Rename, 6 Relay, 9 Compass, 18 Rush, 17 Trio, 14 Crosswind, 13 Tandem, 6 Skiff, 6 Fleet, 6 Beacon, 10 Pace, 10 Rewind, 29 Starlock, 18 Controls and 18 ControlsInput assertions | GPU and GDI pixel and hidden-window tests passed |

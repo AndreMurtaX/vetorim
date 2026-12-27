@@ -1,6 +1,9 @@
-"""Run the complete Windows VS67 pair and compare only reports from this invocation."""
+"""Collect the Windows VS67 pair and compare its exports on native Ubuntu."""
+import json
 import os
 from pathlib import Path
+import platform
+import re
 import subprocess
 import sys
 import tempfile
@@ -9,9 +12,11 @@ import traceback
 from activity import activity
 from clean import ROOT
 import templates
+import web
 
 HOST = "x86_64-pc-windows-msvc"
 TARGET = ROOT / "target"
+LINUX = "x86_64-unknown-linux-gnu"
 
 
 def fresh(browser=None):
@@ -56,10 +61,80 @@ def run_pair(progress):
         raise RuntimeError("Missing browser evidence for " + ", ".join(failures))
     progress("Both reports matched")
     print("Chrome and Edge matched six fresh cases each.")
+    return reports
+
+
+def workflow_identity():
+    sha = os.environ["GITHUB_SHA"]
+    run = os.environ["GITHUB_RUN_ID"]
+    head = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
+    if not re.fullmatch("[0-9a-f]{40}", sha) or head != sha or not re.fullmatch("[1-9][0-9]*", run):
+        raise ValueError("Unexpected workflow identity or checkout")
+    return {"commit": sha, "run": run}
+
+
+def encode_pair(paths, identity):
+    # Keep each original JSON document intact for the strict VS67 reader.
+    documents = [path.read_bytes().decode("utf-8") for path in paths]
+    payload = json.dumps(dict(identity, reports=documents), ensure_ascii=True)
+    if len(documents) != 2 or len(payload) > 60000:
+        raise ValueError("Expected two bounded VS67 reports")
+    return payload
+
+
+def compare_pair(payload, identity, baseline):
+    if not payload or len(payload) > 60000:
+        raise ValueError("Missing or oversized VS67 transfer")
+    data = json.loads(payload, object_pairs_hook=web.unique_fields)
+    documents = data.pop("reports", None)
+    if data != identity or not isinstance(documents, list) or len(documents) != 2:
+        raise ValueError("Wrong VS67 workflow or report count")
+    with tempfile.TemporaryDirectory() as folder:
+        paths = []
+        for exe, raw in zip(("chrome.exe", "msedge.exe"), documents):
+            report = json.loads(raw, object_pairs_hook=web.unique_fields)
+            agent = report["results"][0]["agent"]
+            edge = re.search(r"\bEdg/([0-9]+)\.", agent)
+            if (report["executable"] != exe or (exe == "msedge.exe") != bool(edge)
+                    or (edge and edge[1] != report["version"].split(".")[0])):
+                raise ValueError("Unexpected browser in VS67 transfer")
+            path = Path(folder) / (exe + ".json")
+            path.write_bytes(raw.encode("utf-8"))
+            paths.append(path)
+        templates.compare_reports(paths, baseline)
+
+
+def verify_ubuntu():
+    import native
+    payload = os.environ.pop("VS67_REPORTS")
+    identity = workflow_identity()
+    if platform.system() != "Linux" or platform.freedesktop_os_release()["ID"] != "ubuntu":
+        raise RuntimeError("Expected native Ubuntu")
+    host = native.native_host("Linux", platform.machine(), native.run("rustc", "-vV"),
+                              native.run("cargo", "-Vv"))
+    if host != LINUX:
+        raise RuntimeError("Expected native Linux x86-64 tools")
+    print("Ubuntu", platform.freedesktop_os_release()["VERSION_ID"], host, identity)
+    subprocess.run(["cargo", "build", "--locked", "--offline", "--workspace",
+                    "--target", host, "--target-dir", str(TARGET), "--profile", "dev"],
+                   cwd=ROOT, check=True, timeout=600)
+    with tempfile.TemporaryDirectory(dir=TARGET) as folder:
+        baseline = templates.check(Path(folder), compare=True, binary_dir=TARGET / host / "debug")
+    compare_pair(payload, identity, baseline)
+    print("Ubuntu matched all 48 Windows browser digests. No Linux browser was run.")
 
 
 if __name__ == "__main__":
-    if sys.platform != "win32" or not __debug__:
+    if not __debug__:
+        sys.exit("Use Python without optimization.")
+    if sys.argv[1:] == ["--verify-ubuntu"]:
+        verify_ubuntu()
+        sys.exit(0)
+    if sys.platform != "win32" or sys.argv[1:] not in ([], ["--send-reports"]):
         sys.exit("Use Windows and Python without optimization.")
     with activity("browser-pair") as update:
-        run_pair(update)
+        reports = run_pair(update)
+        if sys.argv[1:]:
+            payload = encode_pair(reports, workflow_identity())
+            with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
+                print("reports=" + payload, file=output)
