@@ -5,6 +5,93 @@ const statusLine = document.getElementById("status");
 const pauseButton = document.getElementById("pause");
 const layers = scene.objects;
 const byId = new Map(layers.map(o => [o.id, o]));
+const videos = new Map();
+for (const root of layers) {
+    if (!root.video_frame_ms) continue;
+    const frames = layers.filter(child => child.parent === root.id);
+    const video = {root, frames, time:0, playing:false};
+    videos.set(root.id, video);
+    for (const frame of frames) frame.video = video;
+}
+const inputCaptions = new Map(scene.text_inputs ?? []);
+const inputValues = new Map();
+let focusedInput = null;
+function paintInput(id) {
+    let value = inputValues.get(id) ?? "";
+    if (id === focusedInput) value += "+";
+    else if (!value.trim()) value += "-";
+    const label = byId.get(inputCaptions.get(id));
+    const width = value.length*6-1;
+    const spans = [];
+    for (let i=0; i<value.length; ++i) {
+        for (const [l,t,r,b] of contours.keyboard[value[i]] ?? []) {
+            spans.push([(i*6+l*5)/width,t,(i*6+r*5)/width,b]);
+        }
+    }
+    label.path = path(label,spans);
+}
+function blurInput() {
+    const id = focusedInput;
+    focusedInput = null;
+    if (id) paintInput(id);
+}
+function typeInput(key) {
+    const id = focusedInput;
+    let value = inputValues.get(id) ?? "";
+    if (key === "Enter" || key === "Escape") {
+        blurInput();
+        if (key === "Enter") execute(byId.get(id).code);
+        else draw();
+        return;
+    }
+    if (key === "Backspace") value = value.slice(0,-1);
+    else if (value.length < 12 && /^[a-zA-Z0-9 ]$/.test(key)) value += key.toUpperCase();
+    inputValues.set(id,value);
+    paintInput(id);
+    draw();
+}
+const sliderThumbs = new Map(scene.sliders ?? []);
+let sliderDrag = null;
+let suppressSliderClick = false;
+function setSlider(track,value) {
+    const thumb = byId.get(sliderThumbs.get(track.id));
+    track.sliderValue = value;
+    thumb.shiftX = Math.round((track.size.x-thumb.size.x)*value/100);
+    for (const layer of layers) layer.world = null;
+}
+function positionSlider(track,x,y) {
+    const pose = world(track);
+    if (!pose.matrix || !pose.visible || !pose.enabled || paused || finished()) return false;
+    const [a,b,c,d,tx,ty] = pose.matrix;
+    const local = (d*(x-tx)-c*(y-ty))/pose.det;
+    const width = byId.get(sliderThumbs.get(track.id)).size.x;
+    const value = Math.min(100,Math.max(0,Math.round((local-width/2)*100/(track.size.x-width))));
+    if (value === track.sliderValue) return false;
+    setSlider(track,value);
+    return true;
+}
+const sceneGroups = new Set(scene.scene_groups ?? []);
+const sceneOwners = new Map();
+let activeScene = scene.scene_groups?.[0];
+if (sceneGroups.size) {
+    for (const layer of layers) {
+        let root = layer;
+        while (root.parent) root = byId.get(root.parent);
+        if (sceneGroups.has(root.id)) sceneOwners.set(layer, root.id);
+    }
+}
+function onStage(layer) {
+    return !sceneOwners.has(layer) || sceneOwners.get(layer) === activeScene;
+}
+const groupTracks = new Map();
+for (const layer of layers) {
+    if (!layer.motion) continue;
+    for (let node = layer; node; node = byId.get(node.parent)) {
+        if (node.shape !== "group") continue;
+        if (!groupTracks.has(node.id)) groupTracks.set(node.id, []);
+        groupTracks.get(node.id).push(layer.motion);
+    }
+}
 const goal = scene.collection_goal ?? layers.filter(o => o.code?.op === "collect").length;
 const collected = new Set();
 const hidden = new Set();
@@ -37,7 +124,7 @@ function path(o, pose) {
     const {x: w, y: h} = o.size;
     if (o.shape === "rect") p.rect(0, 0, w, h);
     else if (typeof o.shape === "object" && typeof o.shape.text === "string") {
-        for (const [l,t,r,b] of contours.lettering[layers.indexOf(o)]) {
+        for (const [l,t,r,b] of pose ?? contours.lettering[layers.indexOf(o)]) {
             p.rect(l*w,t*h,r*w-l*w,b*h-t*h);
         }
     }
@@ -139,7 +226,8 @@ function world(o) {
     const result = compose(o,parent.matrix,o.pos.x+offset.x+Math.round(o.shiftX),o.pos.y+offset.y+Math.round(o.shiftY));
     result.alpha = parent.alpha * (o.alpha * propertySample(o.motion, o.motion?.opacity_keys, 100, 100));
     result.enabled = parent.enabled && !disabled.has(o.id);
-    result.visible = parent.visible && !hidden.has(o.id) && !collected.has(o.id);
+    const current = !o.video || o.video.frames[Math.floor(o.video.time / o.video.root.video_frame_ms)] === o;
+    result.visible = current && onStage(o) && parent.visible && !hidden.has(o.id) && !collected.has(o.id);
     o.world = result;
     return result;
 }
@@ -148,7 +236,37 @@ function won() { return goal > 0 && collected.size === goal; }
 function timeout() { return elapsed >= (scene.time_limit_ms ?? Infinity); }
 function finished() { return won() || timeout(); }
 
+let audioContext, playingSound, soundCommand;
+function flushSound() {
+    if (soundCommand === undefined) return;
+    const samples = soundCommand;
+    soundCommand = undefined;
+    try {
+        if (playingSound) {
+            playingSound.stop();
+            playingSound.disconnect();
+            playingSound = null;
+        }
+        if (!samples || !window.AudioContext) return;
+        audioContext ??= new window.AudioContext();
+        if (audioContext.state === "suspended") audioContext.resume().catch(() => {});
+        const buffer = audioContext.createBuffer(1, samples.length, 8000);
+        const channel = buffer.getChannelData(0);
+        for (let i=0; i<samples.length; ++i) channel[i] = (samples[i]-128)/128;
+        const source = audioContext.createBufferSource();
+        source.buffer = buffer;
+        source.connect(audioContext.destination);
+        source.start();
+        playingSound = source;
+        source.onended = () => {
+            if (playingSound === source) playingSound = null;
+        };
+    } catch {
+        playingSound = null;
+    }
+}
 function draw() {
+    flushSound();
     ctx.fillStyle = scene.background;
     ctx.fillRect(0, 0, 900, 540);
     for (const o of layers) o.world = null;
@@ -187,17 +305,27 @@ function draw() {
 }
 
 function restart() {
+    for (const video of videos.values()) Object.assign(video, {time:0, playing:false});
+    soundCommand = null;
+    activeScene = scene.scene_groups?.[0];
     elapsed = 0;
     last = Math.floor(performance.now());
     paused = false;
     collected.clear();
+    focusedInput = null;
+    inputValues.clear();
+    sliderDrag = null;
+    for (const id of sliderThumbs.keys()) byId.get(id).sliderValue = 0;
     hidden.clear();
+    for (const list of scene.combo_lists ?? []) hidden.add(list);
+    for (const group of scene.radio_groups ?? []) for (const mark of group.slice(1)) hidden.add(mark);
     disabled.clear();
     flags.clear();
     texts.clear();
     numbers.clear();
     counters.clear();
     for (const o of layers) {
+        if (o.shape.text !== undefined) o.path = path(o);
         o.rotation = o.angle ?? 0;
         o.scalex = (o.scale_x_percent ?? 100) / 100;
         o.scaley = (o.scale_y_percent ?? 100) / 100;
@@ -214,19 +342,22 @@ function restart() {
     draw();
 }
 
-const timed = layers.filter(o => o.code?.every_ms);
+const timed = layers.filter(o => o.code?.every_ms || o.code?.at_frame);
+const frameTimes = timed.filter(o => o.code.at_frame).map(o => o.code.at_frame * 20);
 function advance(ms) {
     if (paused || finished() || ms <= 0) return;
     ms = Math.min(ms, (scene.time_limit_ms ?? Infinity) - elapsed);
     if (timed.length) {
-        for (let tick = 0; tick < 250; tick++) {
-            const until = 20 - elapsed % 20;
+        for (let tick = 0; tick < 250 + frameTimes.length; tick++) {
+            const until = tick < 250 ? 20 - elapsed % 20
+                : Math.min(...frameTimes.filter(t => t > elapsed)) - elapsed;
             if (ms < until) break;
             advanceTracks(until);
             ms -= until;
             if (finished()) break;
             for (const o of timed) {
-                if (elapsed % o.code.every_ms !== 0) continue;
+                if (o.code.at_frame ? elapsed !== o.code.at_frame * 20
+                    : tick >= 250 || elapsed % o.code.every_ms !== 0) continue;
                 for (const layer of layers) layer.world = null;
                 execute(o.code, false);
             }
@@ -237,10 +368,15 @@ function advance(ms) {
 }
 
 function advanceTracks(ms) {
+    for (const video of videos.values()) {
+        if (!video.playing || !onStage(video.root)) continue;
+        const period = video.root.video_frame_ms * video.frames.length;
+        video.time = (video.time + ms % period) % period;
+    }
     elapsed += ms;
     for (const o of layers) {
         const m = o.motion;
-        if (!m?.running) continue;
+        if (!m?.running || !onStage(o)) continue;
         const step = ms % m.period_ms;
         m.time = (m.time + (m.reversed ? m.period_ms-step : step)) % m.period_ms;
     }
@@ -327,6 +463,12 @@ function* expandedCalls(program, calls) {
     }
 }
 
+function checkInputFocus() {
+    if (!focusedInput) return;
+    for (const layer of layers) layer.world = null;
+    const state = world(byId.get(focusedInput));
+    if (!state.visible || !state.enabled) blurInput();
+}
 function execute(program, render = true) {
     if (!program || paused || finished()) return;
     const branch = program.branch;
@@ -375,6 +517,11 @@ function execute(program, render = true) {
         return axis.mask ? counters.get(resolve(axis.mask, n)) : n;
     };
     for (const {op,target} of expandedCalls(program, calls)) {
+        if (op.label !== undefined) {
+            const layer = byId.get(target);
+            layer.path = path(layer, contours.variants[program.literals[op.label]]);
+            continue;
+        }
         if (op.text) {
             const {slot, literal, append} = op.text;
             const value = (append ? texts.get(target) : "") +
@@ -426,6 +573,18 @@ function execute(program, render = true) {
             continue;
         }
         const axis = op.position ?? op.readposition;
+        if (op.readinput !== undefined) {
+            texts.set(program.texts[op.readinput].name,inputValues.get(target) ?? "");
+            continue;
+        }
+        if (op.readslider !== undefined) {
+            counters.set(program.counters[op.readslider].name, byId.get(target).sliderValue);
+            continue;
+        }
+        if (op.setslider !== undefined) {
+            setSlider(byId.get(target),op.setslider);
+            continue;
+        }
         if (op.readalpha !== undefined) {
             numbers.set(program.numbers[op.readalpha].name, byId.get(target).alpha);
             continue;
@@ -496,6 +655,7 @@ function execute(program, render = true) {
             const show = compare(test, current, value);
             if (show) hidden.delete(target);
             else hidden.add(target);
+            checkInputFocus();
             continue;
         }
         const slot = op.copyfield ?? op.addfield ?? op.subfield;
@@ -534,18 +694,47 @@ function execute(program, render = true) {
                 if (!hidden.delete(target)) hidden.add(target);
                 break;
             case "collect": collected.add(target); break;
+            case "selectchoice":
+                for (const mark of scene.radio_groups.find(group => group.includes(target))) {
+                    if (mark === target) hidden.delete(mark);
+                    else hidden.add(mark);
+                }
+                for (const layer of layers) layer.world = null;
+                break;
+            case "activatescene":
+                activeScene = target;
+                for (const layer of layers) layer.world = null;
+                break;
+            case "playvideo": videos.get(target).playing = true; break;
+            case "pausevideo": videos.get(target).playing = false; break;
+            case "resetvideo":
+                Object.assign(videos.get(target), {time:0, playing:false});
+                for (const layer of layers) layer.world = null;
+                break;
+            case "startsound": soundCommand = byId.get(target).pcm8; break;
+            case "stopsound": soundCommand = null; break;
+            case "playtree":
+            case "pausetree":
+            case "resettree":
+                for (const track of groupTracks.get(target) ?? []) {
+                    if (op === "resettree") Object.assign(track, {time:0, running:false, reversed:false});
+                    else track.running = op === "playtree";
+                }
+                break;
             case "play": m.running = true; break;
             case "pause": m.running = false; break;
             case "toggle": m.running = !m.running; break;
             case "reverse": m.reversed = !m.reversed; break;
             case "reset": Object.assign(m, {time:0, running:false, reversed:false}); break;
         }
+        checkInputFocus();
     }
     if (render) draw();
 }
 
-function clickStage(x,y) {
+function clickStage(x,y,sliderOnly=false) {
     if (paused || finished()) return;
+    if (!sliderOnly && focusedInput) {blurInput();draw();}
     for (let i=layers.length-1; i>=0; --i) {
         let o = layers[i];
         if (!o.path || !o.world.visible || !o.world.matrix) continue;
@@ -553,9 +742,18 @@ function clickStage(x,y) {
         const dx = x-tx, dy = y-ty;
         if (!ctx.isPointInPath(o.path,(d*dx-c*dy)/o.world.det,(a*dy-b*dx)/o.world.det)) continue;
         if (!o.world.enabled) return;
-        while (o && (!o.code || o.code.every_ms)) o = byId.get(o.parent);
+        while (o && (!o.code || o.code.every_ms || o.code.at_frame)) o = byId.get(o.parent);
+        const slider = sliderThumbs.has(o?.id);
+        if (sliderOnly && !slider) return;
+        if (inputCaptions.has(o?.id)) {
+            focusedInput=o.id;
+            paintInput(o.id);
+            draw();
+            return;
+        }
+        if (slider) {blurInput(); positionSlider(o,x,y);}
         execute(o?.code);
-        return;
+        return slider ? o : null;
     }
 }
 
@@ -565,7 +763,41 @@ function togglePause() {
     draw();
 }
 
+function stagePoint(event) {
+    const box = canvas.getBoundingClientRect();
+    return [Math.floor((event.clientX-box.left)*900/box.width),
+            Math.floor((event.clientY-box.top)*540/box.height)];
+}
+if (sliderThumbs.size) {
+    canvas.addEventListener("pointerdown", event => {
+        if (event.button !== 0 || event.isPrimary === false) return;
+        sync();
+        suppressSliderClick = false;
+        const track = clickStage(...stagePoint(event),true);
+        if (!track) return;
+        sliderDrag = {track,id:event.pointerId};
+        suppressSliderClick = true;
+        if (event.isTrusted) canvas.setPointerCapture(event.pointerId);
+    });
+    canvas.addEventListener("pointermove", event => {
+        if (!sliderDrag || sliderDrag.id !== event.pointerId) return;
+        sync();
+        const track = sliderDrag.track;
+        const pose = world(track);
+        if (!paused && (!pose.enabled || !pose.visible || finished())) {
+            sliderDrag = null;
+            return;
+        }
+        if (positionSlider(track,...stagePoint(event))) execute(track.code);
+    });
+    for (const type of ["pointerup","pointercancel","lostpointercapture"]) {
+        canvas.addEventListener(type, event => {
+            if (sliderDrag?.id === event.pointerId) sliderDrag = null;
+        });
+    }
+}
 canvas.addEventListener("click", event => {
+    if (suppressSliderClick) { suppressSliderClick = false; return; }
     sync();
     const box = canvas.getBoundingClientRect();
     clickStage(Math.floor((event.clientX-box.left)*900/box.width),
@@ -575,6 +807,12 @@ pauseButton.addEventListener("click", togglePause);
 document.getElementById("restart").addEventListener("click", restart);
 window.addEventListener("keydown", event => {
     if (event.altKey || event.metaKey || event.ctrlKey || event.repeat) return;
+    if (focusedInput && !finished()) {
+        event.preventDefault();
+        sync();
+        if (focusedInput && !paused && !finished()) typeInput(event.key);
+        return;
+    }
     if (event.code === "Space") {
         event.preventDefault();
         togglePause();

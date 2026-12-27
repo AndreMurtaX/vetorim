@@ -3,7 +3,22 @@ pub fn is_collect(i: &Program) -> bool {
     i.is_collect()
 }
 pub use vetorim_bytecode::TransformField;
+#[derive(Clone, Copy)]
+pub enum TreeAction {
+    Play,
+    Pause,
+    Reset,
+}
 pub trait Host {
+    fn input_text(&self, id: &str) -> String;
+    fn slider(&self, id: &str) -> u8;
+    fn set_slider(&mut self, id: &str, value: u8);
+    fn set_label(&mut self, id: &str, value: &str);
+    fn select_choice(&mut self, id: &str);
+    fn activate_scene(&mut self, id: &str);
+    fn video(&mut self, id: &str, action: TreeAction);
+    fn sound(&mut self, id: &str, start: bool);
+    fn control_tree(&mut self, id: &str, action: TreeAction);
     fn transform_value(&self, id: &str, field: TransformField) -> f64;
     fn set_transform_value(&mut self, id: &str, field: TransformField, value: f64);
     fn text(&self, id: &str) -> &str;
@@ -316,6 +331,14 @@ pub fn execute<H: Host>(host: &mut H, i: &Program) {
         Op::ReadPosition { slot, y } => {
             host.set_number(&i.numbers()[usize::from(slot)].name, host.coordinate(id, y));
         }
+        Op::ReadInput(slot) => {
+            host.set_text(&i.texts()[usize::from(slot)].name, host.input_text(id))
+        }
+        Op::SetSlider(n) => host.set_slider(id, n),
+        Op::ReadSlider(slot) => host.set_counter(
+            &i.counters()[usize::from(slot)].name,
+            i32::from(host.slider(id)),
+        ),
         Op::ReadAlpha(slot) => {
             host.set_number(&i.numbers()[usize::from(slot)].name, host.alpha(id))
         }
@@ -433,6 +456,16 @@ pub fn execute<H: Host>(host: &mut H, i: &Program) {
         Op::Hide => host.set_visible(id, false),
         Op::ToggleVisible => host.set_visible(id, !host.local_visible(id)),
         Op::Collect => host.collect(id),
+        Op::Label(slot) => host.set_label(id, &i.literals()[usize::from(slot)]),
+        Op::SelectChoice => host.select_choice(id),
+        Op::ActivateScene => host.activate_scene(id),
+        Op::PlayVideo => host.video(id, TreeAction::Play),
+        Op::PauseVideo => host.video(id, TreeAction::Pause),
+        Op::ResetVideo => host.video(id, TreeAction::Reset),
+        Op::StartSound | Op::StopSound => host.sound(id, op == Op::StartSound),
+        Op::PlayTree => host.control_tree(id, TreeAction::Play),
+        Op::PauseTree => host.control_tree(id, TreeAction::Pause),
+        Op::ResetTree => host.control_tree(id, TreeAction::Reset),
         Op::Reverse => host.reverse(id),
         Op::Reset => host.reset(id),
         Op::Play => host.set_running(id, true),
@@ -471,6 +504,33 @@ pub fn execute<H: Host>(host: &mut H, i: &Program) {
 fn compound_short_circuit() {
     struct Probe(std::cell::RefCell<Vec<String>>);
     impl Host for Probe {
+        fn input_text(&self, _: &str) -> String {
+            unreachable!()
+        }
+        fn slider(&self, _: &str) -> u8 {
+            unreachable!()
+        }
+        fn set_slider(&mut self, _: &str, _: u8) {
+            unreachable!()
+        }
+        fn set_label(&mut self, _: &str, _: &str) {
+            unreachable!()
+        }
+        fn select_choice(&mut self, _: &str) {
+            unreachable!()
+        }
+        fn activate_scene(&mut self, _: &str) {
+            unreachable!()
+        }
+        fn video(&mut self, _: &str, _: TreeAction) {
+            unreachable!()
+        }
+        fn sound(&mut self, _: &str, _: bool) {
+            unreachable!()
+        }
+        fn control_tree(&mut self, _: &str, _: TreeAction) {
+            unreachable!()
+        }
         fn transform_value(&self, _: &str, _: TransformField) -> f64 {
             unreachable!()
         }

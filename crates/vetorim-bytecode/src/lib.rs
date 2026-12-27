@@ -3,6 +3,16 @@ use serde::{Deserialize, Serialize};
 /// Link-time controller output. Arrow names use the portable scene spelling.
 #[derive(Debug, Default)]
 pub struct ScriptBindings {
+    pub check_marks: std::collections::BTreeMap<String, String>,
+    pub inputs: std::collections::BTreeMap<String, String>,
+    pub sliders: std::collections::BTreeMap<String, String>,
+    pub combo_boxes: std::collections::BTreeMap<String, (String, String)>,
+    pub radio_groups: Vec<Vec<String>>,
+    pub labels: Vec<String>,
+    pub images: Vec<String>,
+    pub sounds: Vec<String>,
+    pub videos: Vec<String>,
+    pub scene_groups: Vec<String>,
     pub programs: std::collections::HashMap<String, Program>,
     pub arrows: std::collections::BTreeMap<String, &'static str>,
 }
@@ -434,6 +444,7 @@ pub enum Op {
         limit: u8,
     },
     Text(TextWrite),
+    Label(u8),
     TextLength(u8),
     Shift {
         x: Axis,
@@ -449,6 +460,9 @@ pub enum Op {
         slot: u8,
     },
     Alpha(Numeric),
+    ReadInput(u8),
+    ReadSlider(u8),
+    SetSlider(u8),
     ReadAlpha(u8),
     Numeric(Numeric),
     Indexed(Indexed),
@@ -456,6 +470,16 @@ pub enum Op {
         dx: i32,
         dy: i32,
     },
+    SelectChoice,
+    ActivateScene,
+    PlayVideo,
+    PauseVideo,
+    ResetVideo,
+    StartSound,
+    StopSound,
+    PlayTree,
+    PauseTree,
+    ResetTree,
     Play,
     Pause,
     Toggle,
@@ -571,9 +595,13 @@ impl<'de> Deserialize<'de> for Op {
                         Op::Repeat { span, field, limit }
                     }
                     Some("text") => Op::Text(map.next_value::<Object<TextWrite>>()?.0),
+                    Some("label") => Op::Label(map.next_value()?),
                     Some("textlength") => Op::TextLength(map.next_value()?),
                     Some("array") => Op::Array(map.next_value::<Object<ArrayOp>>()?.0),
                     Some("alpha") => Op::Alpha(map.next_value::<Object<Numeric>>()?.0),
+                    Some("readinput") => Op::ReadInput(map.next_value()?),
+                    Some("readslider") => Op::ReadSlider(map.next_value()?),
+                    Some("setslider") => Op::SetSlider(map.next_value()?),
                     Some("readalpha") => Op::ReadAlpha(map.next_value()?),
                     Some("transform") => {
                         let Transform { field, value } = map.next_value::<Object<Transform>>()?.0;
@@ -644,6 +672,16 @@ impl TryFrom<String> for Op {
     type Error = &'static str;
     fn try_from(value: String) -> Result<Self, Self::Error> {
         match value.as_str() {
+            "selectchoice" => Ok(Self::SelectChoice),
+            "activatescene" => Ok(Self::ActivateScene),
+            "playvideo" => Ok(Self::PlayVideo),
+            "pausevideo" => Ok(Self::PauseVideo),
+            "resetvideo" => Ok(Self::ResetVideo),
+            "startsound" => Ok(Self::StartSound),
+            "stopsound" => Ok(Self::StopSound),
+            "playtree" => Ok(Self::PlayTree),
+            "pausetree" => Ok(Self::PauseTree),
+            "resettree" => Ok(Self::ResetTree),
             "settrue" => Ok(Self::SetTrue),
             "setfalse" => Ok(Self::SetFalse),
             "increment" => Ok(Self::Increment),
@@ -949,6 +987,18 @@ struct EncodedProgram {
         deserialize_with = "read_interval"
     )]
     every_ms: u32,
+    #[serde(
+        default,
+        skip_serializing_if = "zero_mask",
+        deserialize_with = "read_interval"
+    )]
+    at_frame: u32,
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "read_label"
+    )]
+    frame_label: Option<String>,
     op: Op,
     target: String,
     #[serde(
@@ -1019,6 +1069,9 @@ pub struct Storage {
 }
 fn read_texts<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Vec<TextField>, D::Error> {
     Vec::<Object<TextField>>::deserialize(d).map(|v| v.into_iter().map(|item| item.0).collect())
+}
+fn read_label<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Option<String>, D::Error> {
+    String::deserialize(d).map(Some)
 }
 fn read_interval<'de, D: serde::Deserializer<'de>>(d: D) -> Result<u32, D::Error> {
     std::num::NonZeroU32::deserialize(d).map(|v| v.get())
@@ -1136,6 +1189,7 @@ impl Program {
             }) => mask_ok(mask, true) && number_source_ok(slot, read),
             Op::Array(ArrayOp::Take { .. }) => !protected && !protected_number,
             Op::Array(ArrayOp::Reverse { mask, number }) => mask_ok(mask, number),
+            Op::ReadSlider(slot) => readable(slot, ints | lengths),
             Op::ReadTransform { slot, .. }
             | Op::ReadPosition { slot, .. }
             | Op::ReadAlpha(slot) => readable(slot, nums),
@@ -1302,6 +1356,8 @@ impl Program {
         });
         EncodedProgram {
             every_ms: 0,
+            at_frame: 0,
+            frame_label: None,
             texts,
             literals,
             op: first.op,
@@ -1413,6 +1469,7 @@ impl Program {
                 let (body, id) = calls.next().ok_or("Loop extends beyond its branch")?;
                 let changes_cursor = match body {
                     Op::Repeat { .. } => return Err("Nested loops are unsupported".into()),
+                    Op::ReadSlider(slot) => usize::from(slot) == cursor,
                     Op::Indexed(a) if a.write != 0 => a.write & (1 << cursor) != 0,
                     Op::Numeric(n) if n.write != 0 => false,
                     Op::Array(
@@ -1436,6 +1493,26 @@ impl Program {
     pub const FRAME_MS: u32 = 20;
     pub fn interval(&self) -> Option<u32> {
         (self.0.every_ms != 0).then_some(self.0.every_ms)
+    }
+    pub fn frame_label(&self) -> Option<&str> {
+        self.0.frame_label.as_deref()
+    }
+    pub fn labeled(mut self, label: String) -> Result<Self, String> {
+        self.0.frame_label = Some(label);
+        self.0.try_into()
+    }
+    pub fn frame_time(&self) -> Option<u64> {
+        (self.0.at_frame != 0).then_some(u64::from(self.0.at_frame) * u64::from(Self::FRAME_MS))
+    }
+    pub fn is_timed(&self) -> bool {
+        self.interval().is_some() || self.frame_time().is_some()
+    }
+    pub fn on_frame(mut self, frame: u32) -> Result<Self, String> {
+        if frame == 0 {
+            return Err("Expected a positive scene frame".into());
+        }
+        self.0.at_frame = frame;
+        self.0.try_into()
     }
     pub fn scheduled(mut self, ms: u32) -> Result<Self, String> {
         if ms == 0 {
@@ -1474,6 +1551,23 @@ impl TryFrom<EncodedProgram> for Program {
             return Err("maximum 16 instructions per click".into());
         }
         let p = Self(value);
+        if let Some(label) = p.frame_label()
+            && (p.frame_time().is_none()
+                || label.len() > 24
+                || !label.starts_with(|c: char| c.is_ascii_alphabetic())
+                || !label
+                    .bytes()
+                    .all(|c| c.is_ascii_alphanumeric() || c == b'_'))
+        {
+            return Err("Expected a frame label of 1 to 24 ASCII letters, digits or underscores starting with a letter".into());
+        }
+        if p.frame_time().is_some()
+            && (p.0.at_frame > 180000 || p.interval().is_some() || p.is_collect())
+        {
+            return Err(
+                "Expected a single non-collection frame event at frame 1 through 180000".into(),
+            );
+        }
         if let Some(ms) = p.interval()
             && (ms > 60000 || !ms.is_multiple_of(Self::FRAME_MS) || p.is_collect())
         {
@@ -1594,6 +1688,16 @@ impl TryFrom<EncodedProgram> for Program {
                             } =>
                 {
                     return Err("Invalid String write".into());
+                }
+                Op::ReadInput(slot) if usize::from(slot) >= p.texts().len() => {
+                    return Err("Invalid input destination".into());
+                }
+                Op::ReadSlider(slot) if usize::from(slot) >= p.counters().len() => {
+                    return Err("Invalid slider destination".into());
+                }
+                Op::SetSlider(value) if value > 100 => return Err("Invalid slider value".into()),
+                Op::Label(slot) if usize::from(slot) >= p.literals().len() => {
+                    return Err("Invalid label literal".into());
                 }
                 Op::TextLength(slot) if usize::from(slot) >= p.texts().len() => {
                     return Err("Invalid String length".into());

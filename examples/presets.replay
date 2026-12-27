@@ -1,0 +1,35 @@
+visible slowDot true
+visible fastDot false
+visible dayDot true
+visible nightDot false
+click 170 300
+visible slowDot false
+visible fastDot true
+click 170 300
+press right
+counter changes 1
+press down
+visible dayDot false
+visible nightDot true
+visible fastDot true
+counter changes 2
+press left
+click 150 400
+press right
+click 170 300
+visible slowDot true
+visible fastDot false
+counter changes 3
+press up
+visible dayDot true
+visible nightDot false
+click 150 400
+press right
+press down
+counter changes 6
+restart
+visible slowDot true
+visible fastDot false
+visible dayDot true
+visible nightDot false
+counter changes 0

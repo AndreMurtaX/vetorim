@@ -1,0 +1,20 @@
+pixel 394 270 F77560
+pixel 450 270 294556
+press right
+advance 199
+pixel 394 270 F77560
+advance 1
+pixel 394 270 294556
+pixel 450 270 F9B958
+press left
+advance 330
+pixel 450 270 F9B958
+press right
+advance 200
+pixel 506 270 58D6BD
+advance 200
+pixel 394 270 F77560
+advance 200
+press down
+pixel 394 270 F77560
+pixel 506 270 294556

@@ -1,0 +1,30 @@
+public class Switchboard {
+    public var power:Label;
+    public var status:Label;
+    public var panel:Sprite;
+    public var hits:int = 0;
+    public var misses:int = 0;
+
+    public function Switchboard() {
+        power.addEventListener(MouseEvent.CLICK, turnOn);
+        panel.addEventListener(MouseEvent.CLICK, miss);
+        status.addEventListener(MouseEvent.CLICK, turnOff);
+        power.bindKey(Keyboard.RIGHT);
+        status.bindKey(Keyboard.LEFT);
+    }
+
+    private function turnOn(event:MouseEvent):void {
+        power.text = "I";
+        status.text = "ON";
+        hits++;
+    }
+
+    private function turnOff(event:MouseEvent):void {
+        power.text = "O";
+        status.text = "OFF";
+    }
+
+    private function miss(event:MouseEvent):void {
+        misses++;
+    }
+}

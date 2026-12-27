@@ -1,0 +1,15 @@
+pixel 140 190 FFDE86
+pixel 100 250 49334F
+pixel 475 475 324662
+advance 500
+pixel 340 190 FFDE86
+press right
+pixel 140 190 6BE2E7
+pixel 340 190 10335A
+advance 500
+pixel 240 190 6BE2E7
+press left
+pixel 340 190 FFDE86
+pixel 240 190 49334F
+restart
+pixel 140 190 FFDE86

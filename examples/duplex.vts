@@ -1,0 +1,45 @@
+public class Duplex {
+    public var west:Sprite;
+    public var westPlay:Sprite;
+    public var westPause:Sprite;
+    public var westReset:Sprite;
+    public var east:Sprite;
+    public var eastPlay:Sprite;
+    public var eastPause:Sprite;
+    public var eastReset:Sprite;
+
+    public function Duplex() {
+        westPlay.addEventListener(MouseEvent.CLICK, onWestPlay);
+        westPlay.bindKey(Keyboard.LEFT);
+        westPause.addEventListener(MouseEvent.CLICK, onWestPause);
+        westReset.addEventListener(MouseEvent.CLICK, onWestReset);
+        eastPlay.addEventListener(MouseEvent.CLICK, onEastPlay);
+        eastPlay.bindKey(Keyboard.RIGHT);
+        eastPause.addEventListener(MouseEvent.CLICK, onEastPause);
+        eastReset.addEventListener(MouseEvent.CLICK, onEastReset);
+    }
+
+    private function onWestPlay(event:MouseEvent):void {
+        west.playTree();
+    }
+
+    private function onWestPause(event:MouseEvent):void {
+        west.pauseTree();
+    }
+
+    private function onWestReset(event:MouseEvent):void {
+        west.resetTree();
+    }
+
+    private function onEastPlay(event:MouseEvent):void {
+        east.playTree();
+    }
+
+    private function onEastPause(event:MouseEvent):void {
+        east.pauseTree();
+    }
+
+    private function onEastReset(event:MouseEvent):void {
+        east.resetTree();
+    }
+}

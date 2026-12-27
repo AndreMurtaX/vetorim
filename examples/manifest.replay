@@ -1,0 +1,45 @@
+click 195 170
+type R_SX
+backspace
+press left
+submit
+counter pilotSize 3
+counter submissions 1
+click 195 285
+type ABCDEFGHIJKLMNO
+submit
+counter crewSize 12
+counter confirmed 1
+click 195 170
+submit
+counter pilotSize 3
+counter submissions 2
+click 195 285
+backspace
+escape
+counter confirmed 1
+click 195 285
+submit
+counter crewSize 11
+press left
+click 195 170
+press left
+click 195 170
+type 1
+submit
+counter pilotSize 4
+counter submissions 3
+click 195 170
+type Z
+restart
+counter pilotSize 0
+counter crewSize 0
+counter submissions 0
+click 195 170
+type RSE
+backspace
+backspace
+backspace
+submit
+counter pilotSize 0
+counter submissions 1

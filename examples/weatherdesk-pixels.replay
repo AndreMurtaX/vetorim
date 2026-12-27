@@ -1,0 +1,18 @@
+pixel 145 170 295066
+pixel 533 170 295066
+pixel 130 360 14283C
+press left
+pixel 130 360 234358
+press up
+pixel 130 360 14283C
+pixel 145 170 66D9C2
+press right
+press down
+pixel 533 170 66D9C2
+pixel 145 170 66D9C2
+press left
+pixel 145 170 66D9C2
+click 130 270
+pixel 145 170 295066
+restart
+pixel 533 170 295066

@@ -1,0 +1,13 @@
+counter bursts 0
+click 285 260
+counter bursts 1
+press right
+counter bursts 2
+click 610 260
+counter bursts 2
+press right
+counter bursts 3
+press left
+counter bursts 3
+restart
+counter bursts 0

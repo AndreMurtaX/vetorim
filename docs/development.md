@@ -1,15 +1,15 @@
 # Vetorim | Development log
 
-Maintainer action — None required. VS67 browser evidence remains independent.  
+Maintainer action — Connect GitHub for remote automation. No terminal commands requested.  
 Desktop priority — Windows first, then native macOS, Debian and Ubuntu checks. Mobile deferred.  
-Current work — VS117 Symbol playback controls.  
-Next — Inspect group playback and add explicit control of internal motion clocks. VS67 remains independent.  
-Last approval — VS116 Track key navigation.  
+Current work — VS140 orchestration approved locally. VS67 remains blocked on browser launch.  
+Next — Verify remote main and source inventory before enabling the public workflow. Review both real browser reports.  
+Last approval — VS140 automated Windows browser checks.  
 Workspace Studio — target/debug/vetorim-studio.exe. The portable VS66 copy predates VS68 and later language work.
-Latest approved Windows kit — target/VetorimPreview-P44/START.md.  
-VS116 functional review — APPROVED. Integrity review — APPROVED. VS67 acceptance pending.  
-Latest workspace verification — 414 quick tests and 348 assertions from 23 retrieved workflows, build, formatting, Clippy, package graph and retrieval corpus passed.  
-Previous public baseline — [145a783](https://github.com/AndreMurtaX/vetorim/commit/145a78324530fd53d68c48035aebf1c2a3110355) through VS98. VS116 is the next publication snapshot.
+Latest approved Windows kit — target/VS138-bf39f62b6ea64e5297aee90592bc394d/START.md.  
+VS140 functional review — APPROVED. Integrity review — APPROVED. VS67 acceptance pending.  
+Latest workspace verification — 439 quick tests and 348 assertions from 23 retrieved workflows, build, formatting, Clippy, package graph and retrieval corpus passed.  
+Public baseline — [d714877](https://github.com/AndreMurtaX/vetorim/commit/d7148771192aef76cb75ddf7a70e81ba20fcc3fb) through VS116. Later changes are local.
 
 ## Protocol
 
@@ -1816,3 +1816,207 @@ VS116 functional and integrity reviews APPROVED. Four focused tests including GP
 Before editing, inspect existing component and group semantics. Provide explicit playback control for an instance hierarchy with multiple internal motion clocks. Keep ordinary single-track calls unchanged. Test two independent instances, nested children, paused and static layers, unknown targets, restart and controller linking. Require equivalent Studio preview, Player and simulated web results plus both reviews.
 
 The maintainer authorized ongoing publication of approved updates to the public main branch. The VS116 snapshot excludes the in-progress VS117 implementation.
+
+Published VS116 on 2026-12-26. The 373-file publication clone passed all six checks including 414 quick tests. Git Extensions pushed 145a783 to d714877 on main without force after terminal DNS resolution failed. Verified clean status and matching HEAD and origin/main. No recovery data or VS117 code was included.
+
+VS117 functional and integrity reviews APPROVED. A shared Cargo output directory initially reused the publication clone binaries and selected zero new tests. Rebuilt affected packages and confirmed both new tests executed. Use separate build directories for future clone checks. Duplex now requests linear easing explicitly to match its expected positions. Six checks with 416 quick tests, 177 records and 348 assertions passed. Player and simulated web passed 21 behavior checks and 10 pixel checks each. Template and web suites plus all three cross checks passed. Native Linux and manual desktop and browser execution of Duplex remain unverified.
+
+## VS118 - Scene frame scripts
+
+Before editing, support a one-shot Event.AT_FRAME handler on a non-button at a positive scene frame number on the 20 ms clock. Preserve periodic timers, event order, pause, restart and older projects. Avoid losing one-shot scripts during long advances beyond the periodic catch-up limit. Reject invalid frame indices and conflicting schedules. Check Studio, native Player, export and simulated web. Require both reviews.
+
+VS118 functional and integrity reviews APPROVED. Six checks passed with 417 quick tests, 178 records and 348 assertions across 23 workflows. Daybreak passed 22 checks in Studio, Player and simulated web, including long advances across two late cues. Template, Node web and all three cross checks passed. Real browser and manual desktop testing remain unverified. The Ubuntu 26.04 VM is registered. Local VirtualBox management returned access denied. No native Linux result claimed.
+
+## VS119 - Named scene frame cues
+
+Before editing, allow an optional unique label on a scene frame handler. Preserve labels through linked bytecode and web export. Let Studio preview navigate labeled frames in chronological order with a visible name and replay through the cue. Verify invalid, duplicate and missing labels, simultaneous cues, pause, restart, scene limits, undo isolation and compatibility with unnamed events. Require both reviews.
+
+VS119 first review. Integrity APPROVED. Functional REJECTED because eight simultaneous maximum-length labels exceeded the status area. Give each its own stop in layer order. Add coverage of all eight names forward and backward. Also fixed the menu binding test and kept menu actions separate from design layer ordering. Refreshed stale build inputs after detecting a renderer from the prior publication clone.
+
+VS119 functional and integrity reviews APPROVED after correction. Four focused tests, 419 quick tests, all six checks, 179 records and 348 assertions across 23 workflows passed. The maximum-length regression accounts for the Studio VTS prefix and checks that all eight handlers execute. Both Mac targets and Linux x64 passed compile checks. Templates and Node web passed. Manual desktop and real browser checks remain unverified. Plan headless testing on the Ubuntu guest without requiring graphics.
+
+## VS120 - Named scene groups
+
+Before editing, support a set of explicitly named top-level scene groups and a script operation to switch which one is active. Keep shared layers visible and preserve ordinary groups. Verify single active scene, invalid references, hidden input, independent clock behavior, restart, serialization and parity between Studio, Player and simulated web. Require both reviews.
+
+Ubuntu 26.04 x86-64 passed the VS119 headless native run with Rust 1.99.1 on 2026-12-26. Verified the archive input fingerprint and all 27 replay counts (268 assertions) alongside 383 native tests. No graphics or interactive checks. Debian remains pending.
+
+VS120 functional and integrity reviews APPROVED. Studio rejects reserved scene metadata in source drawings to protect design indices. Outpost passed 26 logical assertions and 10 pixel checks on Windows Vulkan and simulated web. All six checks passed with 420 quick tests, 180 records and 348 assertions across 23 workflows. Templates, Node and both macOS and Linux x64 compile checks passed. Real browser and manual desktop interaction remain unverified. Native headless results cover VS119 on Ubuntu and VS114 on Apple Silicon.
+
+## VS121 - Scripted vector labels
+
+Before editing, bind Label to vector text and allow a handler to assign a supported text literal. Verify geometry, hit testing, restart, independent labels and equivalent native and web playback. Reject invalid glyphs and incompatible targets. Require both reviews.
+
+VS121 functional and integrity reviews APPROVED. Switchboard passed nine behavior checks in Studio, Player and Node and nine pixel samples on Vulkan and simulated web. All six checks passed with 421 quick tests, 181 records and 348 assertions across 23 retrieved workflows. Templates, Node and three desktop cross checks passed. Label accepts constant text within the vector alphabet. Manual desktop and real browser interaction remain unverified.
+
+## VS122 - Reusable CheckBox controls
+
+Before editing, provide a reusable CheckBox with a visible mark and typed checked state. Verify two independent controls, pointer and keyboard activation, disabled input, restart and invalid bindings. Check Studio, Player and web output and require both reviews.
+
+VS122 functional and integrity reviews APPROVED. Overlays passed 20 checks in Studio, Player and Node and eight pixel checks on Vulkan and simulated web. Shared handlers, disabled input, independent state, reset and invalid bindings passed. All six checks passed with 422 quick tests, 182 records and 348 assertions across 23 retrieved workflows. Templates, Node and three desktop cross checks passed. Manual desktop and real browser interaction remain unverified.
+
+## VS123 - RadioButton selection groups
+
+Before editing, support typed RadioButton choices with one selected mark per group. Verify two independent groups, repeated selection, pointer, keyboard, disabled input, initial state, restart and malformed bindings. Check Studio, Player and exported web behavior and require both reviews.
+
+VS123 functional and integrity reviews APPROVED. Presets passed 22 behavior checks in Studio, Player and Node and ten pixel checks on Vulkan and simulated web. All three desktop cross checks, templates and Node passed. Cargo exited 101 during the first retrieval build. The cause was not established. The isolated retrieval check and the full rerun passed without source changes. Six checks, 423 quick tests, 183 records and 348 assertions across 23 workflows passed. Manual desktop and real browser interaction remain unverified.
+
+## VS124 - ComboBox selection
+
+Before editing, support a typed ComboBox with a collapsible option list and a selected caption. Verify pointer and keyboard, hidden options, reopening, restart, independent controls and invalid bindings. Check Studio, Player and web parity and require both reviews.
+
+VS124 functional review REJECTED the accepted layer order when an opaque header covered its caption. Integrity review APPROVED. The linker now requires the caption after the header and a Studio regression swaps those two layers. Repeat validation and both reviews.
+
+VS124 functional and integrity reviews APPROVED after the caption order correction. Studio, Player and simulated web passed 21 behavior checks, with 11 pixel checks on Vulkan and simulated web. All six checks, 424 quick tests, 184 records, 348 assertions across 23 workflows, templates, Node and three cross checks passed. Controllers supply constant captions. Manual desktop and real browser interaction remain unverified.
+
+## VS125 - Horizontal Slider controls
+
+Before editing, provide typed horizontal Slider controls with bounded values, movable thumbs and script access. Check independent controls, track input, bounds, disabled input, restart and malformed bindings in Studio, Player and web. Require both reviews.
+
+VS124 passed on Ubuntu 26.04 x86-64 with Rust 1.99.1 on 2026-12-26. The maintainer launched the transfer and headless validation from Windows. Verified the archive checksum, returned input fingerprint, 388 native tests and 268 assertions in 27 replays. Linux graphics and manual interaction remain unverified.
+
+VS125 Mixer logic passed but the first Vulkan check after a drag sampled the previous frame. Added drag to the replay pixel cache invalidation list. The regression samples the old and new thumb positions.
+
+Linux Player previously subscribed only to button presses. Enabled motion and release events in both desktop hosts and extended the Linux pointer regression. Native Linux window interaction remains unverified.
+
+VS125 functional and integrity reviews REJECTED a drag that resumed on web after a disabled move. Integrity review also identified a ReadSlider destination that could overwrite a loop cursor. Cancel captured drags on disabled or hidden movement in both hosts. Reject writes via cursor slots in both branches. Add native and simulated pointer regressions and positive and negative bytecode cases.
+
+VS125 functional and integrity reviews APPROVED after both fixes. Mixer passed 19 behavior checks in Studio, Player and simulated web plus ten pixel checks on Vulkan and simulated web. Both hosts cancel a disabled drag. Loop tests reject slider cursor writes in primary and alternate branches. All six checks passed with 425 quick tests, 185 records and 348 assertions across 23 workflows. Templates, Node and three desktop cross checks passed. Manual desktop, Linux graphical interaction and real browser behavior remain unverified.
+
+## VS126 - TextInput editing
+
+Before editing, support focused single-line input with the vector alphabet, visible updates, bounded editing, deletion, commit and typed String access. Check independent fields, shortcut isolation, disabled input and reset. Verify Studio, Player and web parity and require both reviews.
+
+VS126 the initial focus pixel was sampled on the blank first row of the plus glyph. Moved the probe to its vertical stroke. The Player replay restart command now resets independently of the focused R key. Added focused restart checks.
+
+VS126 functional review REJECTED two input discrepancies. A consumed R or Space could skip an untimed Player interval. The web host could keep focus when a timed handler disabled and immediately restored a field. Count only actual transport actions and check focus after individual state changes. Added Player, Studio and Node regressions.
+
+VS126 integrity review REJECTED control-modified keys reaching focused fields and the focus issue above. Filter extra modifiers in Windows and Linux keyboard handling, with Windows Ctrl+S and Ctrl+Enter regressions.
+
+VS126 functional and integrity reviews APPROVED after focus, timing and modifier fixes. Manifest passed 15 behavior checks and ten pixel samples on Windows Vulkan and simulated web. Focused regressions and all six checks passed with 427 quick tests, 186 records and 348 assertions across 23 workflows. Templates, Node and three desktop cross checks passed. TextInput supports 12 alphanumeric characters including spaces and normalizes letters to uppercase. Manual desktop and real browser behavior remain unverified.
+
+## VS127 - Image import and playback
+
+Before editing, enable importing a small bitmap into an editable drawing and controlling the Image as a unit. Preserve colors, orientation, position and input through Studio, Player and exported web. Test malformed data, size and output limits and verify playback without external files. Require both reviews.
+
+VS127 functional review REJECTED the shared extension check. A shadowed variable compared each extension with itself. Compare against the requested format and reject valid BMP and SVG content renamed to .txt without writing output. Clippy also requested typed chunks in the orientation test.
+
+VS127 integrity review independently REJECTED the same extension regression. Exercise both extensions with a pending redo and assert the drawing, undo and redo state remain intact.
+
+VS127 functional and integrity reviews APPROVED after the extension fix. Lagoon passed ten behavior checks and eleven color samples in Windows Vulkan and simulated web playback. The four focused tests, all six technical checks, 431 quick tests, 187 records, 348 assertions across 23 workflows, templates, Node and three desktop cross checks passed. Windows picker interaction and real-browser behavior remain unverified. Only opaque 24-bit BMP icons up to 64 pixels per side and within the scene object budget are supported.
+
+## VS128 - Audio cues
+
+Before editing, add a typed Audio control for short, embedded sound effects. Play, retrigger and stop through script in Studio preview, Player and V06 web playback. Clear playback on restart and preview exit. Bound and validate audio data, keep headless tests silent and verify cue routing and exported content independently of audio hardware. Preserve old projects. Distinguish device evidence from simulated playback and require both reviews.
+
+VS128 functional and integrity reviews APPROVED. Airlock passed seven behavior checks and six color samples on Windows Vulkan and simulated web. The exported native file and Web Audio mock matched all 3200 original samples. The mock checked retrigger, stop and restart. Studio and Player covered silent command routing and preview exit. All six checks passed with 435 quick tests, 188 records and 348 assertions across 23 workflows. Templates, Node and three desktop cross checks passed. Device output and real browser playback remain unverified. Desktop sound output is Windows-only and clips share one channel.
+
+## VS129 - Video playback
+
+Before editing, import an ordered sequence of small BMP frames into an editable drawing as a silent, self-contained Video. Provide typed play, pause and reset controls. Verify first frame, timing boundaries, looping, hit routing, pause, restart and playback without external files in Studio, Player and V06 export. Reject malformed or mismatched frames and excessive output without replacing files. Document limits, including the lack of compressed video decoding. Require both reviews.
+
+VS129 functional review REJECTED video-only input ordering. At 199 ms a pause arriving with 1 ms of elapsed time froze the previous frame on desktop. Include video clocks in advance_before_input and test both play and pause boundaries through Studio and Player updates.
+
+VS129 integrity review APPROVED the initial revision. The updated revision adds the matching 199 + 1 ms keyboard case to the Node host. Repeat both reviews after checks.
+
+VS129 functional and integrity reviews APPROVED after the same-update input fix. Scanline passed 19 behavior checks and ten pixel samples in Windows Vulkan and simulated web playback. Studio, Player and Node covered the 199 + 1 ms boundary. Import checks covered mismatched or malformed frames, overflow, exclusive destination creation and independent playback. All six checks passed with 438 quick tests, 189 records and 348 assertions across 23 workflows. Templates, Node and three desktop cross checks passed. Video is a silent BMP sequence. No compressed video decoding, manual desktop or real-browser verification is claimed.
+
+## VS130 - Five-workflow acceptance
+
+Before editing, verify the current source inventory with a clean build and standalone playback. Give users a short English entry point for each of the five approved areas, with working examples, script controls, export steps, practical limits and links. Check the examples against the current Studio, Player and simulated web evidence. Separate proposals, real device results and host simulations. Require both independent reviewers to assess the five workflows. VS67 remains independent.
+
+VS130 cold build initially failed before compilation. Cargo interpreted a brace-delimited temporary directory name as a build-dir variable. Use a unique temporary subdirectory in target when the system temporary path contains braces. Keep the existing separate build outputs and preserve other target contents.
+
+VS130 functional and integrity reviews APPROVED. The fresh offline Windows build took 32 seconds. All five bundled exports matched. The relocated standalone Player passed Catch and Signal. The expanded workflow suite built 29 Studio projects covering six scripting, two display, six drawing, six timeline and nine component examples. Player and the Node simulation each passed 461 behavior assertions. Source drawings and controllers were unchanged. Separate Windows GPU replays passed 209 assertions across 22 pixel scripts. All six workspace checks passed, including 438 quick tests, 190 retrieval records and 348 assertions across 23 retrieved examples. The source inventory included 431 files. Local guide links resolved. See [the five workflows](workflows.md).
+
+This concludes the five approved areas at preview scope. No public update or portable kit replacement. VS67 remains open. There is no new manual desktop, real-browser, speaker or native macOS/Linux evidence for this revision. Structured collections remain a proposal. For Vane, click the blade and use Shift+P to select the hub before opening the transform handles.
+
+## VS131 - Ubuntu verification from Windows
+
+Before editing, provide one explicit command to stage only the source inventory, transfer over an existing verified SSH alias, validate the archive, run the headless native suite and return a fingerprint-checked report to Windows. Preserve existing files, limit execution time, and expose progress in Status.cmd. Let the maintainer opt into a read-only Codex CLI summary on the VM. Tests must decide the result even when the assistant fails. Exercise digest mismatch, failed SSH, mismatched reports, stale inputs, and optional analysis offline. No scheduled service, credential handling, GPU requirement or security changes. Require both independent reviews. Record real Ubuntu verification only after receiving the new report.
+
+VS131 functional review REJECTED a collision between the new dashboard key and target/ubuntu.json. Use ubuntu-ssh for the dashboard. Validate the actual remote report argument with native.validate_path and an isolated target in the regression fixture.
+
+VS131 integrity review independently REJECTED the same dashboard collision. Both the Ubuntu runner and native report contract tests passed with separate output paths.
+
+VS131 functional and integrity reviews APPROVED after dashboard separation. Seven offline Ubuntu tests, five native contract tests, all six workspace checks, 438 quick tests, 190 retrieval records and 348 replay assertions passed. No live Ubuntu or Codex execution claimed.
+
+## VS132 - Parallel Mac and Ubuntu checks
+
+Before editing, extend the explicit runner to send the same snapshot to Ubuntu and an optional Apple Silicon Mac. Keep separate reports, progress and error handling, with optional analysis only on Ubuntu. Test host mismatches, capture of a successful peer when one fails and unchanged Ubuntu-only behavior. Run native Windows checks and require both reviews. Actual remote checks depend on the maintainer's PowerShell SSH access.
+
+VS132 first fixture expected the fetch flag last. The target triple is now last. Assert the complete fetch and host pair to cover both values.
+
+VS132 functional and integrity reviews APPROVED. Eight offline automation tests and all six workspace checks passed. Native Windows x64 passed 438 tests and 268 replay assertions. The two remote systems remain unverified for this revision. SSH connection attempts from the managed session failed before authentication. Use the trusted PowerShell session to start the on-demand checks. Only the Ubuntu host runs optional Codex analysis.
+
+VS132 live evidence on 2026-12-26 supersedes the pending remote status above. The maintainer launched both remote checks from PowerShell. The 433-file pre-update ZIP matched SHA-256 8d2f2b934b4140fd633d50a582214f4e01a24ebe41ff935723ac746c3c85ac92. Windows x64 (438), Ubuntu 26.04 x86-64 (402) and macOS 27.3.1 arm64 (401) shared native input fingerprint 5d65070e13bd309f5f1a077d71368ab8a44da97d1e453336f0da6f11cad9e6df. All three replay maps exactly matched the 27 expected scenarios and 268 assertions. The Ubuntu CLI summary agreed. No graphics or visible interaction evidence was collected in these runs.
+
+## VS133 - Metal offscreen stage
+
+Before editing, enable wgpu Metal on macOS for the shared stage, Player replay and Studio capture. Require explicit Metal adapter evidence in opt-in native checks, reject missing suites or incorrect backends and keep default host checks headless. Reuse the lockfile and preserve Windows and Linux behavior. Test dependency resolution, cross-target compilation, Windows pixel regressions, report validation and the remote launch contract. Separate native Mac evidence from static checks. Require both independent reviews before window work.
+
+VS133 functional and integrity reviews APPROVED for the offscreen source. The maintainer populated the Windows Cargo cache. The lock adds Apple dependencies without upgrading prior versions. Initial capture tests omitted the first output on Mac. They now inject a destination. All 34 Python tests and six workspace checks passed. Locked all-target checks passed on Apple Silicon, Intel Mac and Linux x86-64. Windows native passed 438 tests and 268 replay assertions with discrete Vulkan evidence in all three graphics suites. Input fingerprint 769fcde93a48caf1cee608db30aa8204cab095ff95e5480b466fb9a2d730352d. Native Metal requires the maintainer's SSH session. No window or native Mac claim.
+
+## VS134 - AppKit desktop host
+
+Before editing, add a fixed-size main-thread AppKit window for Player and Studio, presenting cached Metal stage pixels with separate editor guides and status. Share input semantics, support keyboard and pointer actions, suspend timing on minimize and guard unsaved close. Use numbered Studio captures and the portable source browser. Test translations without a display, cross-check both Mac targets and Linux, run Windows regression checks and seek two independent reviews. Keep native visual checks separate.
+
+VS134 first reviews REJECTED. AppKit retains Shift in charactersIgnoringModifiers, which could hide digit commands. Resolve characters with empty modifiers first and test the shared shifted digits. The fresh bitmap also needed initialization before any Rust byte references. Write four-byte pixels directly into checked AppKit storage. Repeat both reviews.
+
+VS134 functional and integrity repeat reviews APPROVED. All six local checks passed. Windows native recorded 439 passing tests and 268 replay assertions, plus three discrete Vulkan suites before the Mac corrections. After the corrections, locked Clippy with warnings denied passed both Mac targets and Linux x86-64. The focused shortcut regression passed on Windows. Cargo offline resolution initially selected a yanked transitive version. Merging only the six new packages from an isolated Cargo lock preserved all prior versions. Native AppKit execution remains pending.
+
+## VS135 - Hidden AppKit checks
+
+Before editing, run both applications in isolated main-thread window checks from the opt-in Mac graphics suite. Require a hidden AppKit window, Metal stage image, status and close delegate evidence. Reject missing or duplicate host markers, preserve headless checks and distinguish visible interaction. Verify cross builds, offline fixtures and the Windows native report before independent reviews.
+
+VS135 functional and integrity reviews APPROVED for source. The hidden host uses accessory activation, retains a hidden window and requires the close delegate. The Python suite passed 34 tests and all six workspace checks passed. After the final activation change, locked all-target Clippy passed with warnings denied for both Mac targets and GNU/Linux x64. Windows native passed 439 tests, 268 replay assertions and three discrete Vulkan suites on input fingerprint ddc3eab156bc09f87e780670b6b6c58472bc0da9c5a4990de60b1a24fab1a74e. The SSH session available to the maintainer is needed for the Mac check in docs/platforms.md. Hold source inputs stable for comparison. Actual Metal, hidden AppKit execution and visible interaction remain unverified.
+
+VS135 native evidence on 2026-12-26 supersedes the pending status above. The Apple Silicon macOS 27.3.1 report with Rust 1.100.1 matched the Windows source fingerprint and all 27 expected replay counts (268 assertions). It passed 402 tests, reported integrated Metal hardware for render, Player and Studio and passed both hidden AppKit checks. Windows passed 439 tests with discrete Vulkan. Visible interaction and the packaged Mac kit remain unverified.
+
+## VS136 - Portable kit graphics verification
+
+Before editing, enable the optional graphical kit check on native Apple Silicon and Intel hosts. Require exactly one hardware Metal diagnostic for each of the 20 bundled pixel replays and two BMP captures. Preserve default headless runs, reject wrong architectures and incomplete or unsolicited evidence, and exercise a temporary kit via an explicit Mac-only SSH option. Verify offline fixtures, a real Windows kit and workspace checks. Require two independent reviews. Keep visible interaction and native Mac kit evidence separate.
+
+The first VS136 offline run detected an indentation error in the embedded SSH script. Headless jobs skipped execution and returned no report. Keep all modes within the temporary checkout and run the isolated fixture for Ubuntu, Mac Metal and Mac Metal with the kit.
+
+VS136 local evidence before review. Windows x64 with discrete Vulkan on the RTX 3080 passed the graphical kit in 104.4 seconds. The 411-file kit passed 20 bundled replays with 194 pixel probes among 229 assertions, two BMP captures and six deliberate pixel mismatch cases. The 36 offline Python tests include translated Python rejection. No native macOS kit result is claimed.
+
+VS136 functional and integrity reviews APPROVED. Six workspace checks passed, including 23 retrieved workflows and 348 assertions. The Windows kit was built before the final Mac-specific RAG text refresh. The report contract now distinguishes the metal_kit name lists from the graphics device records. The optional --mac-kit path uses the maintainer's trusted SSH session. Visible Mac input and native Mac kit execution remain separate checks.
+
+## VS137 - Portable kit handoff
+
+On resumption no local job was active. The panel rejected the approved VS136 directory because it recognized only legacy preview names. Restore the explicit Windows shortcut for VS numbers with a 32-character lowercase hexadecimal suffix, retain legacy names and reject malformed or ambiguous entries. Document a repeatable visible Controls test for Mac, including disabled input and restart. Keep automated results separate from human observations. Verify the dashboard, offline tests and workspace before both reviews.
+
+VS137 functional and integrity reviews APPROVED. Both reviews inspected the current Windows paths. All six checks passed, including 439 Rust tests and 348 retrieved assertions. All 36 Python tests passed. The visible Mac checklist awaits a desktop run.
+
+## VS138 - Controls input replay
+
+Verify the manual sequence in the generated starter, saved program and bundled launcher. Assert repeated input suppression, mixed mouse and keyboard resume, global pause isolation and reset. Reject an intentionally wrong counter. Replay restart bypasses the physical R key. Keep native report counts separate. Check the portable workflow, workspace and two independent reviews before staging an offline source transfer.
+
+VS138 functional and integrity reviews APPROVED. The fresh 412-file Windows kit passed without graphics, including all three mixed input runs and both negative cases. All 36 Python tests and six workspace checks passed. Native input fingerprint a3fab55a7f4e00410f9fb22698c4110321cfb74cac3c21585b310c5b18e4bc42. The managed session received permission denied on Ubuntu SSH port 22 before authentication. Retry python -B tests/ubuntu.py --run from the trusted PowerShell session. Use docs/author-kit-macos.md on the Mac desktop. Keep this snapshot stable for comparison.
+
+VS138 transfer evidence. The verified 437-file target/Vetorim-VS138.zip predates this log update. SHA-256 0ce921272573f660ea78be1a068c442df5e0911f0c73d28b4f552fc871cf46f3. The clean offline extraction passed. The first Windows graphics run failed for an undetermined reason. The isolated graphics run and full repeat passed with discrete Vulkan in all three suites, 439 tests and 268 assertions in target/windows-vs138.json. The maintainer reached the relocated Ubuntu VM using its existing host key. It verified the same ZIP but lacked the wgpu-core-deps-apple index entry offline. Retry with --run --fetch. Documentation changes affect the archive hash but leave native inputs unchanged.
+
+VS138 Ubuntu verification complete. Both --fetch runs on Ubuntu 26.04 x86-64 passed 403 tests. Reports target/ubuntu-0872b10c65df49a4980a2e24a098b44a.json and target/ubuntu-9c89e4e6d7594cdcac7f2c33b866531b.json match the Windows input fingerprint and all 27 expected replay counts (268 assertions). The SSH snapshot 99ba840b72949ff19504beca1dc48c24b12a7fa3b6d9e0541ef0640922deca9a differed from the transfer ZIP only in this log. No Ubuntu graphics or visible interaction was tested. The temporary SSH address override did not change the saved alias.
+
+VS138 Mac kit evidence from the maintainer's terminal transcript. The native aarch64-apple-darwin build verified 408 files, 20 Metal launchers on Apple M1, two BMP captures and six intentional graphics failures. Controls passed its automated input checks. Rust warned of future incompatibility in block v0.1.6. The transcript does not verify a source fingerprint or physical input. Use the visible native input checklist in docs/author-kit-macos.md.
+
+VS138 manual acceptance on 2026-12-26. The maintainer reported that the visible Controls Player sequence requested in chat worked as expected on the Mac mini M1. The requested sequence covered mouse clicks, arrow keys, Space, R and window closure. This is a single manual confirmation without a screenshot or per-step telemetry. It does not establish visible Studio or Intel Mac behavior. Keep automated report fields unchanged. Reconcile the platform documentation with this evidence and check that the distinction survives review.
+
+First documentation review: functional REJECTED, integrity APPROVED. The original wording suggested the entire guide had been followed. The revised record excludes input during global pause and Left immediately before R from manual acceptance. Both remain logical replay cases only. No VS67 report was present in target.
+
+Corrected manual evidence record: functional APPROVED and integrity APPROVED. All six workspace checks passed. Native input fingerprint unchanged. No further Mac action is required for the requested sequence.
+
+## VS139 - Compare browser reports against one export set
+
+Before editing, preserve the VS67 collection path and single-report command. Allow repeated explicit report arguments to reuse one fresh six-case baseline. Require every report to match independently and withhold success output until all pass. Exercise different browser versions, a stale second export, invalid counts and missing input. Leave reports unchanged. Never infer browser execution or distinct browsers from comparison alone. Review the tooling separately from actual VS67 acceptance.
+
+VS139 functional and integrity reviews APPROVED. Seven offline report tests and all six workspace checks passed. An end-to-end CLI check accepted two temporary fixtures using different major versions and rejected a changed player.js digest in the second edited Tidepost record without printing a batch verdict. These were synthetic reports outside target. No VS67 browser acceptance is inferred. On receipt of real reports, compare the named files with repeated --verify-report options, check executable versions, inspect all six cases and require both VS67 reviews.
+
+## VS140 - Automated Windows browser checks
+
+The managed shell built the workspace. Chrome failed at Crashpad startup and Edge timed out before the first verdict. No browser report was generated. Build a dedicated Windows entry point for both browsers and a public main branch CI job. Require a locked build, independent attempts, fresh reports only, shared export verification and explicit failures. Preserve the single browser launcher and standard browser security. No background service, privileged execution or private runner billing. Test failure isolation, stale data exclusion and successful comparison. Both reviews must distinguish orchestration from VS67 evidence.
+
+VS140 first reviews both REJECTED. Cargo environment overrides could redirect the build while checks copied old binaries. The pair now sets an explicit target, directory and dev profile, passes that output directory into each fresh run and tests both overrides. The original single-browser path is unchanged.
+
+VS140 functional and integrity re-reviews APPROVED. All six workspace checks and nine web report tests passed. The 440-file source inventory includes the launcher, runner and workflow. A Windows run with both Cargo overrides still built and attempted both browsers. Chrome 159.0.8154.113 failed at Crashpad startup. Edge 159.0.4402.78 timed out at 15 seconds. No report was accepted. Git could not resolve github.com and the GitHub API was unreachable from the shell. No publication or Actions run occurred. The public main workflow still requires remote verification and a successful hosted run. No browser or machine security settings changed.

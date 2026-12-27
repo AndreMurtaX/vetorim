@@ -1,0 +1,49 @@
+public class Manifest {
+    public var pilot:TextInput;
+    public var crew:TextInput;
+    public var pilotCaption:Label;
+    public var crewCaption:Label;
+    public var lock:Button;
+    public var legend:Label;
+    private var pilotName:String = "";
+    private var crewName:String = "";
+    public var pilotSize:int = 0;
+    public var crewSize:int = 0;
+    public var submissions:int = 0;
+    public var confirmed:int = 0;
+
+    public function Manifest() {
+        pilot.bindText(pilotCaption);
+        crew.bindText(crewCaption);
+        pilot.addEventListener(Event.SUBMIT, savePilot);
+        crew.addEventListener(Event.SUBMIT, saveCrew);
+        lock.addEventListener(MouseEvent.CLICK, limitPilot);
+        lock.bindKey(Keyboard.LEFT);
+    }
+
+    private function savePilot(event:Event):void {
+        pilotName = event.currentTarget.text;
+        pilotSize = pilotName.length;
+        submissions++;
+    }
+
+    private function saveCrew(event:Event):void {
+        if (pilotName === "R S") {
+            crewName = crew.text;
+            crewSize = crewName.length;
+            confirmed++;
+        } else {
+            crewSize = 0;
+        }
+    }
+
+    private function limitPilot(event:MouseEvent):void {
+        if (pilot.enabled) {
+            pilot.enabled = false;
+            legend.text = "UNLOCK";
+        } else {
+            pilot.enabled = true;
+            legend.text = "LOCK PILOT";
+        }
+    }
+}

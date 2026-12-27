@@ -1,0 +1,54 @@
+public class WeatherDesk {
+    public var theme:ComboBox;
+    public var themeValue:Label;
+    public var themeList:Sprite;
+    public var sunRow:Button;
+    public var iceRow:Button;
+    public var wind:ComboBox;
+    public var windValue:Label;
+    public var windList:Sprite;
+    public var lowRow:Button;
+    public var highRow:Button;
+    public var themeChanges:int = 0;
+    public var windChanges:int = 0;
+
+    public function WeatherDesk() {
+        theme.bindList(themeList, themeValue);
+        wind.bindList(windList, windValue);
+        theme.addEventListener(MouseEvent.CLICK, toggleMenu);
+        wind.addEventListener(MouseEvent.CLICK, toggleMenu);
+        sunRow.addEventListener(MouseEvent.CLICK, pickSun);
+        iceRow.addEventListener(MouseEvent.CLICK, pickIce);
+        lowRow.addEventListener(MouseEvent.CLICK, pickLow);
+        highRow.addEventListener(MouseEvent.CLICK, pickHigh);
+        theme.bindKey(Keyboard.LEFT);
+        iceRow.bindKey(Keyboard.UP);
+        wind.bindKey(Keyboard.RIGHT);
+        highRow.bindKey(Keyboard.DOWN);
+    }
+
+    private function toggleMenu(event:MouseEvent):void {
+        event.currentTarget.expanded = !event.currentTarget.expanded;
+    }
+
+    private function pickSun(event:MouseEvent):void {
+        theme.choose("SUN");
+        themeChanges++;
+    }
+
+    private function pickIce(event:MouseEvent):void {
+        if (!theme.expanded) { return; }
+        theme.choose("ICE");
+        themeChanges++;
+    }
+
+    private function pickLow(event:MouseEvent):void {
+        wind.choose("LOW");
+        windChanges++;
+    }
+
+    private function pickHigh(event:MouseEvent):void {
+        wind.choose("HIGH");
+        windChanges++;
+    }
+}

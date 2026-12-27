@@ -1,0 +1,35 @@
+advance 500
+position westFast 130 171
+position westSlow 130 265
+position eastFast 630 171
+position eastSlow 580 265
+click 605 375
+press left
+advance 500
+position westFast 230 171
+position westSlow 180 265
+position eastFast 630 171
+position eastSlow 580 265
+click 205 375
+press right
+advance 500
+position westFast 230 171
+position westSlow 180 265
+position eastFast 730 171
+position eastSlow 630 265
+click 310 375
+advance 500
+position westFast 130 171
+position westSlow 130 265
+position eastFast 630 171
+position eastSlow 680 265
+click 710 375
+click 109 375
+advance 500
+position westFast 230 171
+position eastFast 530 171
+position eastSlow 530 265
+restart
+advance 500
+position westFast 130 171
+position eastSlow 580 265

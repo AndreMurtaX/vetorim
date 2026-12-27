@@ -11,7 +11,10 @@ import tempfile
 import time
 
 TARGET = Path(__file__).resolve().parents[1] / "target"
-TASKS = {"validation": "Workspace checks", "source-kit": "Source ZIP", "preview-kit": "Authoring kit", "native": "Native checks"}
+TASKS = {"validation": "Workspace checks", "source-kit": "Source ZIP", "preview-kit": "Authoring kit", "native": "Native checks", "ubuntu-ssh": "Ubuntu and optional Mac checks"}
+
+
+TASKS["browser-pair"] = "Chrome and Edge checks"
 
 
 def lock_file(stream, reader=False):

@@ -1,0 +1,153 @@
+{
+  "version": 1,
+  "background": "#071522",
+  "objects": [
+    {
+      "id": "panel",
+      "shape": "rect",
+      "pos": {
+        "x": 150,
+        "y": 50
+      },
+      "size": {
+        "x": 600,
+        "y": 440
+      },
+      "color": "#14283C"
+    },
+    {
+      "id": "title",
+      "shape": {
+        "text": "OVERLAYS"
+      },
+      "pos": {
+        "x": 210,
+        "y": 90
+      },
+      "size": {
+        "x": 235,
+        "y": 35
+      },
+      "color": "#DAE5ED"
+    },
+    {
+      "id": "grid",
+      "shape": "rect",
+      "pos": {
+        "x": 210,
+        "y": 165
+      },
+      "size": {
+        "x": 70,
+        "y": 70
+      },
+      "color": "#295066"
+    },
+    {
+      "id": "gridTick",
+      "shape": {
+        "text": "X"
+      },
+      "pos": {
+        "x": 10,
+        "y": 7
+      },
+      "size": {
+        "x": 50,
+        "y": 56
+      },
+      "color": "#66D9C2",
+      "parent": "grid"
+    },
+    {
+      "id": "gridName",
+      "shape": {
+        "text": "GRID"
+      },
+      "pos": {
+        "x": 100,
+        "y": 20
+      },
+      "size": {
+        "x": 96,
+        "y": 28
+      },
+      "color": "#DAE5ED",
+      "parent": "grid"
+    },
+    {
+      "id": "guides",
+      "shape": "rect",
+      "pos": {
+        "x": 210,
+        "y": 265
+      },
+      "size": {
+        "x": 70,
+        "y": 70
+      },
+      "color": "#295066"
+    },
+    {
+      "id": "guidesTick",
+      "shape": {
+        "text": "X"
+      },
+      "pos": {
+        "x": 10,
+        "y": 7
+      },
+      "size": {
+        "x": 50,
+        "y": 56
+      },
+      "color": "#66D9C2",
+      "parent": "guides"
+    },
+    {
+      "id": "guidesName",
+      "shape": {
+        "text": "GUIDES"
+      },
+      "pos": {
+        "x": 100,
+        "y": 20
+      },
+      "size": {
+        "x": 144,
+        "y": 28
+      },
+      "color": "#DAE5ED",
+      "parent": "guides"
+    },
+    {
+      "id": "lock",
+      "shape": "rect",
+      "pos": {
+        "x": 210,
+        "y": 380
+      },
+      "size": {
+        "x": 360,
+        "y": 65
+      },
+      "color": "#F4A261"
+    },
+    {
+      "id": "legend",
+      "shape": {
+        "text": "LOCK GRID"
+      },
+      "pos": {
+        "x": 35,
+        "y": 15
+      },
+      "size": {
+        "x": 260,
+        "y": 35
+      },
+      "color": "#14283C",
+      "parent": "lock"
+    }
+  ]
+}

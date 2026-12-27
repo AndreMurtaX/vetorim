@@ -41,7 +41,8 @@ def preview_paths(root, summary):
                if line.strip().startswith("Latest approved Windows kit")]
     if len(markers) != 1:
         return "Windows starter unavailable. Check the approved kit entry."
-    match = re.fullmatch(r"Latest approved Windows kit — target/(VetorimPreview-P(?:[1-9][0-9]*|35b))/START\.md\.", markers[0])
+    name = r"VetorimPreview-P(?:[1-9][0-9]*|35b)|VS[1-9][0-9]*-[0-9a-f]{32}"
+    match = re.fullmatch(rf"Latest approved Windows kit — target/({name})/START\.md\.", markers[0])
     if not match:
         return "Windows starter unavailable. Check the approved kit entry."
     kit = root / "target" / match[1]

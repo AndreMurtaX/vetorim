@@ -1,0 +1,15 @@
+position image1 324 144
+click 500 210
+counter hits 1
+position image1 604 144
+click 500 210
+counter hits 1
+click 620 380
+counter hits 2
+position image1 324 144
+press right
+position image1 604 144
+counter hits 3
+restart
+counter hits 0
+position image1 324 144

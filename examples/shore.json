@@ -1,0 +1,8 @@
+{
+  "version": 1,
+  "background": "#071522",
+  "objects": [
+    {"id":"frame","shape":"rect","pos":{"x":308,"y":128},"size":{"x":284,"y":284},"color":"#214059"},
+    {"id":"caption","shape":{"text":"LAGOON"},"pos":{"x":375,"y":445},"size":{"x":150,"y":30},"color":"#55CECA"}
+  ]
+}

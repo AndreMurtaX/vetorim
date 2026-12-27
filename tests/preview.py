@@ -5,6 +5,7 @@ from itertools import permutations
 import xml.etree.ElementTree as ET
 import json
 import platform
+import re
 from typing import NamedTuple
 from pathlib import Path
 import shutil
@@ -37,7 +38,7 @@ DATA = {
     "vplay": "balloon duet fireflies lake orbit",
     "recipe": "controls scoreboard starlock-board starlock sunvault tidepost beacon catch compass crosswind detour dusk fleet launch lilac pace recolor relay rename flyby reroute restart rewind rush signal skiff trio tandem tempo",
     "replay": ("swell rotor pulse marquee vane lamps swell-pixels rotor-pixels pulse-pixels marquee-pixels vane-pixels lamps-pixels drop drop-pixels capsule capsule-pixels prism prism-pixels glass glass-pixels harbor harbor-pixels flight-crew twin-drift pivot pivot-pixels fade fade-pixels local-position path-sum scaled-steps local-steps launch-state shuttle sun-clock speed-limit acceleration undo-steps trail palette-steps stride vector-step steps odometer carousel fractional inventory controls controls-pixels controls-state scoreboard scoreboard-pixels starlock starlock-pixels docking pilot pilot-pixels helm boarding boarding-pixels lantern eclipse eclipse-pixels capacity capacity-pixels hold hold-pixels bonus bonus-pixels dispatch dispatch-pixels airmail airmail-pixels tickets tickets-pixels flight flight-pixels mooring safety clearance sunvault sunvault-pixels tidepost tidepost-pixels balloon beacon beacon-pixels catch compass crosswind crosswind-pixels crosswind-svg detour duet dusk-pixels fireflies fireflies-pixels fleet fleet-pixels fleet-svg "
-               "launch orbit orbit-pixels pace pace-pixels relay rename flyby reroute restart rewind rewind-frame rush rush-frame rush-pixels signal skiff skiff-pixels trio trio-pixels trio-svg tandem tandem-pixels tandem-svg tempo rush-svg pace-svg skiff-svg"),
+               "controls-input launch orbit orbit-pixels pace pace-pixels relay rename flyby reroute restart rewind rewind-frame rush rush-frame rush-pixels signal skiff skiff-pixels trio trio-pixels trio-svg tandem tandem-pixels tandem-svg tempo rush-svg pace-svg skiff-svg"),
 }
 
 
@@ -55,13 +56,16 @@ class Layout(NamedTuple):
 
 
 def native_layout(system, compiler, machine=None, graphics=False):
+    if graphics and system == "darwin" and sys.platform == "darwin":
+        translated = subprocess.check_output(["/usr/sbin/sysctl", "-in", "sysctl.proc_translated"],
+                                             text=True, timeout=5).strip()
+        if translated == "1":
+            raise RuntimeError("Metal verification requires native Python without Rosetta")
     hosts = [line[6:] for line in compiler.splitlines() if line.startswith("host: ")]
     if len(hosts) == 1:
         host = hosts[0]
         if system == "darwin":
             architectures = {"arm64": "aarch64-apple-darwin", "x86_64": "x86_64-apple-darwin"}
-            if graphics:
-                raise RuntimeError("macOS kit verification is headless only. Omit --graphics.")
             if host == architectures.get(machine):
                 return Layout(host, "", "docs/author-kit-macos.md")
         if system == "win32" and host == "x86_64-pc-windows-msvc":
@@ -110,21 +114,33 @@ def gallery_image(work, dest, name, player):
     return image.relative_to(dest).as_posix()
 
 
-def check_graphics(work, dest, name, binary):
+PIXELS = {"Controls": (9, 10), "Scoreboard": (45, 45), "Bonus": (4, 7), "Hold": (4, 7), "Capacity": (4, 7), "Dispatch": (4, 7), "Airmail": (4, 8), "Starlock": (10, 11), "Boarding": (5, 9), "Tickets": (4, 7), "Flight": (6, 6), "Sunvault": (8, 9), "Tidepost": (12, 12), "Rush": (22, 26), "Pace": (7, 7), "Skiff": (7, 7), "Fleet": (8, 8), "Trio": (9, 11), "Crosswind": (12, 15), "Tandem": (10, 10)}
+CAPTURES = ("rush", "rewind")
+
+
+def adapter_line(stderr, host):
+    lines = [line for line in stderr.splitlines() if line.startswith("Pixel checks:")]
+    pattern = r"Pixel checks: .+ (IntegratedGpu|DiscreteGpu) Metal" if host.endswith("-apple-darwin") else (
+        r"Pixel checks: .+ (IntegratedGpu|DiscreteGpu|Cpu|VirtualGpu|Other) (Vulkan|Dx12)")
+    if len(lines) != 1 or not re.fullmatch(pattern, lines[0]):
+        raise RuntimeError(f"Missing or unexpected adapter evidence for {host}")
+    return lines[0]
+
+
+def check_graphics(work, dest, name, binary, host, verified):
     script = dest / "examples" / f"{name.lower()}-pixels.replay"
-    pixels, assertions = {"Controls": (9, 10), "Scoreboard": (45, 45), "Bonus": (4, 7), "Hold": (4, 7), "Capacity": (4, 7), "Dispatch": (4, 7), "Airmail": (4, 8), "Starlock": (10, 11), "Boarding": (5, 9), "Tickets": (4, 7), "Flight": (6, 6), "Sunvault": (8, 9), "Tidepost": (12, 12), "Rush": (22, 26), "Pace": (7, 7), "Skiff": (7, 7), "Fleet": (8, 8), "Trio": (9, 11), "Crosswind": (12, 15), "Tandem": (10, 10)}[name]
+    pixels, assertions = PIXELS[name]
     lines = script.read_text(encoding="utf-8").splitlines()
     if sum(line.startswith("pixel ") for line in lines) != pixels:
         raise RuntimeError(f"Unexpected pixel count for {name}")
     result = subprocess.run([binary, "--replay", script], cwd=work, capture_output=True,
                             encoding="utf-8", timeout=30)
     result.check_returncode()
-    evidence = [line for line in result.stderr.splitlines() if line.startswith("Pixel checks: ")]
-    if len(evidence) != 1 or len(evidence[0].split()) < 5:
-        raise RuntimeError(f"Missing adapter evidence for {name}")
+    evidence = adapter_line(result.stderr, host)
     if result.stdout.strip() != f"Replay passed: {assertions} assertions":
         raise RuntimeError(f"Unexpected graphics report for {name}: {result.stdout}")
-    print(f"{name}: {pixels} pixels, {assertions} assertions. {evidence[0]}")
+    verified.append(name)
+    print(f"{name}: {pixels} pixels, {assertions} assertions. {evidence}")
 
 
 def reject_dark_lamp(work, binary):
@@ -188,7 +204,7 @@ def reject_wrong_pixel(work, binary):
     print("Rush rejected the incorrect pixel as expected.")
 
 
-def capture_checks(work, dest, studio, cli, player):
+def capture_checks(work, dest, studio, cli, player, host, verified):
     examples = dest / "examples"
     source = work / "rewind.json"
     execute(work, studio, "--edit", examples / "empty.json", examples / "rewind.recipe", source)
@@ -203,7 +219,9 @@ def capture_checks(work, dest, studio, cli, player):
         replay = examples / f"{name}-frame.replay"
         before = scene.read_bytes(), replay.read_bytes()
         output = work / f"{name} frame.bmp"
-        execute(work, player, "--capture", scene, replay, output)
+        result = subprocess.run([player, "--capture", scene, replay, output], cwd=work,
+                                capture_output=True, encoding="utf-8", check=True, timeout=30)
+        adapter_line(result.stderr, host)
         data = output.read_bytes()
         header = struct.unpack_from("<2sI4xIIIiHHII", data)
         if header != (b"BM", 1458054, 54, 40, 900, 540, 1, 24, 0, 1458000) or len(data) != header[1]:
@@ -215,6 +233,7 @@ def capture_checks(work, dest, studio, cli, player):
         execute(work, player, "--capture", scene, replay, output, expected=1)
         if output.read_bytes() != data or before != (scene.read_bytes(), replay.read_bytes()):
             raise RuntimeError("Capture overwrote existing data")
+        verified.append(name)
         print(f"{name} BMP header, orientation, colors and collision checks passed")
 
 
@@ -351,9 +370,9 @@ def check_panel(work, dest, tools, launcher):
         raise RuntimeError("Generated panel differs from the Controls drawing")
     execute(work, cli, "build", generated, program)
     for binary, args in [(player, [program]), (player, [dest / "Controls.vplay"]), (launcher, [])]:
-        for script in ("controls", "controls-state"):
+        for script, count in (("controls", 18), ("controls-state", 18), ("controls-input", 21)):
             report = execute(work, binary, "--replay", *args, samples / f"{script}.replay")
-            if report != "Replay passed: 18 assertions":
+            if report != f"Replay passed: {count} assertions":
                 raise RuntimeError(report)
     wrong = work / "wrong-input.replay"
     wrong.write_text("press left\nenabled bar1 true\n", encoding="utf-8")
@@ -361,10 +380,15 @@ def check_panel(work, dest, tools, launcher):
                             encoding="utf-8", timeout=10)
     if result.returncode != 1 or "enabled bar1: expected true, got false" not in result.stderr:
         raise RuntimeError(f"Expected a blocked pause icon, received {result.stderr}")
+    wrong.write_text("space\nclick 387 477\npress left\nspace\ncounter pauses 1\n", encoding="utf-8")
+    result = subprocess.run([launcher, "--replay", wrong], cwd=work, capture_output=True,
+                            encoding="utf-8", timeout=10)
+    if result.returncode != 1 or "counter pauses: expected 1, got 0" not in result.stderr:
+        raise RuntimeError(f"Expected global pause to block input, received {result.stderr}")
     print("Controls and generated panel passed behavior and input checks. Wrong input rejected.")
 
 
-def scripted_project(work, dest, layout, tools, name, count, graphics):
+def scripted_project(work, dest, layout, tools, name, count, graphics, verified):
     studio, cli, player = tools
     base = dest / "examples" / name.lower()
     source, script, replay = [base.with_suffix(ext) for ext in (".json", ".vts", ".replay")]
@@ -415,7 +439,7 @@ def scripted_project(work, dest, layout, tools, name, count, graphics):
     if name == "Controls":
         check_panel(work, dest, tools, folder / layout.launcher)
     if graphics:
-        check_graphics(work, dest, name, folder / layout.launcher)
+        check_graphics(work, dest, name, folder / layout.launcher, layout.host, verified)
     reference = work / f"explicit-{name}"
     execute(work, cli, "web", *args, reference)
     execute(work, cli, "web", project, site)
@@ -491,6 +515,7 @@ def scripted_project(work, dest, layout, tools, name, count, graphics):
 
 
 def package(dest, layout, graphics=False, progress=lambda step: None):
+    verified, captures = [], []
     progress("Copying tools and examples")
     dest.mkdir()
     expected = set()
@@ -555,12 +580,12 @@ def package(dest, layout, graphics=False, progress=lambda step: None):
                 raise RuntimeError(f"Changed base scene for {name}")
             expected.add(gallery_image(work, dest, name, player))
             if graphics:
-                check_graphics(work, dest, name, folder / layout.launcher)
+                check_graphics(work, dest, name, folder / layout.launcher, layout.host, verified)
             expected.update([source.name, export.name, f"{name}/{layout.launcher}", f"{name}/project.vplay"])
             print(f"{name} passed {count} assertions on each of the edited and bundled scenes")
         for name, count in [("Controls", 18), ("Scoreboard", 94), ("Bonus", 14), ("Hold", 12), ("Capacity", 9), ("Dispatch", 15), ("Airmail", 16), ("Flight", 13), ("Sunvault", 20), ("Tidepost", 30), ("Tickets", 16), ("Boarding", 14), ("Starlock", 29)]:
             progress(f"Testing {name} controller and exports")
-            expected.update(scripted_project(work, dest, layout, tools, name, count, graphics))
+            expected.update(scripted_project(work, dest, layout, tools, name, count, graphics, verified))
         progress("Rendering the offline gallery")
         expected.update(gallery.build(work, dest, player, layout))
         check_gallery.check(dest)
@@ -597,7 +622,7 @@ def package(dest, layout, graphics=False, progress=lambda step: None):
         capture_errors(work, dest, player)
         if graphics:
             progress("Checking GPU captures")
-            capture_checks(work, dest, studio, cli, player)
+            capture_checks(work, dest, studio, cli, player, layout.host, captures)
             reject_wrong_pixel(work, dest / "Rush" / layout.launcher)
             reject_wrong_sail(work, dest / "Fleet" / layout.launcher)
             reject_missing_star(work, dest / "Trio" / layout.launcher)
@@ -618,6 +643,11 @@ def package(dest, layout, graphics=False, progress=lambda step: None):
     actual = {p.relative_to(dest).as_posix() for p in dest.rglob("*") if p.is_file()}
     if actual != expected:
         raise RuntimeError(f"Unexpected inventory: {actual ^ expected}")
+    if graphics:
+        if sorted(verified) != sorted(PIXELS) or sorted(captures) != sorted(CAPTURES):
+            raise RuntimeError("Incomplete or duplicate kit graphics results")
+        if layout.host.endswith("-apple-darwin"):
+            print("Metal kit verified: " + json.dumps(dict(launchers=sorted(verified), captures=sorted(captures))))
     print(f"Verified {len(actual)} files in {dest}")
 
 

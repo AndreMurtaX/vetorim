@@ -8,7 +8,7 @@ import graphics
 
 class GraphicsTests(unittest.TestCase):
     def test_host(self):
-        for system in ("Darwin", "Linux"):
+        for system in ("FreeBSD", "Linux"):
             with self.assertRaises(RuntimeError):
                 graphics.suites(system, "")
         self.assertIn("linux::tests::hidden_studio_window", graphics.suites("Linux", ":0")[0][2])

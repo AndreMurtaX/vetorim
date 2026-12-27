@@ -70,6 +70,33 @@ fn prepare(scene: &Scene) -> Result<String, String> {
     if !lettering.is_empty() {
         contours["lettering"] = serde_json::json!(lettering);
     }
+    if !scene.text_inputs.is_empty() {
+        let mut glyphs = std::collections::BTreeMap::new();
+        for ch in "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789+-".chars() {
+            let label = crate::Lettering::try_from(ch.to_string())?;
+            glyphs.insert(ch, label.spans().collect::<Vec<_>>());
+        }
+        contours["keyboard"] = serde_json::json!(glyphs);
+    }
+    let mut variants = std::collections::BTreeMap::new();
+    for program in scene.objects.iter().filter_map(|o| o.code.as_ref()) {
+        for op in program
+            .instructions()
+            .map(|(op, _)| op)
+            .chain(program.otherwise().iter().map(|i| i.op))
+        {
+            if let vetorim_bytecode::Op::Label(slot) = op {
+                let value = &program.literals()[usize::from(slot)];
+                if !variants.contains_key(value) {
+                    let label = crate::Lettering::try_from(value.clone())?;
+                    variants.insert(value, label.spans().collect::<Vec<_>>());
+                }
+            }
+        }
+    }
+    if !variants.is_empty() {
+        contours["variants"] = serde_json::json!(variants);
+    }
     // Keep authored data outside the HTML parser. No source code is embedded.
     let js = format!(
         "\"use strict\";\nconst scene = {data};\nconst contours = {contours};\n{}",

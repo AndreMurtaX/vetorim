@@ -46,6 +46,8 @@ class SourceTests(unittest.TestCase):
             self.assertFalse(kit.safe_name(bad), bad)
         self.assertEqual(sum(n.endswith("/Cargo.toml") for n in kit.names()), 15)
         self.assertIn("docs/author-kit-macos.md", kit.names())
+        self.assertIn("docs/workflows.md", kit.names())
+        self.assertIn("tests/workflows.py", kit.names())
         self.assertIn("FlightStudio.cmd", kit.names())
         self.assertIn("tests/FlightStudio.cmd", kit.names())
         for path in ("BrowserCheck.cmd", "StarlockStudio.cmd", "TidepostStudio.cmd", "tests/templates.py",

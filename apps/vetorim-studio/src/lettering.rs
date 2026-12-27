@@ -48,6 +48,8 @@ impl Studio {
                 .find(|id| !next.objects.iter().any(|o| &o.id == id))
                 .unwrap();
             next.objects.push(Object {
+                video_frame_ms: None,
+                pcm8: Vec::new(),
                 id,
                 parent: None,
                 pos: Point {

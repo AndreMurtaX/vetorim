@@ -1,0 +1,38 @@
+# Match the visible Mac checklist at the Player input boundary.
+click 387 477
+counter pauses 1
+visible amber false
+click 387 477
+counter pauses 1
+advance 800
+position envelope 100 82
+position badge 174 298
+press right
+counter resumes 1
+visible amber true
+advance 4100
+position envelope 564 142
+press left
+press left
+counter pauses 2
+visible amber false
+click 504 483
+counter resumes 2
+visible amber true
+space
+click 387 477
+press left
+advance 800
+position envelope 564 142
+space
+counter pauses 2
+visible amber true
+advance 4100
+position envelope 100 82
+press left
+counter pauses 3
+restart
+counter pauses 0
+counter resumes 0
+visible amber true
+position envelope 100 82

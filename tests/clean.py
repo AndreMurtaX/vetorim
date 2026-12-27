@@ -28,7 +28,7 @@ def inventory():
     yield "crates/vetorim-render/src/software.rs"
     for filename in ("tidepost.json","tidepost.recipe","tidepost.vts","tidepost.replay","tidepost-pixels.replay","sunvault.json","sunvault.recipe","sunvault.vts","sunvault.replay","sunvault-pixels.replay"):
         yield f"examples/{filename}"
-    for name in ("flight-crew.vts","flight-crew.replay","twin-drift.vts","twin-drift.replay","pivot.vts","pivot.replay","pivot-pixels.replay","fade.vts","fade.replay","fade-pixels.replay","local-position.vts","local-position.replay","path-sum.vts","path-sum.replay","scaled-steps.vts","scaled-steps.replay","local-steps.vts","local-steps.replay","launch-state.vts","launch-state.replay","shuttle.vts","shuttle.replay","sun-clock.vts","sun-clock.replay","speed-limit.vts","speed-limit.replay","acceleration.vts","acceleration.replay","undo-steps.vts","undo-steps.replay","trail.vts","trail.replay","palette-steps.vts","palette-steps.replay","stride.vts","stride.replay","vector-step.vts","vector-step.replay","steps.vts","steps.replay","odometer.vts","odometer.replay","carousel.vts","carousel.replay","fractional.vts","fractional.replay","inventory.vts","inventory.replay","grid-step.vts","grid-formulas.vts","starlock.json","starlock-board.recipe","starlock.recipe","starlock.vts","starlock.replay","starlock-pixels.replay"):
+    for name in ("flight-crew.vts","flight-crew.replay","twin-drift.vts","twin-drift.replay","pivot.vts","pivot.replay","pivot-pixels.replay","fade.vts","fade.replay","fade-pixels.replay","local-position.vts","local-position.replay","path-sum.vts","path-sum.replay","scaled-steps.vts","scaled-steps.replay","local-steps.vts","local-steps.replay","launch-state.vts","launch-state.replay","shuttle.vts","shuttle.replay","daybreak.vts","daybreak.replay","sun-clock.vts","sun-clock.replay","speed-limit.vts","speed-limit.replay","acceleration.vts","acceleration.replay","undo-steps.vts","undo-steps.replay","trail.vts","trail.replay","palette-steps.vts","palette-steps.replay","stride.vts","stride.replay","vector-step.vts","vector-step.replay","steps.vts","steps.replay","odometer.vts","odometer.replay","carousel.vts","carousel.replay","fractional.vts","fractional.replay","inventory.vts","inventory.replay","grid-step.vts","grid-formulas.vts","starlock.json","starlock-board.recipe","starlock.recipe","starlock.vts","starlock.replay","starlock-pixels.replay"):
         yield f"examples/{name}"
     for name in ("controls.recipe", "controls.vts", "controls.replay", "controls-state.replay",
                  "scoreboard.recipe", "scoreboard.vts", "scoreboard.replay"):
@@ -36,9 +36,25 @@ def inventory():
     for ext in (".svg",".vts",".replay","-pixels.replay"):
         yield "examples/capsule"+ext
         yield "examples/drop"+ext
+    yield "examples/signal-base.json"
+    for number in range(1, 4):
+        yield f"examples/signal-{number}.bmp"
+    yield "examples/lagoon.bmp"
+    yield "examples/shore.json"
     yield "examples/flight.json"
     for ext in (".json",".vts",".replay","-pixels.replay"):
         yield "examples/harbor" + ext
+        yield "examples/overlays" + ext
+        yield "examples/presets" + ext
+        yield "examples/weatherdesk" + ext
+        yield "examples/mixer" + ext
+        yield "examples/manifest" + ext
+        yield "examples/lagoon" + ext
+        yield "examples/airlock" + ext
+        yield "examples/scanline" + ext
+        yield "examples/switchboard" + ext
+        yield "examples/outpost" + ext
+        yield "examples/duplex" + ext
         yield "examples/swell" + ext
         yield "examples/rotor" + ext
         yield "examples/pulse" + ext
@@ -81,9 +97,9 @@ def inventory():
     yield "apps/vetorim-player/src/replay.rs"
     yield "apps/vetorim-player/src/bundle.rs"
     yield "examples/probe.vcomp"
-    for module in ("tracks.rs","opacity.rs","lettering.rs","transforms.rs","groups.rs","svg.rs","vertices.rs","pen.rs","components.rs","recipe.rs", "starter.rs", "menus.rs", "recovery.rs", "bindings.rs", "browser.rs"):
+    for module in ("tracks.rs","opacity.rs","lettering.rs","transforms.rs","groups.rs","sound.rs","video.rs","image.rs","svg.rs","vertices.rs","pen.rs","components.rs","recipe.rs", "starter.rs", "menus.rs", "recovery.rs", "bindings.rs", "browser.rs"):
         yield f"apps/vetorim-studio/src/{module}"
-    for module in ("bitmap.rs", "svg.rs", "desktop.rs", "desktop/toolbar.rs", "keyframes.rs", "rename.rs", "script_editor.rs", "script_editor/highlight.rs", "guides.rs", "linux.rs", "gpu.rs", "stage.wgsl"):
+    for module in ("audio.rs", "bitmap.rs", "svg.rs", "desktop.rs", "desktop/toolbar.rs", "keyframes.rs", "rename.rs", "script_editor.rs", "script_editor/highlight.rs", "guides.rs", "desktop_input.rs", "macos.rs", "macos/host.rs", "linux.rs", "gpu.rs", "stage.wgsl"):
         yield f"crates/vetorim-render/src/{module}"
     for name in EXPORTS:
         yield f"examples/{name}.json"
@@ -131,6 +147,15 @@ def same_export(left, right):
     def normalized(data):
         return data.replace(b"\r\n", b"\n").strip(b" \t\r\n")
     return normalized(left) == normalized(right)
+
+
+def build_parent():
+    # Cargo also parses braces in the expanded workspace path as variables.
+    if any(c in tempfile.gettempdir() for c in "{}"):
+        parent = ROOT / "target"
+        parent.mkdir(exist_ok=True)
+        return parent
+    return None
 
 
 def verify(work):
@@ -185,8 +210,9 @@ def verify(work):
         if report != f"Replay passed: {assertions} assertions":
             raise RuntimeError(f"Unexpected replay result: {report}")
         print(name, report, flush=True)
+    return examples, studio, cli, binary
 
 
 if __name__ == "__main__":
-    with tempfile.TemporaryDirectory(prefix="vetorim-clean-") as directory:
+    with tempfile.TemporaryDirectory(prefix="vetorim-clean-", dir=build_parent()) as directory:
         verify(Path(directory))

@@ -370,7 +370,7 @@ mod tests {
                 && backup.key == "original"
                 && s.source == demo()
         );
-        #[cfg(target_os = "linux")]
+        #[cfg(any(target_os = "linux", target_os = "macos"))]
         {
             s.draft_dir = dir.clone();
             browser.update(&mut s, &mut backup, &[Input::Open], 0);

@@ -1,0 +1,369 @@
+{
+  "version": 1,
+  "background": "#071522",
+  "objects": [
+    {
+      "id": "frame",
+      "shape": "rect",
+      "pos": {
+        "x": 308,
+        "y": 128
+      },
+      "size": {
+        "x": 284,
+        "y": 284
+      },
+      "color": "#214059"
+    },
+    {
+      "id": "caption",
+      "shape": {
+        "text": "LAGOON"
+      },
+      "pos": {
+        "x": 375,
+        "y": 445
+      },
+      "size": {
+        "x": 150,
+        "y": 30
+      },
+      "color": "#55CECA"
+    },
+    {
+      "id": "image1",
+      "shape": "group",
+      "pos": {
+        "x": 324,
+        "y": 144
+      },
+      "size": {
+        "x": 252,
+        "y": 252
+      },
+      "color": "#FFFFFF"
+    },
+    {
+      "id": "image1Run1",
+      "parent": "image1",
+      "shape": "rect",
+      "pos": {
+        "x": 0,
+        "y": 0
+      },
+      "size": {
+        "x": 252,
+        "y": 28
+      },
+      "color": "#152E4A"
+    },
+    {
+      "id": "image1Run2",
+      "parent": "image1",
+      "shape": "rect",
+      "pos": {
+        "x": 0,
+        "y": 28
+      },
+      "size": {
+        "x": 140,
+        "y": 28
+      },
+      "color": "#152E4A"
+    },
+    {
+      "id": "image1Run3",
+      "parent": "image1",
+      "shape": "rect",
+      "pos": {
+        "x": 140,
+        "y": 28
+      },
+      "size": {
+        "x": 84,
+        "y": 28
+      },
+      "color": "#FFD687"
+    },
+    {
+      "id": "image1Run4",
+      "parent": "image1",
+      "shape": "rect",
+      "pos": {
+        "x": 224,
+        "y": 28
+      },
+      "size": {
+        "x": 28,
+        "y": 28
+      },
+      "color": "#152E4A"
+    },
+    {
+      "id": "image1Run5",
+      "parent": "image1",
+      "shape": "rect",
+      "pos": {
+        "x": 0,
+        "y": 56
+      },
+      "size": {
+        "x": 112,
+        "y": 28
+      },
+      "color": "#152E4A"
+    },
+    {
+      "id": "image1Run6",
+      "parent": "image1",
+      "shape": "rect",
+      "pos": {
+        "x": 112,
+        "y": 56
+      },
+      "size": {
+        "x": 140,
+        "y": 28
+      },
+      "color": "#FFD687"
+    },
+    {
+      "id": "image1Run7",
+      "parent": "image1",
+      "shape": "rect",
+      "pos": {
+        "x": 0,
+        "y": 84
+      },
+      "size": {
+        "x": 112,
+        "y": 28
+      },
+      "color": "#152E4A"
+    },
+    {
+      "id": "image1Run8",
+      "parent": "image1",
+      "shape": "rect",
+      "pos": {
+        "x": 112,
+        "y": 84
+      },
+      "size": {
+        "x": 140,
+        "y": 28
+      },
+      "color": "#FFD687"
+    },
+    {
+      "id": "image1Run9",
+      "parent": "image1",
+      "shape": "rect",
+      "pos": {
+        "x": 0,
+        "y": 112
+      },
+      "size": {
+        "x": 140,
+        "y": 28
+      },
+      "color": "#152E4A"
+    },
+    {
+      "id": "image1Run10",
+      "parent": "image1",
+      "shape": "rect",
+      "pos": {
+        "x": 140,
+        "y": 112
+      },
+      "size": {
+        "x": 84,
+        "y": 28
+      },
+      "color": "#FF855A"
+    },
+    {
+      "id": "image1Run11",
+      "parent": "image1",
+      "shape": "rect",
+      "pos": {
+        "x": 224,
+        "y": 112
+      },
+      "size": {
+        "x": 28,
+        "y": 28
+      },
+      "color": "#152E4A"
+    },
+    {
+      "id": "image1Run12",
+      "parent": "image1",
+      "shape": "rect",
+      "pos": {
+        "x": 0,
+        "y": 140
+      },
+      "size": {
+        "x": 252,
+        "y": 28
+      },
+      "color": "#327A92"
+    },
+    {
+      "id": "image1Run13",
+      "parent": "image1",
+      "shape": "rect",
+      "pos": {
+        "x": 0,
+        "y": 168
+      },
+      "size": {
+        "x": 56,
+        "y": 28
+      },
+      "color": "#25516D"
+    },
+    {
+      "id": "image1Run14",
+      "parent": "image1",
+      "shape": "rect",
+      "pos": {
+        "x": 56,
+        "y": 168
+      },
+      "size": {
+        "x": 56,
+        "y": 28
+      },
+      "color": "#55CECA"
+    },
+    {
+      "id": "image1Run15",
+      "parent": "image1",
+      "shape": "rect",
+      "pos": {
+        "x": 112,
+        "y": 168
+      },
+      "size": {
+        "x": 56,
+        "y": 28
+      },
+      "color": "#25516D"
+    },
+    {
+      "id": "image1Run16",
+      "parent": "image1",
+      "shape": "rect",
+      "pos": {
+        "x": 168,
+        "y": 168
+      },
+      "size": {
+        "x": 56,
+        "y": 28
+      },
+      "color": "#55CECA"
+    },
+    {
+      "id": "image1Run17",
+      "parent": "image1",
+      "shape": "rect",
+      "pos": {
+        "x": 224,
+        "y": 168
+      },
+      "size": {
+        "x": 28,
+        "y": 28
+      },
+      "color": "#25516D"
+    },
+    {
+      "id": "image1Run18",
+      "parent": "image1",
+      "shape": "rect",
+      "pos": {
+        "x": 0,
+        "y": 196
+      },
+      "size": {
+        "x": 56,
+        "y": 28
+      },
+      "color": "#327A92"
+    },
+    {
+      "id": "image1Run19",
+      "parent": "image1",
+      "shape": "rect",
+      "pos": {
+        "x": 56,
+        "y": 196
+      },
+      "size": {
+        "x": 56,
+        "y": 28
+      },
+      "color": "#25516D"
+    },
+    {
+      "id": "image1Run20",
+      "parent": "image1",
+      "shape": "rect",
+      "pos": {
+        "x": 112,
+        "y": 196
+      },
+      "size": {
+        "x": 56,
+        "y": 28
+      },
+      "color": "#327A92"
+    },
+    {
+      "id": "image1Run21",
+      "parent": "image1",
+      "shape": "rect",
+      "pos": {
+        "x": 168,
+        "y": 196
+      },
+      "size": {
+        "x": 56,
+        "y": 28
+      },
+      "color": "#25516D"
+    },
+    {
+      "id": "image1Run22",
+      "parent": "image1",
+      "shape": "rect",
+      "pos": {
+        "x": 224,
+        "y": 196
+      },
+      "size": {
+        "x": 28,
+        "y": 28
+      },
+      "color": "#327A92"
+    },
+    {
+      "id": "image1Run23",
+      "parent": "image1",
+      "shape": "rect",
+      "pos": {
+        "x": 0,
+        "y": 224
+      },
+      "size": {
+        "x": 252,
+        "y": 28
+      },
+      "color": "#25516D"
+    }
+  ]
+}

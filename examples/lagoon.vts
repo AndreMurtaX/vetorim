@@ -1,0 +1,22 @@
+public class Lagoon {
+    public var image1:Image;
+    private var away:Boolean = false;
+    public var hits:int = 0;
+
+    public function Lagoon() {
+        image1.addEventListener(MouseEvent.CLICK, slide);
+        image1.bindKey(Keyboard.RIGHT);
+    }
+
+    private function slide(event:MouseEvent):void {
+        if (away) {
+            image1.x -= 280;
+            hits++;
+            away = false;
+        } else {
+            image1.x += 280;
+            hits++;
+            away = true;
+        }
+    }
+}

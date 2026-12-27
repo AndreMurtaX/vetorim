@@ -1,0 +1,13 @@
+pixel 170 200 66D9C2
+pixel 170 300 295066
+press right
+pixel 170 200 295066
+pixel 170 300 66D9C2
+pixel 515 200 66D9C2
+press down
+pixel 515 200 295066
+pixel 515 300 66D9C2
+pixel 170 300 66D9C2
+restart
+pixel 170 200 66D9C2
+pixel 515 300 295066

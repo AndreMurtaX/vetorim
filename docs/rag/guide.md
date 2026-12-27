@@ -52,7 +52,7 @@ On Windows, run `.\\Studio.cmd --recover examples\\ball.json` from the same work
 
 ## replay | Test a game without a window on macOS, Linux or Windows
 
-To record a native desktop test report from a source snapshot, run `python3 -B tests/native.py target/native-run.json` with a native compiler and cached Cargo dependencies. Use Python 3.10 or later on Linux. On Windows use `python -B tests/native.py --graphics target/windows-run.json`. Choose a fresh filename. Linux graphics require X11 or XWayland and Vulkan. macOS runs headless only. The N8 workspace expects 27 replays and 268 assertions including Starlock, Controls and ControlsInput. The earlier P36b ZIP contains 24 replays. Compare input fingerprints before comparing platforms. A null graphics field indicates no graphics evidence. Visible interaction requires separate verification.
+To record a native desktop test report from a source snapshot, run `python3 -B tests/native.py target/native-run.json` with a native compiler and cached Cargo dependencies. Use Python 3.10 or later on Linux. On Windows use `python -B tests/native.py --graphics target/windows-run.json`. Choose a fresh filename. Linux graphics require X11 or XWayland and Vulkan. On macOS, --graphics checks Metal pixels and hidden AppKit windows in an active desktop session. The default run stays headless. The N8 workspace expects 27 replays and 268 assertions including Starlock, Controls and ControlsInput. The earlier P36b ZIP contains 24 replays. Compare input fingerprints before comparing platforms. A null graphics field indicates no graphics evidence. Visible interaction requires separate verification.
 
 Run `cargo run --locked -p vetorim-player -- --replay examples/fireflies.vplay examples/fireflies.replay` from the repository root. This example checks a six-target game through pause, victory and restart without opening a window. A replay contains one command per line. Use advance with milliseconds, click with stage x and y, space for pause, restart, score with collected and required counts, and won with true or false. For animation tests, use `position badge 174 298` to check the top left in stage coordinates after parent and local motion. Negative coordinates are valid. Missing or collected IDs fail. See examples/balloon.replay. At least one assertion is required. On Windows or an experimental Linux Vulkan build use `pixel 67 118 FFCF43` to check an interior stage pixel with wgpu. Omit the hash before the six hex digits. See examples/fireflies-pixels.replay and examples/orbit-pixels.replay. Use examples/rush-pixels.replay on a fresh Rush export to check six moving targets through collection, pause, timeout, restart and victory. Use examples/pace-pixels.replay on Pace to compare the two motion curves. These sample offscreen colors, excluding the host status bar. Use up to 64 rendered frames. Omit pixel checks for portable replays. For native build and playback checks in a source snapshot, read START.md and run tests/desktop.py. In a prebuilt authoring kit START.md covers the bundled tools instead. For explicit graphics checks run tests/graphics.py on Windows or Linux with a display. Record the adapter type. Software rendering can pass these tests. The experimental Linux Studio and Player windows require X11 or XWayland and Vulkan. Run ./target/debug/vetorim-player examples/orbit.vplay after building. Native Linux window verification is pending. The optional hidden_player_window test needs a Linux display and Vulkan. It checks the stage and a motion handle in a private pixmap without showing a window. Prefer Studio recipes for unattended Linux authoring. In experimental Linux Studio use S and E for numbered drafts and exports. At the unsaved changes prompt use Esc to continue editing. Shift+F12 discards changes. Windows dialogs and menus are unavailable on Linux. See docs/platforms.md for verified targets. A headless run does not establish graphics support.
 
@@ -82,7 +82,7 @@ Edit the source JSON. Use `"on_click":"reset coral; reset mint; play coral; play
 
 ## standalone | Check an exported project outside the development folder
 
-On macOS use a matching Apple Silicon or Intel Rust toolchain and Python process. With dependencies cached, run `python3 -B tests/preview.py target/MacKit` from the repository with a fresh destination. In the new kit run `./Skiff/Play --replay examples/skiff.replay` for six assertions and `./vetorim-player --svg Skiff.vplay examples/skiff-svg.replay Boat.svg` for a static frame. Keep Play beside project.vplay. This experimental macOS path is command-line only. Omit --graphics. Native testing is pending.
+On macOS use a matching Apple Silicon or Intel Rust toolchain and Python process. With dependencies cached, run `python3 -B tests/preview.py target/MacKit` from the repository with a fresh destination. In the new kit run `./Skiff/Play --replay examples/skiff.replay` for six assertions and `./vetorim-player --svg Skiff.vplay examples/skiff-svg.replay Boat.svg` for a static frame. Keep Play beside project.vplay. Add --graphics to the kit builder for 20 bundled pixel replays and two bitmap captures with hardware Metal. Use native Python without Rosetta. The VS135 source passed Metal and hidden AppKit checks on Apple Silicon. The packaged Mac kit and visible interaction require separate verification.
 
 On Windows use `.\target\debug\vetorim-player.exe --bundle examples\orbit.vplay target\Orbit` with a new folder name. Keep Play.exe and project.vplay together under those names. Test the copied pair from the project root with `.\target\Orbit\Play.exe --replay examples\orbit.replay`. On an experimental Linux build run `./target/debug/vetorim-player --bundle examples/orbit.vplay target/Orbit`. On x86-64 Debian or Ubuntu, build an experimental local kit from a checkout with cached dependencies using `python3 -B tests/preview.py target/LinuxKit`. Read START.md in the new folder. Check `./Rush/Play --replay examples/rush.replay` from inside that folder. In the source workspace, Status.cmd on Windows or `python3 -B tests/status.py --watch` on Linux tracks workspace checks, source ZIP verification and authoring kit builds separately. It cannot confirm agent activity. Native Linux verification is pending. Preserve the case-sensitive Play filename, execution permission and adjacent project.vplay. Use `./target/Orbit/Play --replay examples/orbit.replay`. A Windows launcher cannot replace the native Linux build. Keep editable JSON separate. Use the matching Player executable and a fresh .vplay compiled from the latest JSON. In an empty folder with the Player and exported project run `.\vetorim-player.exe scene.vplay`. For a repeatable test add a matching replay and use `.\vetorim-player.exe --replay scene.vplay checks.replay`. The Player does not need Studio or the compiler. See tests/clean.py for the local Windows verification procedure. Do not include recovery folders, credentials or unrelated projects.
 
@@ -771,3 +771,59 @@ Open examples/swell.json in design mode and select water. Use Motion > Track ove
 ## studio-track-navigation | Step through coincident track markers
 
 Select water in examples/swell.json and open Shift+X in Studio. Tab moves to the next distinct key time across position, opacity, rotation and shape. Shift+Tab moves backward. On water the first jump reaches the shape target at 1000 ms and the next wraps to zero. Prev key and Next key on the Windows toolbar work the same way. Keys rounded to the same millisecond share one stop even if the layer starts paused. Use arrows for adjacent milliseconds.
+
+## duplex-group-playback | Duplex group playback and nested symbol clocks
+
+Run vetorim-studio examples/duplex.json --script examples/duplex.vts and press Space. Left starts the west pair and Right starts the east pair. Click each panel's controls to pause or reset only that pair. Declare west as a Sprite for a static group. In a handler call west.playTree() to start all its motion tracks, west.pauseTree() to hold them and west.resetTree() to stop them at zero facing forward. Nested groups and hidden tracks are included. A non-group target fails scene linking. Child clocks keep independent periods. Use examples/duplex.replay for 21 playback assertions.
+
+## daybreak-scene-frames | Daybreak one-shot scene frame cues
+
+Run vetorim-studio examples/flight.json --script examples/daybreak.vts and press Space. Use sun.addEventListener(Event.AT_FRAME, rise, 50) in the constructor with a private rise handler accepting event:Event and returning void. At one second the sun moves once. Two more cues move it at frames 300 and 310. A positive frame index up to 180000 counts 20 ms ticks. Simultaneous handlers run in layer order. Pause freezes time and restart rearms cues. Timed sources share eight slots and cannot be buttons or bind keys. Verify 22 assertions with examples/daybreak.replay.
+
+## daybreak-labels | Navigate Sunrise and Dusk labels in Daybreak
+
+Run vetorim-studio examples/flight.json --script examples/daybreak.vts and press Space. Press Page Down to pause at Sunrise on frame 50. Press again for Record at the same time, then once more for Dusk on frame 310. Page Up goes backward and wraps. Add a unique fourth argument such as "Sunrise" to an Event.AT_FRAME registration. Use 1 to 24 ASCII letters, digits and underscores starting with a letter. Unnamed cues still execute during the jump. Seeking restarts the scene and drops previous input. The periodic catch-up limit applies. Page keys in design mode reorder layers.
+
+## outpost-scenes | Switch landscapes in Outpost
+
+Run vetorim-studio examples/outpost.json --script examples/outpost.vts and press Space. Left selects Dunes and Right selects Fjord. Declare public var fjord:SceneGroup; and call fjord.activate(); from a handler. Use distinct top-level groups. The first declaration starts active. Inactive moons ignore input and resume motion on return. Navigation stays shared. Timers and frame cues run globally. Check examples/outpost.replay for 26 assertions.
+
+## switchboard-label | Update vector lettering with Switchboard
+
+Run vetorim-studio examples/switchboard.json --script examples/switchboard.vts and press Space. Bind public var status:Label; to a text layer. Write status.text = "ON"; inside a handler. Assign a String literal or constant using uppercase lettering up to 48 characters. Right powers on and Left powers off. The new glyphs fill the original box and their gaps let clicks through. Restart restores the drawing. Verify nine behavior assertions in examples/switchboard.replay.
+
+## overlays-checkbox | Toggle independent CheckBox controls in Overlays
+
+Run vetorim-studio examples/overlays.json --script examples/overlays.vts and press Space. Left toggles Grid and Right toggles Guides. Down locks Grid. Declare grid as CheckBox and gridTick as Sprite, then use grid.bindMark(gridTick) in the constructor. Use a static child mark drawn above the box. Handle clicks with event.currentTarget.checked = !event.currentTarget.checked; to share logic between controls. Marks start checked. Verify 20 assertions in examples/overlays.replay.
+
+## presets-radio | Choose RadioButton options in Presets
+
+Run vetorim-studio examples/presets.json --script examples/presets.vts and press Space. Left and Right select Pace. Up and Down select Sky. Bind slow.bindChoice(slowDot, slow) and fast.bindChoice(fastDot, slow) in the constructor. Each RadioButton needs its own passive Sprite child and click listener. Call event.currentTarget.select() in the shared handler and read event.currentTarget.selected in a condition. Restart returns to Slow and Day. Verify 22 assertions in examples/presets.replay.
+
+## weatherdesk-combo | Open a ComboBox in Weather Desk
+
+Run vetorim-studio examples/weatherdesk.json --script examples/weatherdesk.vts and press Space. Bind theme.bindList(themeList, themeValue) to a child group and text Label. Use two or more static clickable rows inside the group. Toggle theme.expanded in the header handler. Call theme.choose("ICE") in a row handler to set the caption and close the list. Try Left then Up and Right then Down. Verify 21 assertions in examples/weatherdesk.replay.
+
+## mixer-slider | Drag Slider controls in Mixer
+
+Run vetorim-studio examples/mixer.json --script examples/mixer.vts and press Space. Bind speed.bindThumb(speedKnob) on a rectangular Slider with a static Sprite child at x zero. Read pace = speed.value; in a click handler. Drag Speed and Light separately. Left locks Speed and Right assigns 25 percent. The track must provide 100 pixels of travel. Check 19 assertions in examples/mixer.replay.
+
+## manifest-input | Submit TextInput fields in Manifest
+
+Run vetorim-studio examples/manifest.json --script examples/manifest.vts and press Space. Declare a TextInput rectangle with a passive Label child containing a hyphen. Call pilot.bindText(pilotCaption) and listen for Event.SUBMIT. Read pilotName = event.currentTarget.text; into a String field. Enter R S with a space in Pilot and press Enter before typing the Crew code. Backspace deletes and Escape keeps the draft. The limit is 12 uppercase letters, digits or spaces. Verify 15 assertions in examples/manifest.replay.
+
+## lagoon-image | Import a BMP Image in Lagoon
+
+Run vetorim-studio --import-bmp examples/shore.json examples/lagoon.bmp new.json. Declare public var image1:Image; and attach a MouseEvent.CLICK listener to the generated group as in examples/lagoon.vts. Its passive rectangle children store the colors. Use uncompressed 24-bit BMP up to 64 by 64 pixels and leave space for a group and one object per horizontal color run. The 512-object limit includes existing layers. Click the sun or press Right in preview. Verify ten assertions in examples/lagoon.replay.
+
+## airlock-audio | Play an Audio cue in Airlock
+
+Run vetorim-studio examples/airlock.json --script examples/airlock.vts and press Space. Click Vent or press Right to trigger a hiss. Left stops it. Use vetorim-studio --attach-wav drawing.json vent effect.wav new.json with a canonical 8-bit unsigned mono WAVE at 8000 Hz, at most 8000 samples. Declare public var vent:Audio; and use vent.play() or vent.stop() in a handler. The pcm8 data stays in the drawing. Stop acts on the shared channel. Windows and web can play sound. Headless replays remain silent. Verify seven checks in examples/airlock.replay.
+
+## scanline-video | Play a Video sequence in Scanline
+
+Use vetorim-studio --import-video examples/signal-base.json clip.json 200 examples/signal-1.bmp examples/signal-2.bmp examples/signal-3.bmp. Declare public var video1:Video; and call video1.play(), video1.pause() or video1.reset() from a handler. Run vetorim-studio examples/scanline.json --script examples/scanline.vts and press Space. Right plays, Left pauses and Down resets. Use 2 to 64 equal-sized 24-bit BMPs and 20 to 60000 ms per frame. All groups and rectangles share the 512-object limit. Verify 19 assertions in examples/scanline.replay.
+
+## workspace-tour | Five workflows from the current workspace
+
+Use docs/workflows.md for the five entry points. Pair examples/flight.json with fractional.vts for typed motion or pivot.vts for transforms. Use matching JSON and VTS files for Harbor, Swell and Scanline. Run python -B tests/workflows.py with Cargo dependencies cached and Node available to build isolated copies, export Studio projects and compare behavior in standalone Player and simulated web playback. Verify actual browser and device output separately.

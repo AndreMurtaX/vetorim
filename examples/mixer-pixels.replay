@@ -1,0 +1,15 @@
+pixel 200 170 66D9C2
+click 450 170
+pixel 200 170 295066
+pixel 450 170 66D9C2
+drag 450 170 780 200
+pixel 700 170 66D9C2
+pixel 450 170 295066
+pixel 200 305 F4A261
+drag 200 305 350 320
+pixel 350 305 F4A261
+press right
+pixel 325 170 66D9C2
+restart
+pixel 325 170 295066
+pixel 200 170 66D9C2

@@ -1,0 +1,45 @@
+public class Presets {
+    public var slow:RadioButton;
+    public var fast:RadioButton;
+    public var day:RadioButton;
+    public var night:RadioButton;
+    public var slowDot:Sprite;
+    public var fastDot:Sprite;
+    public var dayDot:Sprite;
+    public var nightDot:Sprite;
+    public var lock:Button;
+    public var legend:Label;
+    public var changes:int = 0;
+
+    public function Presets() {
+        fast.bindChoice(fastDot, slow);
+        slow.bindChoice(slowDot, slow);
+        day.bindChoice(dayDot, day);
+        night.bindChoice(nightDot, day);
+        slow.addEventListener(MouseEvent.CLICK, choose);
+        fast.addEventListener(MouseEvent.CLICK, choose);
+        day.addEventListener(MouseEvent.CLICK, choose);
+        night.addEventListener(MouseEvent.CLICK, choose);
+        lock.addEventListener(MouseEvent.CLICK, restrict);
+        slow.bindKey(Keyboard.LEFT);
+        fast.bindKey(Keyboard.RIGHT);
+        day.bindKey(Keyboard.UP);
+        night.bindKey(Keyboard.DOWN);
+    }
+
+    private function choose(event:MouseEvent):void {
+        if (event.currentTarget.selected) { return; }
+        event.currentTarget.select();
+        changes++;
+    }
+
+    private function restrict(event:MouseEvent):void {
+        if (fast.enabled) {
+            fast.enabled = false;
+            legend.text = "UNLOCK FAST";
+        } else {
+            fast.enabled = true;
+            legend.text = "LOCK FAST";
+        }
+    }
+}

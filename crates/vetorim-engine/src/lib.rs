@@ -71,7 +71,29 @@ impl Default for Transform {
     }
 }
 
+struct Video {
+    root: usize,
+    frames: Vec<usize>,
+    frame_ms: u64,
+    time: u64,
+    playing: bool,
+}
+impl Video {
+    fn current(&self) -> usize {
+        (self.time / self.frame_ms) as usize
+    }
+}
 pub struct Engine {
+    videos: Vec<Video>,
+    // One output channel. The last command in an update wins.
+    sound_command: Option<Option<usize>>,
+    input_values: HashMap<Id, String>,
+    focus: Option<usize>,
+    slider_values: HashMap<Id, u8>,
+    slider_capture: Option<usize>,
+    scene_owners: Vec<Option<usize>>,
+    labels: HashMap<String, vetorim_format::Lettering>,
+    active_scene: usize,
     poses: Vec<Vec<vetorim_core::ClosedPath>>,
     transforms: Vec<Transform>,
     scene: std::sync::Arc<Scene>,
@@ -91,6 +113,7 @@ pub struct Engine {
     public_counters: std::collections::BTreeSet<String>,
     flags: std::collections::BTreeMap<String, bool>,
     tracks: HashMap<Id, Track>,
+    group_tracks: HashMap<Id, Vec<usize>>,
     palette: Palette,
     gradients: Vec<Option<vetorim_core::Gradient<u32>>>,
     pub background: u32,
@@ -98,6 +121,35 @@ pub struct Engine {
 impl Engine {
     pub fn new(scene: Scene) -> Result<Self, String> {
         let poses = scene.validated_poses()?;
+        let parents = scene.parent_indices()?;
+        let mut group_tracks: HashMap<Id, Vec<usize>> = HashMap::new();
+        for (i, o) in scene.objects.iter().enumerate() {
+            if o.motion.is_none() {
+                continue;
+            }
+            let mut current = Some(i);
+            while let Some(n) = current {
+                let ancestor = &scene.objects[n];
+                if ancestor.shape == vetorim_format::Shape::Group {
+                    group_tracks.entry(ancestor.id.clone()).or_default().push(i);
+                }
+                current = parents[n];
+            }
+        }
+        let scene_owners: Vec<_> = (0..scene.objects.len())
+            .map(|mut i| {
+                if scene.scene_groups.is_empty() {
+                    return None;
+                }
+                while let Some(p) = parents[i] {
+                    i = p;
+                }
+                scene
+                    .scene_groups
+                    .iter()
+                    .position(|id| id == &scene.objects[i].id)
+            })
+            .collect();
         let mut tracks = HashMap::new();
         let mut palette = Palette::default();
         let mut gradients = Vec::with_capacity(scene.objects.len());
@@ -121,7 +173,31 @@ impl Engine {
                 );
             }
         }
-        Ok(Self {
+        let videos = scene
+            .objects
+            .iter()
+            .enumerate()
+            .filter_map(|(root, o)| {
+                Some(Video {
+                    root,
+                    frame_ms: u64::from(o.video_frame_ms?),
+                    frames: parents
+                        .iter()
+                        .enumerate()
+                        .filter_map(|(i, p)| (*p == Some(root)).then_some(i))
+                        .collect(),
+                    time: 0,
+                    playing: false,
+                })
+            })
+            .collect();
+        let mut engine = Self {
+            videos,
+            sound_command: Some(None),
+            input_values: HashMap::new(),
+            focus: None,
+            slider_values: HashMap::new(),
+            slider_capture: None,
             poses,
             flags: scene.controller_flags()?,
             texts: scene.controller_texts()?,
@@ -135,12 +211,19 @@ impl Engine {
                 .filter(|c| c.public)
                 .map(|c| c.name.clone())
                 .collect(),
-            stage: Stage::new(scene.parent_indices()?)?,
+            group_tracks,
+            stage: Stage::new(parents)?,
             targets: scene.collectible_count(),
             collected: HashSet::new(),
             disabled: HashSet::new(),
             hidden: HashSet::new(),
-            shown: vec![true; scene.objects.len()],
+            shown: scene_owners
+                .iter()
+                .map(|owner| owner.is_none_or(|v| v == 0))
+                .collect(),
+            scene_owners,
+            labels: HashMap::new(),
+            active_scene: 0,
             transforms: scene.objects.iter().map(Transform::from).collect(),
             alpha: scene
                 .objects
@@ -154,13 +237,16 @@ impl Engine {
                 .objects
                 .iter()
                 .enumerate()
-                .filter_map(|(index, o)| o.code.as_ref()?.interval().map(|_| index))
+                .filter_map(|(index, o)| o.code.as_ref()?.is_timed().then_some(index))
                 .collect(),
             scene: std::sync::Arc::new(scene),
             tracks,
             palette,
             gradients,
-        })
+        };
+        engine.reset_choices();
+        engine.refresh_visibility();
+        Ok(engine)
     }
     /// Read-only preview data, ordered by type then field name.
     pub fn script_fields(&self) -> impl Iterator<Item = (&str, ScriptValue<'_>)> {
@@ -177,6 +263,13 @@ impl Engine {
                     .iter()
                     .map(|(key, value)| (key.as_str(), ScriptValue::Text(value))),
             )
+    }
+    /// Scene labels follow drawing order, including cues at the same instant.
+    pub fn frame_labels(&self) -> impl Iterator<Item = (u64, &str)> {
+        self.timed.iter().filter_map(|&i| {
+            let p = self.scene.objects[i].code.as_ref()?;
+            Some((p.frame_time()?, p.frame_label()?))
+        })
     }
     pub fn elapsed_ms(&self) -> u64 {
         self.elapsed
@@ -195,7 +288,7 @@ impl Engine {
     }
     /// Settle the previous time slice before accepting gameplay input.
     pub fn advance_before_input(&self) -> bool {
-        !self.timed.is_empty() || self.scene.time_limit_ms.is_some()
+        !self.videos.is_empty() || !self.timed.is_empty() || self.scene.time_limit_ms.is_some()
     }
     pub fn remaining_ms(&self) -> Option<u64> {
         self.scene
@@ -265,12 +358,36 @@ impl Engine {
             (self.elapsed % 1000) / 10
         ))
     }
+    fn reset_choices(&mut self) {
+        self.hidden.extend(self.scene.combo_lists.iter().cloned());
+        for group in &self.scene.radio_groups {
+            self.hidden.extend(group.iter().skip(1).cloned());
+        }
+    }
+    /// Drain the pending output. An empty slice requests silence.
+    pub fn take_sound(&mut self) -> Option<&[u8]> {
+        self.sound_command
+            .take()
+            .map(|index| index.map_or(&[][..], |i| self.scene.objects[i].pcm8.as_slice()))
+    }
     pub fn restart(&mut self) {
+        for video in &mut self.videos {
+            video.playing = false;
+            video.time = 0;
+        }
+        self.sound_command = Some(None);
         self.elapsed = 0;
         self.collected.clear();
         self.disabled.clear();
         self.hidden.clear();
-        self.shown.fill(true);
+        self.reset_choices();
+        self.input_values.clear();
+        self.focus = None;
+        self.slider_values.clear();
+        self.slider_capture = None;
+        self.labels.clear();
+        self.active_scene = 0;
+        self.refresh_visibility();
         for (t, o) in self.transforms.iter_mut().zip(&self.scene.objects) {
             *t = Transform::from(o);
         }
@@ -347,8 +464,21 @@ impl Engine {
         {
             let scene = self.scene.clone();
             let listeners = self.timed.clone();
-            for _ in 0..250 {
-                let until = vetorim_format::FRAME_MS - self.elapsed % vetorim_format::FRAME_MS;
+            // Keep the periodic catch-up cap but never skip a one-shot cue.
+            for tick in 0..250 + listeners.len() {
+                let until = if tick < 250 {
+                    vetorim_format::FRAME_MS - self.elapsed % vetorim_format::FRAME_MS
+                } else {
+                    let Some(next) = listeners
+                        .iter()
+                        .filter_map(|&i| scene.objects[i].code.as_ref()?.frame_time())
+                        .filter(|&t| t > self.elapsed)
+                        .min()
+                    else {
+                        break;
+                    };
+                    next - self.elapsed
+                };
                 if left < until {
                     break;
                 }
@@ -362,8 +492,12 @@ impl Engine {
                         .code
                         .as_ref()
                         .expect("validated timed program");
-                    let period = u64::from(code.interval().expect("validated interval"));
-                    if self.elapsed.is_multiple_of(period) {
+                    if code.frame_time() == Some(self.elapsed)
+                        || (tick < 250
+                            && code
+                                .interval()
+                                .is_some_and(|p| self.elapsed.is_multiple_of(p.into())))
+                    {
                         vetorim_vm::execute(self, code);
                     }
                 }
@@ -388,8 +522,23 @@ impl Engine {
     }
     fn advance_tracks(&mut self, ms: u64) {
         self.elapsed = self.elapsed.saturating_add(ms);
-        for o in &self.scene.objects {
-            if let Some(m) = &o.motion {
+        let mut changed = false;
+        for video in &mut self.videos {
+            if video.playing && self.scene_owners[video.root].is_none_or(|n| n == self.active_scene)
+            {
+                let old = video.current();
+                let period = video.frame_ms * video.frames.len() as u64;
+                video.time = (video.time + ms % period) % period;
+                changed |= old != video.current();
+            }
+        }
+        if changed {
+            self.refresh_visibility();
+        }
+        for (o, owner) in self.scene.objects.iter().zip(&self.scene_owners) {
+            if let Some(m) = &o.motion
+                && owner.is_none_or(|n| n == self.active_scene)
+            {
                 self.tracks.get_mut(&o.id).unwrap().advance(ms, m.period_ms)
             }
         }
@@ -453,6 +602,9 @@ impl Engine {
             let step = self.tracks[&o.id].shape_step(m.period_ms);
             return vetorim_core::Shape::Path(self.poses[i][step].clone());
         }
+        if let Some(text) = self.labels.get(&o.id) {
+            return vetorim_core::Shape::Text(text.clone());
+        }
         o.shape.clone()
     }
     fn hit(&self, i: usize, world: Option<Affine>, p: Point) -> bool {
@@ -473,10 +625,23 @@ impl Engine {
             .is_some_and(|local| sprite.contains_local(local))
     }
     fn refresh_visibility(&mut self) {
-        for (shown, o) in self.shown.iter_mut().zip(&self.scene.objects) {
-            *shown = !self.hidden.contains(&o.id) && !self.collected.contains(&o.id);
+        for ((shown, o), owner) in self
+            .shown
+            .iter_mut()
+            .zip(&self.scene.objects)
+            .zip(&self.scene_owners)
+        {
+            *shown = owner.is_none_or(|n| n == self.active_scene)
+                && !self.hidden.contains(&o.id)
+                && !self.collected.contains(&o.id);
+        }
+        for video in &self.videos {
+            for (n, &i) in video.frames.iter().enumerate() {
+                self.shown[i] &= n == video.current();
+            }
         }
         self.stage.inherit_visibility(&mut self.shown);
+        self.check_focus();
     }
     pub fn visible(&self, id: &str) -> Option<bool> {
         self.scene
@@ -601,22 +766,250 @@ impl Engine {
         self.stage
             .route(index)
             .map(|i| &self.scene.objects[i])
-            .find(|o| o.code.as_ref().is_some_and(|p| p.interval().is_none()))
+            .find(|o| o.code.as_ref().is_some_and(|p| !p.is_timed()))
     }
 
+    pub fn release_slider(&mut self) {
+        self.slider_capture = None;
+    }
+    pub fn drag_slider(&mut self, position: Point) {
+        let Some(i) = self.slider_capture else {
+            return;
+        };
+        if self.finished() || !self.shown[i] || self.input_blocker(i).is_some() {
+            self.release_slider();
+            return;
+        }
+        if self.position_slider(i, position)
+            && let Some(program) = self.scene.objects[i].code.clone()
+        {
+            vetorim_vm::execute(self, &program);
+        }
+    }
+    fn position_slider(&mut self, i: usize, p: Point) -> bool {
+        let Some([x, _]) = self
+            .world_matrix(i)
+            .and_then(|m| m.unmap([p.x.into(), p.y.into()]))
+        else {
+            return false;
+        };
+        let track = &self.scene.objects[i];
+        let Some([_, thumb]) = self.scene.sliders.iter().find(|[id, _]| *id == track.id) else {
+            return false;
+        };
+        let knob = self.scene.objects.iter().find(|o| o.id == *thumb).unwrap();
+        let width = f64::from(knob.size.x);
+        let value = ((x - width / 2.) * 100. / (f64::from(track.size.x) - width))
+            .round()
+            .clamp(0., 100.) as u8;
+        let id = track.id.clone();
+        let changed = self.slider(&id) != value;
+        self.set_slider(&id, value);
+        changed
+    }
+    pub fn editing_text(&self) -> bool {
+        self.focus.is_some()
+    }
+    fn check_focus(&mut self) {
+        if let Some(i) = self.focus
+            && (!self.shown[i] || self.input_blocker(i).is_some())
+        {
+            self.blur_text();
+        }
+    }
+    fn update_caption(&mut self, i: usize) {
+        let id = &self.scene.objects[i].id;
+        let Some([_, label]) = self.scene.text_inputs.iter().find(|[name, _]| name == id) else {
+            return;
+        };
+        let mut value = self.input_text(id);
+        if self.focus == Some(i) {
+            value.push('+');
+        } else if value.trim().is_empty() {
+            value.push('-');
+        }
+        self.labels.insert(
+            label.clone(),
+            vetorim_format::Lettering::try_from(value).expect("bounded input alphabet"),
+        );
+    }
+    fn blur_text(&mut self) {
+        if let Some(i) = self.focus.take() {
+            self.update_caption(i);
+        }
+    }
+    /// Consume stage shortcuts while editing a single-line field.
+    pub fn input_key(&mut self, key: u32) -> bool {
+        let Some(i) = self.focus else {
+            return false;
+        };
+        if self.finished() {
+            self.blur_text();
+            return false;
+        }
+        match key {
+            13 | 27 => {
+                self.blur_text();
+                if key == 13
+                    && let Some(program) = self.scene.objects[i].code.clone()
+                {
+                    vetorim_vm::execute(self, &program);
+                }
+            }
+            8 | 32 | 48..=57 | 65..=90 => {
+                let value = self
+                    .input_values
+                    .entry(self.scene.objects[i].id.clone())
+                    .or_default();
+                if key == 8 {
+                    value.pop();
+                } else if value.len() < 12 {
+                    value.push(key as u8 as char);
+                }
+                self.update_caption(i);
+            }
+            _ => {}
+        }
+        true
+    }
     pub fn click(&mut self, position: Point) {
+        self.blur_text();
+        self.release_slider();
         if self.finished() {
             return;
         }
-        if let Some(i) = (Click { position }).dispatch(
+        if let Some((field, slider, program)) = (Click { position }).dispatch(
             |p| self.pick(p).filter(|&i| self.input_blocker(i).is_none()),
-            |idx| self.click_owner(idx).and_then(|o| o.code.clone()),
+            |idx| {
+                let owner = self.click_owner(idx)?;
+                let slider = self
+                    .scene
+                    .sliders
+                    .iter()
+                    .any(|[id, _]| *id == owner.id)
+                    .then(|| {
+                        self.scene
+                            .objects
+                            .iter()
+                            .position(|o| o.id == owner.id)
+                            .unwrap()
+                    });
+                let field = self
+                    .scene
+                    .text_inputs
+                    .iter()
+                    .any(|[id, _]| *id == owner.id)
+                    .then(|| {
+                        self.scene
+                            .objects
+                            .iter()
+                            .position(|o| o.id == owner.id)
+                            .unwrap()
+                    });
+                Some((field, slider, owner.code.clone()?))
+            },
         ) {
-            vetorim_vm::execute(self, &i)
+            if let Some(i) = field {
+                self.focus = Some(i);
+                self.update_caption(i);
+                return;
+            }
+            if let Some(idx) = slider {
+                self.slider_capture = Some(idx);
+                self.position_slider(idx, position);
+            }
+            vetorim_vm::execute(self, &program)
         }
     }
 }
 impl Host for Engine {
+    fn input_text(&self, id: &str) -> String {
+        self.input_values.get(id).cloned().unwrap_or_default()
+    }
+    fn slider(&self, id: &str) -> u8 {
+        self.slider_values.get(id).copied().unwrap_or_default()
+    }
+    fn set_slider(&mut self, id: &str, value: u8) {
+        if let Some([_, thumb]) = self.scene.sliders.iter().find(|[name, _]| name == id) {
+            let track = self.scene.objects.iter().find(|o| o.id == id).unwrap();
+            let idx = self
+                .scene
+                .objects
+                .iter()
+                .position(|o| o.id == *thumb)
+                .unwrap();
+            let travel = track.size.x - self.scene.objects[idx].size.x;
+            self.offsets[idx].x = (f64::from(travel) * f64::from(value) / 100.).round();
+            self.slider_values.insert(id.into(), value);
+        }
+    }
+    fn select_choice(&mut self, id: &str) {
+        if let Some(group) = self
+            .scene
+            .radio_groups
+            .iter()
+            .find(|g| g.iter().any(|v| v == id))
+        {
+            for mark in group {
+                if mark == id {
+                    self.hidden.remove(mark);
+                } else {
+                    self.hidden.insert(mark.clone());
+                }
+            }
+            self.refresh_visibility();
+        }
+    }
+    fn set_label(&mut self, id: &str, value: &str) {
+        if let Ok(text) = vetorim_format::Lettering::try_from(value.to_owned()) {
+            self.labels.insert(id.to_owned(), text);
+        }
+    }
+    fn activate_scene(&mut self, id: &str) {
+        if let Some(n) = self.scene.scene_groups.iter().position(|v| v == id) {
+            self.active_scene = n;
+            self.refresh_visibility();
+        }
+    }
+    fn video(&mut self, id: &str, action: vetorim_vm::TreeAction) {
+        use vetorim_vm::TreeAction;
+        if let Some(video) = self
+            .videos
+            .iter_mut()
+            .find(|video| self.scene.objects[video.root].id == id)
+        {
+            match action {
+                TreeAction::Play => video.playing = true,
+                TreeAction::Pause => video.playing = false,
+                TreeAction::Reset => {
+                    video.playing = false;
+                    video.time = 0;
+                    self.refresh_visibility();
+                }
+            }
+        }
+    }
+    fn sound(&mut self, id: &str, start: bool) {
+        self.sound_command = Some(if start {
+            self.scene.objects.iter().position(|o| o.id == id)
+        } else {
+            None
+        });
+    }
+    fn control_tree(&mut self, id: &str, action: vetorim_vm::TreeAction) {
+        use vetorim_vm::TreeAction;
+        if let Some(indices) = self.group_tracks.get(id) {
+            for &i in indices {
+                if let Some(track) = self.tracks.get_mut(&self.scene.objects[i].id) {
+                    match action {
+                        TreeAction::Play => track.running = true,
+                        TreeAction::Pause => track.running = false,
+                        TreeAction::Reset => *track = Track::default(),
+                    }
+                }
+            }
+        }
+    }
     fn transform_value(&self, id: &str, field: TransformField) -> f64 {
         let t = self.transform(id).expect("validated transform target");
         match field {
@@ -723,6 +1116,7 @@ impl Host for Engine {
             self.disabled.remove(id);
         } else {
             self.disabled.insert(id.to_owned());
+            self.check_focus();
         }
     }
     fn local_visible(&self, id: &str) -> bool {

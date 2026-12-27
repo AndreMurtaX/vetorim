@@ -102,6 +102,20 @@ for rule in ('intRef      = member [ "[" ( index | intConstant ) "]" ]',
     assert rule in reference, rule
 
 for query, expected in (
+    ("five workflows workspace tour", "workspace-tour"),
+    ("scanline Video sequence", "scanline-video"),
+    ("airlock Audio pcm8", "airlock-audio"),
+    ("lagoon BMP Image", "lagoon-image"),
+    ("manifest TextInput bindText", "manifest-input"),
+    ("mixer Slider bindThumb", "mixer-slider"),
+    ("weatherdesk ComboBox bindList", "weatherdesk-combo"),
+    ("presets radioButton bindChoice", "presets-radio"),
+    ("overlays checkbox gridTick", "overlays-checkbox"),
+    ("switchboard lettering Label", "switchboard-label"),
+    ("outpost landscapes SceneGroup", "outpost-scenes"),
+    ("navigate sunrise dusk labels", "daybreak-labels"),
+    ("daybreak one-shot scene frame cues", "daybreak-scene-frames"),
+    ("duplex nested symbol clocks", "duplex-group-playback"),
     ("coincident track markers distinct key time", "studio-track-navigation"),
     ("four local tracks panel quarter water", "studio-track-overview"),
     ("studio shape target editor handles", "studio-shape-target"),
@@ -299,7 +313,9 @@ for compiler, machine in [(apple, "arm64"), (intel, "x86_64")]:
     assert items[0] == (layout.guide, "START.md")
     assert all((root / src).is_file() for src, _ in items)
     assert len(set(out for _, out in items)) == len(items)
-    for system, cpu, graphics in [("darwin", machine, True), ("darwin", "", False),
+    assert layout_for("darwin", compiler, machine, True) == layout
+    for system, cpu, graphics in [("darwin", "", True), ("darwin", "", False),
+                                  ("darwin", "arm64" if machine == "x86_64" else "x86_64", True),
                                   ("darwin", "arm64" if machine == "x86_64" else "x86_64", False),
                                   ("linux", machine, False), ("win32", machine, False)]:
         try:
@@ -343,4 +359,5 @@ for system, compiler in [("win32", linux), ("linux", windows), ("linux", ""), ("
 subprocess.run([sys.executable, "-B", "tests/test_activity.py"], cwd=root, check=True, timeout=15)
 subprocess.run([sys.executable, "-B", "tests/test_source_kit.py"], cwd=root, check=True, timeout=15)
 subprocess.run([sys.executable, "-B", "tests/test_web_report.py"], cwd=root, check=True, timeout=15)
+subprocess.run([sys.executable, "-B", "tests/test_ubuntu.py"], cwd=root, check=True, timeout=15)
 subprocess.run([sys.executable, "-B", "tests/test_native.py"], cwd=root, check=True, timeout=15)

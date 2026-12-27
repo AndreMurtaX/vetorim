@@ -1,0 +1,42 @@
+public class Daybreak {
+    public var sun:Sprite;
+    public var peak0:Sprite;
+    public var ground:Sprite;
+    public var hill0:Sprite;
+    public var badge:Sprite;
+    private const DAWN:int = 50;
+    public var changes:int = 0;
+    public var seen:int = 0;
+    public var ticks:int = 0;
+
+    public function Daybreak() {
+        peak0.addEventListener(Event.AT_FRAME, record, DAWN, "Record");
+        sun.addEventListener(Event.AT_FRAME, rise, DAWN, "Sunrise");
+        ground.addEventListener(Event.AT_FRAME, dip, 300);
+        hill0.addEventListener(Event.AT_FRAME, settle, 310, "Dusk");
+        badge.addEventListener(TimerEvent.TIMER, count, 1000);
+    }
+
+    private function rise(event:Event):void {
+        changes++;
+        sun.moveBy(-100, 0);
+    }
+
+    private function record(event:Event):void {
+        seen = changes;
+    }
+
+    private function dip(event:Event):void {
+        changes++;
+        sun.moveBy(0, 90);
+    }
+
+    private function settle(event:Event):void {
+        changes++;
+        sun.moveBy(-50, 0);
+    }
+
+    private function count(event:TimerEvent):void {
+        ticks++;
+    }
+}

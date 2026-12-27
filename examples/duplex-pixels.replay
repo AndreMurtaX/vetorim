@@ -1,0 +1,16 @@
+advance 500
+pixel 150 191 54DCD8
+pixel 650 191 FDB75A
+pixel 600 285 FDB75A
+click 605 375
+press left
+advance 500
+pixel 250 191 54DCD8
+pixel 200 285 54DCD8
+pixel 150 191 546680
+pixel 650 191 FDB75A
+pixel 600 285 FDB75A
+click 310 375
+advance 500
+pixel 150 191 54DCD8
+pixel 150 285 54DCD8

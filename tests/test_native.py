@@ -66,6 +66,46 @@ class NativeTests(unittest.TestCase):
                     if existing:
                         self.assertEqual(path.read_bytes(), b"keep")
 
+    def test_translated_kit(self):
+        with patch.object(native.preview.sys, "platform", "darwin"), patch.object(
+                native.preview.subprocess, "check_output", return_value="1"):
+            with self.assertRaisesRegex(RuntimeError, "Rosetta"):
+                native.preview.native_layout("darwin", "host: x86_64-apple-darwin", "x86_64", True)
+
+    def test_metal_kit(self):
+        import json
+        kit = native.expected_kit()
+        self.assertEqual((len(kit["launchers"]), kit["captures"]), (20, ["rewind", "rush"]))
+        marker = "Metal kit verified: " + json.dumps(kit)
+        self.assertEqual(native.kit_results(marker), kit)
+        for bad in ("", marker + "\n" + marker, marker.replace("rush", "rewind"), marker[:-1]):
+            with self.assertRaises(RuntimeError):
+                native.kit_results(bad)
+        line = "Pixel checks: Apple M IntegratedGpu Metal"
+        for host in ("aarch64-apple-darwin", "x86_64-apple-darwin"):
+            self.assertEqual(native.preview.adapter_line(line, host), line)
+            for bad in ("", line + "\n" + line, line.replace("Metal", "Vulkan"),
+                        line.replace("IntegratedGpu", "Cpu"), line + " extra"):
+                with self.assertRaises(RuntimeError):
+                    native.preview.adapter_line(bad, host)
+
+    def test_metal(self):
+        host = "aarch64-apple-darwin"
+        checks = native.graphics.suites("Darwin", "")
+        text = "host: " + host + "\n"
+        for _, _, names, prefix in checks:
+            text += "".join(f"test {name} ... ok\n" for name in names)
+            text += prefix + " Apple IntegratedGpu Metal\n"
+        text += "Hidden AppKit passed: vetorim-player\nHidden AppKit passed: vetorim-studio\n"
+        text += "Native graphics checks passed."
+        self.assertEqual(len(native.graphics_results(text, checks, host)), 3)
+        for bad in (text.replace("Metal", "Vulkan", 1), text.replace("IntegratedGpu", "Cpu"),
+                    text.replace("gpu::stage_pixels", "other"), text + "\nAdapter: unknown",
+                    text.replace("Hidden AppKit passed: vetorim-studio", ""),
+                    text + "\nHidden AppKit passed: vetorim-player", text.replace(host, HOST)):
+            with self.assertRaises(RuntimeError):
+                native.graphics_results(bad, checks, host)
+
     def test_graphics(self):
         checks = [("render", "--lib", {"gpu::cached_stage"}, "Adapter:")]
         text = RUST + "test gpu::cached_stage ... ok\nAdapter: device Cpu Vulkan\nNative graphics checks passed."

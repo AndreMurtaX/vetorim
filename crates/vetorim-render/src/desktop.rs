@@ -110,6 +110,8 @@ fn file_with(
         nFilterIndex: 1,
         lpstrTitle: if open && extension == "svg" {
             w!("Import SVG layers")
+        } else if open && extension == "bmp" {
+            w!("Import BMP image")
         } else if open && extension == "vcomp" {
             w!("Insert Vetorim component")
         } else if open && extension == "vts" {
@@ -238,6 +240,9 @@ fn controller_filter() {
 }
 pub fn choose_component() -> Result<Option<std::path::PathBuf>, String> {
     choose_file("vcomp", true)
+}
+pub fn choose_bmp() -> Result<Option<std::path::PathBuf>, String> {
+    choose_file("bmp", true)
 }
 pub fn choose_svg() -> Result<Option<std::path::PathBuf>, String> {
     choose_file("svg", true)
@@ -833,6 +838,11 @@ fn window_key_input(code: usize, repeated: bool, down: impl Fn(u16) -> bool) -> 
 }
 #[test]
 fn ignore_extra_modifiers() {
+    for code in [13, 27, 32, 69, 70, 83] {
+        for shift in [true, false] {
+            assert_eq!(key_input(code, true, shift, false), None);
+        }
+    }
     for extra in [VK_MENU, VK_LMENU, VK_RMENU, VK_LWIN, VK_RWIN] {
         for code in [71, 84] {
             for modifier in [VK_CONTROL, VK_SHIFT] {
@@ -891,7 +901,7 @@ fn key_input(code: usize, control: bool, shift: bool, repeated: bool) -> Option<
         (true, 90) => Input::Undo,
         (true, 89) => Input::Redo,
         (true, 37..=40) if !shift => Input::Resize([Left, Up, Right, Down][code - 37]),
-        (true, 8 | 33 | 34 | 37..=40 | 67 | 68 | 71..=77 | 80 | 81 | 84..=88) => {
+        (true, 8 | 13 | 27 | 32 | 33 | 34 | 37..=40 | 67..=77 | 80 | 81 | 83..=88) => {
             return None;
         }
         (false, key @ (8 | 9 | 33 | 34 | 37..=40 | 52..=57 | 65..=90 | 188 | 190)) if shift => {

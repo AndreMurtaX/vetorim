@@ -1,0 +1,19 @@
+pixel 450 165 295066
+pixel 450 185 66D9C2
+click 195 170
+pixel 450 165 66D9C2
+type I
+submit
+pixel 220 155 66D9C2
+pixel 220 185 295066
+pixel 450 185 66D9C2
+pixel 450 320 66D9C2
+click 195 170
+backspace
+escape
+pixel 220 155 295066
+pixel 220 185 66D9C2
+click 195 170
+type O
+restart
+pixel 450 165 295066

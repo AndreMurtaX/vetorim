@@ -1,5 +1,9 @@
 # Vetorim | Experimental macOS command-line kit
 
+## Check Metal playback
+
+Use a native Python and Rust installation. From the source root, build into a new folder with `python3 -B tests/preview.py target/MacKit --graphics`. A successful run checks 20 bundled launchers and two bitmap captures. From the resulting kit directory, run `./Rush/Play --replay examples/rush-pixels.replay` for 22 pixel checks among 26 assertions. To inspect a frame, use `./vetorim-player --capture Rush.vplay examples/rush-frame.replay RushFrame.bmp` with a fresh output name. Run `./Rush/Play` to try a visible window. Visible interaction requires separate confirmation.
+
 ## Start with a built-in project
 
 From the kit directory run `./vetorim-studio --template starlock MyGame.vproj` or `./vetorim-studio --template tidepost MyHarbor.vproj`. Always choose a fresh name. Run `./vetorim-cli export MyGame.vproj GameRelease` and `./vetorim-player --replay GameRelease/project.vplay examples/starlock.replay` for 29 checks of the game. For the animation use `./vetorim-cli export MyHarbor.vproj HarborRelease` and `./vetorim-player --replay HarborRelease/project.vplay examples/tidepost.replay` for 30 checks.
@@ -34,6 +38,22 @@ Expect 18 input assertions. Open MyPanel-Web/index.html to try the exported scen
 
 ## Try Controls
 
+### Visible native input
+
+In a logged-in Mac desktop session, run `./Controls/Play` from the built kit. Bring the Player to the front. Use short key presses and click inside the stage.
+
+1. Click the amber pause bars twice. The envelope and basket stop and the pad dims on the first click. The second click must leave them stopped.
+2. Press Right. Both tracks resume and the amber pad lights up.
+3. Press Left twice. Confirm the same stopped state, then click the green triangle to resume.
+4. Press Space to freeze the whole player. Click the amber bars and press Left. Press Space again. Both tracks should still move and the amber pad should still be lit.
+5. Press Left, then R. Check that both tracks restart with the amber pad lit. Close the window and check that the terminal prompt returns.
+
+Record the source ZIP hash, macOS version, machine architecture, the first failed step and any terminal diagnostics. A replay or browser run alone cannot confirm AppKit input.
+
+### Automated and browser checks
+
+Run `./Controls/Play --replay examples/controls-input.replay` for 21 checks of the mixed input sequence. This sends logical Player events and resets the engine directly. It cannot test window focus, mouse coordinates from AppKit, the physical R key or closing the window.
+
 Run ./Controls/Play --replay examples/controls-state.replay to check 18 input assertions without a window.
 
 Open Controls-Web/index.html to try both buttons. Inside the stage, click the two bars on the amber pad twice. The first click stops both tracks and dims the pad. The second has no effect. Click the triangle on the green pad to continue. Left and Right use the same handlers. The separate Pause button outside the stage freezes the whole player.
@@ -66,7 +86,7 @@ Use `./vetorim-cli check Starlock.vproj` from the kit folder to validate your ch
 
 ## Start with an editable project
 
-Use the command line to check projects. Graphical Studio is unavailable in this build.
+Use the command line to check projects. The experimental graphical Studio requires an active desktop and Metal. This kit walkthrough tests the command line.
 
 Airmail, Boarding, Bonus, Capacity, Controls, Dispatch, Flight, Hold, Scoreboard, Starlock, Sunvault, Tickets and Tidepost each have a .vproj folder with scene.json and controller.vts. Copy both files together. Changes to this folder do not update the bundled Player or web page until you rebuild. From the kit directory run `./vetorim-cli check Tidepost.vproj` and `./vetorim-cli web Tidepost.vproj MyHarbor` with a fresh destination. The examples folder contains separate reference copies.
 
@@ -91,7 +111,7 @@ Open Tidepost-Web/index.html and click the sun, lighthouse lamp and ferry window
 Open Sunvault-Web/index.html or Flight-Web/index.html with the adjacent CSS and JS files in place. In Sunvault, toggle the circle and triangle, press the green arrow and click the uncovered star. In Flight, click the balloon to pause its travel or the sun to reset it. Edit the JSON and VTS files under examples. The bundled games and pages are snapshots. Rebuild to fresh paths using the commands in docs/vetorim-script.md with this folder's tools.
 
 
-Use Terminal in the folder containing this guide. The kit targets the architecture of the local Rust toolchain and Python process. The VS114 source passed headless checks on Apple Silicon. Native verification of this packaged kit is pending. There are no interactive windows, Metal captures, signed application packages or universal binaries in this preview.
+Use Terminal in the folder containing this guide. The kit targets the architecture of the local Rust toolchain and Python process. The VS135 source passed Metal and hidden AppKit checks on Apple Silicon. Native verification of this packaged kit is pending. The remaining command-line examples can run without a window. Builds are unsigned and architecture-specific.
 
 ## Replay the seven scenes
 
@@ -115,7 +135,7 @@ Trio requires two of three stars in three seconds. Gallery/Trio.svg shows the re
 
 Gallery/Fleet.svg shows the mint sail paused on the left while the original boat reached the right. To recreate Fleet, apply examples/fleet.recipe to Skiff.json with Studio --edit. Choose a fresh output file.
 
-Expect 18, 10, six, six, 17, 14 and 13 assertions respectively. Preserve the executable name Play, its execute permission and the adjacent project.vplay. The replay files simulate game input and elapsed time. Pixel assertions require a graphical backend and are unavailable here.
+Expect 18, 10, six, six, 17, 14 and 13 assertions respectively. Preserve the executable name Play, its execute permission and the adjacent project.vplay. The replay files simulate game input and elapsed time. Pixel assertions require a Metal adapter and separate verification.
 
 ## Author and inspect an animation
 

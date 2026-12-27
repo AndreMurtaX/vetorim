@@ -1,0 +1,19 @@
+click 260 270
+counter misses 1
+counter hits 0
+click 220 270
+counter hits 1
+click 220 270
+counter misses 2
+click 260 270
+counter hits 2
+press left
+click 260 270
+counter misses 3
+press right
+click 260 270
+counter hits 4
+restart
+counter hits 0
+click 260 270
+counter misses 1

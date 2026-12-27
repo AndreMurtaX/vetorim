@@ -1,0 +1,33 @@
+visible gridTick true
+visible guidesTick true
+click 245 200
+visible gridTick false
+visible guidesTick true
+counter clears 1
+click 245 200
+visible gridTick true
+counter sets 1
+press right
+visible guidesTick false
+visible gridTick true
+press down
+press left
+click 245 200
+click 215 170
+visible gridTick true
+counter clears 2
+press right
+visible guidesTick true
+counter sets 2
+click 220 390
+press left
+visible gridTick false
+counter clears 3
+press down
+restart
+visible gridTick true
+visible guidesTick true
+counter clears 0
+counter sets 0
+press left
+visible gridTick false

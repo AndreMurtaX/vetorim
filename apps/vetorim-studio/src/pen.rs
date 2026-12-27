@@ -209,6 +209,8 @@ impl Studio {
             .unwrap();
         let index = scene.objects.len();
         scene.objects.push(Object {
+            video_frame_ms: None,
+            pcm8: Vec::new(),
             angle: 0,
             scale_x_percent: 100,
             scale_y_percent: 100,

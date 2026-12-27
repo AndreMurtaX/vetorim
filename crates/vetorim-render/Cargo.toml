@@ -9,14 +9,20 @@ vetorim-core = { path = "../../crates/vetorim-core" }
 vetorim-vector = { path = "../../crates/vetorim-vector" }
 
 [target.'cfg(windows)'.dependencies]
-windows-sys.workspace = true
+windows-sys = { workspace = true, features = ["Win32_Media_Audio"] }
 wgpu = { version = "27", default-features = false, features = ["std", "dx12", "vulkan", "wgsl"] }
 
 [target.'cfg(target_os = "linux")'.dependencies]
 x11rb = { version = "0.13", features = ["xkb"] }
 wgpu = { version = "27", default-features = false, features = ["std", "vulkan", "wgsl"] }
 
-[target.'cfg(any(windows, target_os = "linux"))'.dependencies]
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2 = "0.6"
+objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSString", "NSGeometry", "NSDate", "NSRunLoop"] }
+objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "NSApplication", "NSWindow", "NSBitmapImageRep", "NSImage", "NSImageRep", "NSImageView", "NSView", "NSGraphics", "NSControl", "NSResponder", "NSEvent", "NSRunningApplication", "NSTextField"] }
+wgpu = { version = "27", default-features = false, features = ["std", "metal", "wgsl"] }
+
+[target.'cfg(any(windows, target_os = "linux", target_os = "macos"))'.dependencies]
 pollster = "0.4"
 bytemuck = { version = "1", features = ["derive"] }
 

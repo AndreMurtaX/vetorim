@@ -9,6 +9,7 @@ import unittest
 
 import web
 import templates
+import browser_pair
 from unittest.mock import patch
 
 
@@ -58,6 +59,95 @@ class ReportTests(unittest.TestCase):
             saved.write_bytes(b" " * 65537)
             with self.assertRaises(ValueError):
                 templates.compare_report(saved, results)
+
+    @patch("builtins.print")
+    def test_shared_template_baseline(self, output):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            first, second = root / "one.json", root / "two.json"
+            current = [dict(case=name, passed=count, sha256={key: "a" * 64 for key in
+                       ("index.html", "player.js", "style.css", "check.js")})
+                       for name, count in templates.EXPECTED]
+            for path, major in ((first, 159), (second, 160)):
+                report = dict(suite="Vetorim VS67", passed=92, executable=path.stem + ".exe",
+                              version=f"{major}.0.1234.5", utc="2026-12-26T12:00:00+00:00",
+                              results=[dict(row, agent=f"HeadlessChrome/{major}.0.0.0") for row in current])
+                path.write_text(json.dumps(report), encoding="utf-8")
+            original = [path.read_bytes() for path in (first, second)]
+            templates.compare_reports([first, second], current)
+            self.assertEqual([path.read_bytes() for path in (first, second)], original)
+            self.assertEqual(output.call_count, 3)
+            output.reset_mock()
+            with self.assertRaises(ValueError):
+                templates.compare_reports([], current)
+            with self.assertRaisesRegex(RuntimeError, "missing.json"):
+                templates.compare_reports([first, root / "missing.json"], current)
+            for field, value in (("passed", 0), ("sha256", {})):
+                bad = copy.deepcopy(report)
+                bad["results"][-1][field] = value
+                second.write_text(json.dumps(bad), encoding="utf-8")
+                with self.assertRaisesRegex(RuntimeError, "two.json"):
+                    templates.compare_reports([first, second], current)
+            output.assert_not_called()
+
+    def test_browser_pair(self):
+        import os
+        with patch.dict(os.environ, {"ProgramFiles": "primary", "ProgramFiles(x86)": "secondary"}), \
+                patch.object(browser_pair.subprocess, "run") as build, \
+                patch.object(browser_pair, "collect") as collect, \
+                patch.object(browser_pair, "fresh", return_value=["baseline"]) as fresh, \
+                patch.object(templates, "compare_reports") as compare, \
+                patch.object(browser_pair.traceback, "print_exc"), patch("builtins.print"):
+            steps = []
+            collect.side_effect = [Path("first"), Path("second")]
+            browser_pair.run_pair(steps.append)
+            self.assertEqual([call.args[0].name for call in collect.call_args_list],
+                             ["chrome.exe", "msedge.exe"])
+            compare.assert_called_once_with([Path("first"), Path("second")], ["baseline"])
+            fresh.assert_called_once_with()
+            self.assertEqual(steps[-1], "Both reports matched")
+            for attempts, kept in (([TimeoutError(), "edge"], ["edge"]),
+                                   (["chrome", FileNotFoundError()], ["chrome"]),
+                                   ([ValueError(), ValueError()], [])):
+                collect.reset_mock()
+                compare.reset_mock()
+                collect.side_effect = attempts
+                with self.assertRaisesRegex(RuntimeError, "Missing browser evidence"):
+                    browser_pair.run_pair(steps.append)
+                self.assertEqual(collect.call_count, 2)
+                if kept:
+                    compare.assert_called_once_with(kept, ["baseline"])
+                else:
+                    compare.assert_not_called()
+            collect.side_effect = ["first", "second"]
+            compare.side_effect = RuntimeError("Different export")
+            with self.assertRaisesRegex(RuntimeError, "Different export"):
+                browser_pair.run_pair(steps.append)
+            self.assertEqual(steps[-1], "Comparing fresh exports")
+            collect.reset_mock()
+            build.side_effect = subprocess.CalledProcessError(1, "cargo")
+            with self.assertRaises(subprocess.CalledProcessError):
+                browser_pair.run_pair(steps.append)
+            collect.assert_not_called()
+
+    def test_pair_uses_explicit_windows_output(self):
+        import os
+        with tempfile.TemporaryDirectory() as directory, \
+                patch.dict(os.environ, {"CARGO_TARGET_DIR": "elsewhere", "CARGO_BUILD_TARGET": "other",
+                                        "ProgramFiles": "one", "ProgramFiles(x86)": "two"}), \
+                patch.object(browser_pair, "TARGET", Path(directory)), \
+                patch.object(browser_pair.subprocess, "run") as build, \
+                patch.object(browser_pair, "collect", side_effect=browser_pair.fresh), \
+                patch.object(templates, "check") as check, \
+                patch.object(templates, "compare_reports"), patch("builtins.print"):
+            browser_pair.run_pair(lambda _: None)
+            cmd = build.call_args.args[0]
+            host = "x86_64-pc-windows-msvc"
+            self.assertEqual(cmd[cmd.index("--target") + 1], host)
+            self.assertEqual(cmd[cmd.index("--target-dir") + 1], directory)
+            self.assertEqual(check.call_count, 3)
+            for call in check.call_args_list:
+                self.assertEqual(call.kwargs["binary_dir"], Path(directory) / host / "debug")
 
     def test_legacy_and_mixed(self):
         legacy = dict(suite="Vetorim web", expected=383, passed=383, ok=True, results=[

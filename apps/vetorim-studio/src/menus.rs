@@ -55,6 +55,8 @@ pub const STUDIO: Menus = &[
             ),
             #[cfg(windows)]
             ("Import SVG...", vetorim_render::Input::ImportSvg),
+            #[cfg(windows)]
+            ("Import BMP...", vetorim_render::Input::ImportBmp),
             ("Insert playback panel", vetorim_render::Input::InsertPanel),
             (
                 "Create playback controller",
@@ -181,6 +183,14 @@ pub const STUDIO: Menus = &[
             ("Preview or edit\tSpace", Key(32)),
             ("Pause or resume preview\tF", Key(70)),
             ("Step 100 ms\tN", Key(78)),
+            (
+                "Previous frame label in preview\tPage Up",
+                vetorim_render::Input::InspectLabel { previous: true },
+            ),
+            (
+                "Next frame label in preview\tPage Down",
+                vetorim_render::Input::InspectLabel { previous: false },
+            ),
             ("Inspect from start\tB", Key(66)),
             ("Inspect selected destination\tShift+B", ShiftKey(66)),
             ("Restart preview\tR", Key(82)),
@@ -314,6 +324,14 @@ fn playback_shortcuts() {
             ("Space", Key(32)),
             ("F", Key(70)),
             ("N", Key(78)),
+            (
+                "Page Up",
+                vetorim_render::Input::InspectLabel { previous: true }
+            ),
+            (
+                "Page Down",
+                vetorim_render::Input::InspectLabel { previous: false }
+            ),
             ("B", Key(66)),
             ("Shift+B", ShiftKey(66)),
             ("R", Key(82)),

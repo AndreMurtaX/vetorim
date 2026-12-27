@@ -1,0 +1,161 @@
+{
+  "version": 1,
+  "background": "#071522",
+  "objects": [
+    {
+      "id": "panel",
+      "shape": "rect",
+      "pos": {
+        "x": 70,
+        "y": 50
+      },
+      "size": {
+        "x": 760,
+        "y": 440
+      },
+      "color": "#14283C"
+    },
+    {
+      "id": "speedLabel",
+      "shape": {
+        "text": "SPEED"
+      },
+      "pos": {
+        "x": 180,
+        "y": 105
+      },
+      "size": {
+        "x": 145,
+        "y": 35
+      },
+      "color": "#DAE5ED"
+    },
+    {
+      "id": "speed",
+      "shape": "rect",
+      "pos": {
+        "x": 180,
+        "y": 150
+      },
+      "size": {
+        "x": 540,
+        "y": 40
+      },
+      "color": "#295066"
+    },
+    {
+      "id": "speedKnob",
+      "shape": "ellipse",
+      "pos": {
+        "x": 0,
+        "y": 0
+      },
+      "size": {
+        "x": 40,
+        "y": 40
+      },
+      "color": "#66D9C2",
+      "parent": "speed"
+    },
+    {
+      "id": "lightLabel",
+      "shape": {
+        "text": "LIGHT"
+      },
+      "pos": {
+        "x": 180,
+        "y": 240
+      },
+      "size": {
+        "x": 145,
+        "y": 35
+      },
+      "color": "#DAE5ED"
+    },
+    {
+      "id": "light",
+      "shape": "rect",
+      "pos": {
+        "x": 180,
+        "y": 285
+      },
+      "size": {
+        "x": 540,
+        "y": 40
+      },
+      "color": "#295066"
+    },
+    {
+      "id": "lightKnob",
+      "shape": "ellipse",
+      "pos": {
+        "x": 0,
+        "y": 0
+      },
+      "size": {
+        "x": 40,
+        "y": 40
+      },
+      "color": "#F4A261",
+      "parent": "light"
+    },
+    {
+      "id": "lock",
+      "shape": "rect",
+      "pos": {
+        "x": 180,
+        "y": 390
+      },
+      "size": {
+        "x": 245,
+        "y": 55
+      },
+      "color": "#F4A261"
+    },
+    {
+      "id": "legend",
+      "shape": {
+        "text": "LOCK SPEED"
+      },
+      "pos": {
+        "x": 15,
+        "y": 12
+      },
+      "size": {
+        "x": 210,
+        "y": 30
+      },
+      "color": "#14283C",
+      "parent": "lock"
+    },
+    {
+      "id": "preset",
+      "shape": "rect",
+      "pos": {
+        "x": 460,
+        "y": 390
+      },
+      "size": {
+        "x": 260,
+        "y": 55
+      },
+      "color": "#66D9C2"
+    },
+    {
+      "id": "presetName",
+      "shape": {
+        "text": "SET 25"
+      },
+      "pos": {
+        "x": 15,
+        "y": 12
+      },
+      "size": {
+        "x": 200,
+        "y": 30
+      },
+      "color": "#14283C",
+      "parent": "preset"
+    }
+  ]
+}

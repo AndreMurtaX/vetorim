@@ -1,10 +1,10 @@
-#[cfg(any(windows, target_os = "linux", test))]
+#[cfg(any(windows, target_os = "linux", target_os = "macos", test))]
 struct FrameClock {
     last: std::time::Instant,
     suspended: bool,
 }
 
-#[cfg(any(windows, target_os = "linux", test))]
+#[cfg(any(windows, target_os = "linux", target_os = "macos", test))]
 impl FrameClock {
     fn new(last: std::time::Instant) -> Self {
         Self {
@@ -45,6 +45,8 @@ fn desktop_clock_preserves_visible_time_only() {
     assert_eq!(step(30_020_000, false, false), 20);
 }
 
+#[cfg(any(windows, test))]
+pub mod audio;
 pub mod bitmap;
 #[cfg(any(windows, test))]
 mod software;
@@ -67,6 +69,8 @@ pub enum Input {
     InsertComponent,
     #[cfg(windows)]
     ImportSvg,
+    #[cfg(windows)]
+    ImportBmp,
     #[cfg(windows)]
     AddText,
     #[cfg(windows)]
@@ -92,6 +96,9 @@ pub enum Input {
     SeekTenth(u8),
     SeekPermille(u16),
     InspectDestination(usize),
+    InspectLabel {
+        previous: bool,
+    },
     SelectLayer(usize),
     TimeMarker {
         index: usize,
@@ -160,7 +167,7 @@ pub struct Frame {
     pub selected: Option<usize>,
     pub status: String,
 }
-#[cfg(any(windows, target_os = "linux", test))]
+#[cfg(any(windows, target_os = "linux", target_os = "macos", test))]
 fn guide_dots(a: Point, b: Point, mut paint: impl FnMut(i64, i64)) {
     use vetorim_core::{HEIGHT, WIDTH};
     let (x, y) = (i64::from(a.x), i64::from(a.y));
@@ -189,10 +196,14 @@ fn guide_dots(a: Point, b: Point, mut paint: impl FnMut(i64, i64)) {
 }
 #[cfg(windows)]
 mod desktop;
-#[cfg(any(target_os = "linux", test))]
+#[cfg(any(target_os = "linux", target_os = "macos", test))]
+mod desktop_input;
+#[cfg(any(target_os = "linux", target_os = "macos", test))]
 mod guides;
 #[cfg(any(target_os = "linux", test))]
 mod linux;
+#[cfg(any(target_os = "macos", test))]
+mod macos;
 #[cfg(windows)]
 mod rename;
 #[cfg(windows)]
@@ -201,9 +212,10 @@ mod script_editor;
 pub use desktop::dispatch_file_item;
 #[cfg(windows)]
 pub use desktop::{
-    choose_color, choose_component, choose_controller, choose_layer_id, choose_lettering,
-    choose_output, choose_source, choose_svg, edit_script, edit_script_at, edit_script_checked,
-    run_with_destinations, run_with_menus, run_with_timeline, run_with_workspace,
+    choose_bmp, choose_color, choose_component, choose_controller, choose_layer_id,
+    choose_lettering, choose_output, choose_source, choose_svg, edit_script, edit_script_at,
+    edit_script_checked, run_with_destinations, run_with_menus, run_with_timeline,
+    run_with_workspace,
 };
 #[cfg(all(windows, feature = "menu-test"))]
 pub use script_editor::exercise_draft;
@@ -252,7 +264,24 @@ pub fn run_with_menus(
 ) -> Result<(), String> {
     linux::run(title, !menus.is_empty(), update).map_err(|e| format!("{title}: {e}"))
 }
-#[cfg(not(any(windows, target_os = "linux")))]
+#[cfg(target_os = "macos")]
+pub fn run_with_menus(
+    title: &str,
+    menus: Menus,
+    update: impl FnMut(&[Input], u64) -> Frame,
+) -> Result<(), String> {
+    macos::host::run(title, !menus.is_empty(), false, update)
+}
+
+/// Exercise AppKit on the application main thread without exposing a window.
+#[cfg(target_os = "macos")]
+pub fn check_appkit(
+    studio: bool,
+    update: impl FnMut(&[Input], u64) -> Frame,
+) -> Result<(), String> {
+    macos::host::run("Vetorim window check", studio, true, update)
+}
+#[cfg(not(any(windows, target_os = "linux", target_os = "macos")))]
 pub fn run_with_menus(
     _: &str,
     _: Menus,
@@ -260,7 +289,7 @@ pub fn run_with_menus(
 ) -> Result<(), String> {
     Err("Graphical preview is unavailable on this host. Use Studio --edit or Player --replay and --svg.".into())
 }
-#[cfg(any(windows, target_os = "linux"))]
+#[cfg(any(windows, target_os = "linux", target_os = "macos"))]
 pub mod gpu;
 
 pub fn run(title: &str, update: impl FnMut(&[Input], u64) -> Frame) -> Result<(), String> {

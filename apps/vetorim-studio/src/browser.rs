@@ -1,16 +1,16 @@
-//! Keyboard source and color controls for the fixed-width X11 status strip.
+//! Keyboard source and color controls for the desktop status strip.
 use super::{Arrow, Frame, Input, Studio, recovery::Backup};
 use std::{
     fs,
     path::{Path, PathBuf},
 };
 
-#[cfg(target_os = "linux")]
+#[cfg(any(target_os = "linux", target_os = "macos"))]
 pub(super) fn read_regular(path: &Path) -> Result<super::Scene, String> {
     super::Scene::read_from(open_regular(path)?)
 }
 
-#[cfg(target_os = "linux")]
+#[cfg(any(target_os = "linux", target_os = "macos"))]
 pub(super) fn open_regular(path: &Path) -> Result<fs::File, String> {
     use std::os::unix::fs::OpenOptionsExt;
     // A file can be replaced between listing and confirming the selection.
@@ -409,7 +409,7 @@ fn inline_rgb_controls() {
     fs::remove_dir_all(dir).unwrap();
 }
 
-#[cfg(all(test, any(windows, target_os = "linux")))]
+#[cfg(all(test, any(windows, target_os = "linux", target_os = "macos")))]
 #[test]
 #[ignore = "requires a graphics adapter"]
 fn inline_rgb_export_pixels() {

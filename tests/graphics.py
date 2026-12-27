@@ -14,6 +14,8 @@ def suites(system, display):
         if not display.strip():
             raise RuntimeError("Linux window tests need DISPLAY for X11 or XWayland")
         windows = {"linux::tests::hidden_player_window", "linux::tests::hidden_studio_window"}
+    elif system == "Darwin":
+        windows = set()  # AppKit must run on the application main thread.
     elif system == "Windows":
         windows = {"desktop::gpu_window", "desktop::hidden_window", "desktop::native_menu_dispatch"}
     else:
@@ -23,6 +25,8 @@ def suites(system, display):
         ("vetorim-player", "--bins", {"replay::rendered_projects"}, "Pixel checks:"),
         ("vetorim-studio", "--bins", {"tests::capture_stage", "browser::inline_rgb_export_pixels"}, "Studio adapter:"),
     ]
+    if system == "Darwin":
+        checks[2][2].add("tracks::tests::track_pixels")
     return checks
 
 
@@ -34,13 +38,26 @@ def run(*command):
     return result.stdout
 
 
-def verify(report, required, prefix):
+def verify(report, required, prefix, metal=False):
     passed = set(re.findall(r"^test (\S+) \.\.\. ok$", report, re.MULTILINE))
     missing = required - passed
     if missing:
         raise RuntimeError(f"Missing passing tests: {sorted(missing)}")
-    if not any(line.startswith(prefix) and line[len(prefix):].strip() for line in report.splitlines()):
+    lines = [line for line in report.splitlines() if line.startswith(prefix)]
+    if metal and any(not re.fullmatch(re.escape(prefix) + r" .+ (IntegratedGpu|DiscreteGpu) Metal", line)
+                     for line in lines):
+        raise RuntimeError(f"Expected Metal hardware ({prefix})")
+    if not any(line[len(prefix):].strip() for line in lines):
         raise RuntimeError(f"Missing adapter evidence ({prefix})")
+
+
+APPKIT = ("vetorim-player", "vetorim-studio")
+
+
+def verify_appkit(text, packages=APPKIT):
+    markers = [line for line in text.splitlines() if line.startswith("Hidden AppKit passed:")]
+    if markers != ["Hidden AppKit passed: " + package for package in packages]:
+        raise RuntimeError("Missing or unexpected hidden AppKit evidence")
 
 
 def main():
@@ -49,13 +66,22 @@ def main():
     print("Native graphics host:", platform.platform(), platform.machine(), flush=True)
     compiler = run("rustc", "-vV")
     host = next((line[6:] for line in compiler.splitlines() if line.startswith("host: ")), "")
-    if f"-{system.lower()}-" not in host:
+    if system == "Darwin":
+        expected = {"arm64": "aarch64-apple-darwin", "x86_64": "x86_64-apple-darwin"}
+        if host != expected.get(platform.machine().lower()):
+            raise RuntimeError(f"Expected a native Mac compiler, got {host}")
+    elif f"-{system.lower()}-" not in host:
         raise RuntimeError(f"Unexpected Rust host for {system}: {host}")
     for package, target, required, evidence in checks:
-        report = run("cargo", "test", "--locked", "--color", "never", "--target", host,
+        report = run("cargo", "test", "--offline", "--locked", "--color", "never", "--target", host,
                      "-p", package, target, "--", "--include-ignored", "--test-threads=1",
                      "--format", "pretty", "--color", "never", "--show-output")
-        verify(report, required, evidence)
+        verify(report, required, evidence, system == "Darwin")
+    if system == "Darwin":
+        for package in APPKIT:
+            output = run("cargo", "run", "--locked", "--offline", "--target", host,
+                         "-p", package, "--bin", package, "--", "--check-appkit")
+            verify_appkit(output, (package,))
     print("Native graphics checks passed. Inspect adapter types above. Visible windows were not tested.")
 
 

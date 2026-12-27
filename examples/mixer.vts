@@ -1,0 +1,45 @@
+public class Mixer {
+    public var speed:Slider;
+    public var light:Slider;
+    public var speedKnob:Sprite;
+    public var lightKnob:Sprite;
+    public var lock:Button;
+    public var legend:Label;
+    public var preset:Button;
+    public var pace:int = 0;
+    public var glow:int = 0;
+
+    public function Mixer() {
+        speed.bindThumb(speedKnob);
+        light.bindThumb(lightKnob);
+        speed.addEventListener(MouseEvent.CLICK, changeSpeed);
+        light.addEventListener(MouseEvent.CLICK, changeLight);
+        lock.addEventListener(MouseEvent.CLICK, limitSpeed);
+        preset.addEventListener(MouseEvent.CLICK, setPace);
+        preset.bindKey(Keyboard.RIGHT);
+        lock.bindKey(Keyboard.LEFT);
+    }
+
+    private function changeSpeed(event:MouseEvent):void {
+        pace = event.currentTarget.value;
+    }
+
+    private function changeLight(event:MouseEvent):void {
+        glow = light.value;
+    }
+
+    private function setPace(event:MouseEvent):void {
+        speed.value = 25;
+        pace = speed.value;
+    }
+
+    private function limitSpeed(event:MouseEvent):void {
+        if (speed.enabled) {
+            speed.enabled = false;
+            legend.text = "UNLOCK";
+        } else {
+            speed.enabled = true;
+            legend.text = "LOCK SPEED";
+        }
+    }
+}

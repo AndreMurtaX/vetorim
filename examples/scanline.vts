@@ -1,0 +1,28 @@
+public class Signal {
+    public var video1:Video;
+    public var hold:Button;
+    public var rewind:Button;
+    public var starts:int = 0;
+
+    public function Signal() {
+        video1.addEventListener(MouseEvent.CLICK, start);
+        hold.addEventListener(MouseEvent.CLICK, freeze);
+        rewind.addEventListener(MouseEvent.CLICK, back);
+        video1.bindKey(Keyboard.RIGHT);
+        hold.bindKey(Keyboard.LEFT);
+        rewind.bindKey(Keyboard.DOWN);
+    }
+
+    private function start(event:MouseEvent):void {
+        video1.play();
+        starts++;
+    }
+
+    private function freeze(event:MouseEvent):void {
+        video1.pause();
+    }
+
+    private function back(event:MouseEvent):void {
+        video1.reset();
+    }
+}

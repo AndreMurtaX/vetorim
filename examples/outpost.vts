@@ -1,0 +1,37 @@
+public class Outpost {
+    public var dunes:SceneGroup;
+    public var fjord:SceneGroup;
+    public var desert:Sprite;
+    public var coast:Sprite;
+    public var dunesMoon:MovieClip;
+    public var fjordMoon:MovieClip;
+    public var gold:int = 0;
+    public var ice:int = 0;
+
+    public function Outpost() {
+        desert.addEventListener(MouseEvent.CLICK, showDunes);
+        coast.addEventListener(MouseEvent.CLICK, showFjord);
+        dunesMoon.addEventListener(MouseEvent.CLICK, touchGold);
+        fjordMoon.addEventListener(MouseEvent.CLICK, touchIce);
+        desert.bindKey(Keyboard.LEFT);
+        coast.bindKey(Keyboard.RIGHT);
+        dunesMoon.bindKey(Keyboard.UP);
+        fjordMoon.bindKey(Keyboard.DOWN);
+    }
+
+    private function showDunes(event:MouseEvent):void {
+        dunes.activate();
+    }
+
+    private function showFjord(event:MouseEvent):void {
+        fjord.activate();
+    }
+
+    private function touchGold(event:MouseEvent):void {
+        gold++;
+    }
+
+    private function touchIce(event:MouseEvent):void {
+        ice++;
+    }
+}

@@ -106,6 +106,16 @@ pub use vetorim_core::{
 #[derive(Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
 pub struct Scene {
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub scene_groups: Vec<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub radio_groups: Vec<Vec<String>>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub combo_lists: Vec<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub sliders: Vec<[String; 2]>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub text_inputs: Vec<[String; 2]>,
     pub version: u32,
     pub background: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -121,6 +131,12 @@ pub struct Scene {
 #[derive(Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
 pub struct Object {
+    /// A video group displays its child groups in paint order, one at a time.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub video_frame_ms: Option<u32>,
+    /// Unsigned mono samples at 8000 Hz. Absent on silent objects.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub pcm8: Vec<u8>,
     pub id: String,
     #[serde(default = "opaque", skip_serializing_if = "is_opaque")]
     pub opacity: u8,
@@ -419,8 +435,44 @@ impl Scene {
         {
             return Err("Expected up to 512 visual objects without code or on_click".into());
         }
+        if !self.text_inputs.is_empty() {
+            return Err("text_inputs is reserved for compiled scenes".into());
+        }
+        if !self.sliders.is_empty() {
+            return Err("sliders is reserved for compiled scenes".into());
+        }
+        if !self.combo_lists.is_empty() {
+            return Err("combo_lists is reserved for compiled scenes".into());
+        }
+        if !self.radio_groups.is_empty() {
+            return Err("radio_groups is reserved for compiled scenes".into());
+        }
+        if !self.scene_groups.is_empty() {
+            return Err("scene_groups is reserved for compiled scenes".into());
+        }
         let mut bindings = compile(&self.objects)?;
         let mut linked = self.clone();
+        for id in bindings.labels {
+            if !self
+                .objects
+                .iter()
+                .any(|o| o.id == id && matches!(o.shape, Shape::Text(_)))
+            {
+                return Err(format!("{id}: Label requires vector text"));
+            }
+        }
+        linked.text_inputs = bindings
+            .inputs
+            .into_iter()
+            .map(|(id, label)| [id, label])
+            .collect();
+        linked.sliders = bindings
+            .sliders
+            .into_iter()
+            .map(|(id, thumb)| [id, thumb])
+            .collect();
+        linked.radio_groups = bindings.radio_groups;
+        linked.scene_groups = bindings.scene_groups;
         for o in &mut linked.objects {
             o.code = bindings.programs.remove(&o.id);
             if let Some(arrow) = bindings.arrows.remove(&o.id) {
@@ -428,6 +480,107 @@ impl Scene {
                     return Err(format!("{}: key already set in drawing", o.id));
                 }
                 o.key = Some(arrow.parse()?);
+            }
+        }
+        for id in bindings.videos {
+            if !self
+                .objects
+                .iter()
+                .any(|o| o.id == id && o.video_frame_ms.is_some())
+            {
+                return Err(format!("{id}: Video requires a frame sequence"));
+            }
+        }
+        for id in bindings.sounds {
+            if !self
+                .objects
+                .iter()
+                .any(|o| o.id == id && !o.pcm8.is_empty())
+            {
+                return Err(format!("{id}: Audio requires pcm8 samples"));
+            }
+        }
+        for id in bindings.images {
+            let root = linked
+                .objects
+                .iter()
+                .position(|o| o.id == id && o.shape == Shape::Group)
+                .ok_or_else(|| format!("{id}: Image requires a group"))?;
+            let mut runs = linked
+                .objects
+                .iter()
+                .enumerate()
+                .filter(|(_, o)| o.parent.as_ref() == Some(&id))
+                .peekable();
+            if runs.peek().is_none()
+                || runs.any(|(i, o)| {
+                    i <= root
+                        || o.shape != Shape::Rect
+                        || o.motion.is_some()
+                        || o.code.is_some()
+                        || o.key.is_some()
+                        || linked
+                            .objects
+                            .iter()
+                            .any(|child| child.parent.as_ref() == Some(&o.id))
+                })
+            {
+                return Err(format!(
+                    "{id}: Image requires passive rectangle leaves painted after the group"
+                ));
+            }
+        }
+        for (owner, (list, caption)) in bindings.combo_boxes {
+            let header = linked
+                .objects
+                .iter()
+                .position(|o| o.id == owner)
+                .ok_or_else(|| format!("Unknown ComboBox {owner}"))?;
+            if !linked
+                .objects
+                .iter()
+                .any(|o| o.id == list && o.parent.as_ref() == Some(&owner))
+                || !linked.objects[header + 1..].iter().any(|o| {
+                    o.id == caption
+                        && o.parent.as_ref() == Some(&owner)
+                        && matches!(o.shape, Shape::Text(_))
+                        && o.code.is_none()
+                        && o.key.is_none()
+                        && o.motion.is_none()
+                })
+            {
+                return Err(format!(
+                    "{owner}: expected a child list and passive caption painted after the header"
+                ));
+            }
+            linked.combo_lists.push(list);
+        }
+        for (id, mark) in bindings.check_marks {
+            let owner = linked
+                .objects
+                .iter()
+                .position(|o| {
+                    o.id == id
+                        && o.motion.is_none()
+                        && o.code.as_ref().is_some_and(|p| !p.is_timed())
+                        && o.shape != Shape::Group
+                })
+                .ok_or_else(|| format!("{id}: expected a static control with a clickable shape"))?;
+            if !linked.objects[owner + 1..].iter().any(|o| {
+                o.id == mark
+                    && o.parent.as_deref() == Some(&id)
+                    && o.motion.is_none()
+                    && o.key.is_none()
+                    && o.code.is_none()
+                    && o.shape != Shape::Group
+            }) || linked
+                .objects
+                .iter()
+                .any(|o| o.parent.as_deref() == Some(&mark))
+            {
+                return Err(format!(
+                    "{mark}: expected a passive leaf above control {id}"
+                ));
             }
         }
         if !bindings.programs.is_empty() || !bindings.arrows.is_empty() {
@@ -441,6 +594,21 @@ impl Scene {
         &self,
         compiler: impl Fn(&str) -> Result<Program, String>,
     ) -> Result<Self, String> {
+        if !self.text_inputs.is_empty() {
+            return Err("text_inputs is reserved for compiled scenes".into());
+        }
+        if !self.sliders.is_empty() {
+            return Err("sliders is reserved for compiled scenes".into());
+        }
+        if !self.combo_lists.is_empty() {
+            return Err("combo_lists is reserved for compiled scenes".into());
+        }
+        if !self.radio_groups.is_empty() {
+            return Err("radio_groups is reserved for compiled scenes".into());
+        }
+        if !self.scene_groups.is_empty() {
+            return Err("scene_groups is reserved for compiled scenes".into());
+        }
         let mut result = self.clone();
         for o in &mut result.objects {
             if o.code.is_some() {
@@ -583,6 +751,69 @@ impl Scene {
         if self.version != 1 || self.objects.len() > 512 {
             return Err("expected version 1 and at most 512 objects".into());
         }
+        for (root, video) in self.objects.iter().enumerate() {
+            let Some(ms) = video.video_frame_ms else {
+                continue;
+            };
+            let frames: Vec<_> = self
+                .objects
+                .iter()
+                .enumerate()
+                .filter(|(_, o)| o.parent.as_ref() == Some(&video.id))
+                .collect();
+            if !(20..=60000).contains(&ms)
+                || video.shape != Shape::Group
+                || !(2..=64).contains(&frames.len())
+            {
+                return Err(format!(
+                    "{}: expected 2 to 64 Video frames at 20 to 60000 ms each",
+                    video.id
+                ));
+            }
+            for (i, frame) in frames {
+                if i <= root
+                    || frame.shape != Shape::Group
+                    || frame.video_frame_ms.is_some()
+                    || frame.code.is_some()
+                    || frame.key.is_some()
+                    || frame.motion.is_some()
+                {
+                    return Err(format!(
+                        "{}: expected passive Video frame groups after parent",
+                        frame.id
+                    ));
+                }
+                let mut runs = self
+                    .objects
+                    .iter()
+                    .enumerate()
+                    .filter(|(_, o)| o.parent.as_ref() == Some(&frame.id))
+                    .peekable();
+                if runs.peek().is_none()
+                    || runs.any(|(k, run)| {
+                        k <= i
+                            || run.shape != Shape::Rect
+                            || run.code.is_some()
+                            || run.key.is_some()
+                            || run.motion.is_some()
+                            || self
+                                .objects
+                                .iter()
+                                .any(|child| child.parent.as_ref() == Some(&run.id))
+                    })
+                {
+                    return Err(format!(
+                        "{}: expected passive Video rectangle leaves",
+                        frame.id
+                    ));
+                }
+            }
+        }
+        if self.objects.iter().any(|o| o.pcm8.len() > 8000)
+            || self.objects.iter().map(|o| o.pcm8.len()).sum::<usize>() > 32000
+        {
+            return Err("Audio exceeds 8000 samples per object or 32000 per scene".into());
+        }
         let mut samples: usize = self
             .objects
             .iter()
@@ -594,6 +825,28 @@ impl Scene {
             .sum();
         if samples > 32768 {
             return Err("Scene exceeds 32768 path and lettering samples".into());
+        }
+        let mut replacements = HashSet::new();
+        let mut groups = HashSet::new();
+        for id in &self.scene_groups {
+            if !groups.insert(id)
+                || !self
+                    .objects
+                    .iter()
+                    .any(|o| &o.id == id && o.shape == Shape::Group && o.parent.is_none())
+            {
+                return Err(format!("Expected a distinct top-level scene group: {id}"));
+            }
+        }
+        let mut labels = HashSet::new();
+        for label in self
+            .objects
+            .iter()
+            .filter_map(|o| o.code.as_ref()?.frame_label())
+        {
+            if !labels.insert(label) {
+                return Err(format!("Duplicate frame label {label}"));
+            }
         }
         let mut programs = self.objects.iter().filter_map(|o| o.code.as_ref());
         if let Some(first) = programs.next() {
@@ -641,7 +894,7 @@ impl Scene {
         if self
             .objects
             .iter()
-            .filter_map(|o| o.code.as_ref()?.interval())
+            .filter(|o| o.code.as_ref().is_some_and(Program::is_timed))
             .count()
             > Program::TIMED_LIMIT
         {
@@ -650,11 +903,146 @@ impl Scene {
         // Button input state applies only to static layers with their own listener.
         let button_target = |id: &str| {
             self.objects.iter().any(|o| {
-                o.id == id
-                    && o.motion.is_none()
-                    && o.code.as_ref().is_some_and(|p| p.interval().is_none())
+                o.id == id && o.motion.is_none() && o.code.as_ref().is_some_and(|p| !p.is_timed())
             })
         };
+        let mut inputs = HashSet::new();
+        let mut input_labels = HashSet::new();
+        for [id, label] in &self.text_inputs {
+            let Some((idx, field)) = self.objects.iter().enumerate().find(|(_, o)| o.id == *id)
+            else {
+                return Err(format!("Unknown TextInput {id}"));
+            };
+            if !inputs.insert(id.as_str())
+                || !input_labels.insert(label.as_str())
+                || !button_target(id)
+                || field.shape != Shape::Rect
+                || field.key.is_some()
+                || !self.objects[idx + 1..].iter().any(|o| {
+                    o.id == *label
+                        && o.parent.as_ref() == Some(id)
+                        && o.motion.is_none()
+                        && o.code.is_none()
+                        && o.key.is_none()
+                        && matches!(&o.shape,Shape::Text(text) if text.as_str()=="-")
+                })
+                || self
+                    .objects
+                    .iter()
+                    .any(|o| o.parent.as_ref() == Some(label))
+            {
+                return Err(format!("Invalid TextInput or placeholder for {id}"));
+            }
+            // 12 characters and one focus marker, at most three spans per row.
+            samples += 13 * 7 * 3 * 4;
+            if samples > 32768 {
+                return Err("Scene exceeds 32768 samples including text input".into());
+            }
+        }
+        let mut sliders = HashSet::new();
+        let mut thumbs = HashSet::new();
+        for [id, thumb] in &self.sliders {
+            let Some((idx, track)) = self.objects.iter().enumerate().find(|(_, o)| o.id == *id)
+            else {
+                return Err(format!("Unknown Slider {id}"));
+            };
+            if inputs.contains(id.as_str())
+                || input_labels.contains(thumb.as_str())
+                || !sliders.insert(id.as_str())
+                || !thumbs.insert(thumb.as_str())
+                || !button_target(id)
+                || track.shape != Shape::Rect
+                || !self.objects[idx + 1..].iter().any(|o| {
+                    o.id == *thumb
+                        && o.parent.as_ref() == Some(id)
+                        && o.motion.is_none()
+                        && o.code.is_none()
+                        && o.key.is_none()
+                        && o.shape != Shape::Group
+                        && o.pos.x == 0
+                        && o.angle == 0
+                        && o.scale_x_percent == 100
+                        && o.scale_y_percent == 100
+                        && o.pos.y >= 0
+                        && i64::from(o.pos.y) + i64::from(o.size.y) <= i64::from(track.size.y)
+                        && i64::from(track.size.x) - i64::from(o.size.x) >= 100
+                })
+                || self
+                    .objects
+                    .iter()
+                    .any(|o| o.parent.as_ref() == Some(thumb))
+            {
+                return Err(format!("Invalid Slider track or thumb for {id}"));
+            }
+        }
+        let mut combos = HashSet::new();
+        for list in &self.combo_lists {
+            let Some((idx, layer)) = self.objects.iter().enumerate().find(|(_, o)| o.id == *list)
+            else {
+                return Err(format!("Unknown combo list {list}"));
+            };
+            let Some(parent) = layer.parent.as_deref() else {
+                return Err(format!("Missing ComboBox for {list}"));
+            };
+            if inputs.contains(parent)
+                || !combos.insert(parent)
+                || !button_target(parent)
+                || layer.shape != Shape::Group
+                || layer.motion.is_some()
+                || layer.code.is_some()
+                || layer.key.is_some()
+                || !self.objects[..idx]
+                    .iter()
+                    .any(|o| o.id == parent && o.shape != Shape::Group)
+                || self.objects[idx + 1..]
+                    .iter()
+                    .filter(|o| {
+                        o.parent.as_ref() == Some(list)
+                            && o.shape != Shape::Group
+                            && o.motion.is_none()
+                            && o.code.as_ref().is_some_and(|p| !p.is_timed())
+                    })
+                    .count()
+                    < 2
+            {
+                return Err(format!(
+                    "Expected a passive group with at least two static options for {parent}"
+                ));
+            }
+        }
+        let mut radio_marks = HashSet::new();
+        let mut owners = HashSet::new();
+        for group in &self.radio_groups {
+            if group.len() < 2 {
+                return Err("A radio group needs at least two choices".into());
+            }
+            for mark in group {
+                let Some((idx, layer)) =
+                    self.objects.iter().enumerate().find(|(_, o)| o.id == *mark)
+                else {
+                    return Err(format!("Unknown radio mark {mark}"));
+                };
+                let Some(parent) = layer.parent.as_deref() else {
+                    return Err(format!("Missing owner for {mark}"));
+                };
+                if inputs.contains(parent)
+                    || input_labels.contains(mark.as_str())
+                    || !radio_marks.insert(mark.as_str())
+                    || !owners.insert(parent)
+                    || !button_target(parent)
+                    || !self.objects[..idx]
+                        .iter()
+                        .any(|o| o.id == parent && o.shape != Shape::Group)
+                    || layer.shape == Shape::Group
+                    || layer.motion.is_some()
+                    || layer.key.is_some()
+                    || layer.code.is_some()
+                    || self.objects.iter().any(|o| o.parent.as_ref() == Some(mark))
+                {
+                    return Err(format!("Invalid radio mark {mark}"));
+                }
+            }
+        }
         let mut keys = HashSet::new();
         let mut ids = HashSet::new();
         for o in &self.objects {
@@ -710,7 +1098,7 @@ impl Scene {
                 if !keys.insert(key) {
                     return Err(format!("{}: {key:?} is already assigned", o.id));
                 }
-                if o.code.as_ref().is_none_or(|p| p.interval().is_some()) {
+                if o.code.as_ref().is_none_or(|p| p.is_timed()) {
                     return Err(format!("{}: key requires an action", o.id));
                 }
             }
@@ -755,6 +1143,103 @@ impl Scene {
                     {
                         continue;
                     }
+                    if let Op::ReadInput(_) = op {
+                        if !inputs.contains(target) {
+                            return Err(format!("Unknown TextInput {target}"));
+                        }
+                        continue;
+                    }
+                    if input_labels.contains(target)
+                        && matches!(
+                            op,
+                            Op::Label(_)
+                                | Op::Show
+                                | Op::Hide
+                                | Op::ToggleVisible
+                                | Op::VisibleIf { .. }
+                        )
+                    {
+                        return Err(format!("TextInput owns caption {target}"));
+                    }
+                    if let Op::Label(slot) = op {
+                        if !self
+                            .objects
+                            .iter()
+                            .any(|t| t.id == target && matches!(t.shape, Shape::Text(_)))
+                        {
+                            return Err(format!("{target}: Label requires vector text"));
+                        }
+                        let value = &program.literals()[usize::from(slot)];
+                        if replacements.insert((target, value)) {
+                            let text = Lettering::try_from(value.clone())?;
+                            samples += text.spans().count() * 4;
+                            if samples > 32768 {
+                                return Err(
+                                    "Scene exceeds 32768 samples including label variants".into()
+                                );
+                            }
+                        }
+                        continue;
+                    }
+                    if matches!(op, Op::SetSlider(_) | Op::ReadSlider(_)) {
+                        if !sliders.contains(target) {
+                            return Err(format!("Unknown Slider {target}"));
+                        }
+                        continue;
+                    }
+                    if thumbs.contains(target)
+                        && matches!(
+                            op,
+                            Op::MoveBy { .. }
+                                | Op::Shift { .. }
+                                | Op::Position { .. }
+                                | Op::Transform { .. }
+                        )
+                    {
+                        return Err(format!("Use Slider.value to position {target}"));
+                    }
+                    if op == Op::SelectChoice {
+                        if !radio_marks.contains(target) {
+                            return Err(format!("Unknown radio choice {target}"));
+                        }
+                        continue;
+                    }
+                    if op == Op::ActivateScene {
+                        if !self.scene_groups.iter().any(|id| id == target) {
+                            return Err(format!("Unknown scene group {target}"));
+                        }
+                        continue;
+                    }
+                    if matches!(op, Op::PlayVideo | Op::PauseVideo | Op::ResetVideo) {
+                        if !self
+                            .objects
+                            .iter()
+                            .any(|o| o.id == target && o.video_frame_ms.is_some())
+                        {
+                            return Err(format!("{target}: missing Video sequence"));
+                        }
+                        continue;
+                    }
+                    if matches!(op, Op::StartSound | Op::StopSound) {
+                        if !self
+                            .objects
+                            .iter()
+                            .any(|o| o.id == target && !o.pcm8.is_empty())
+                        {
+                            return Err(format!("{target}: missing Audio samples"));
+                        }
+                        continue;
+                    }
+                    if matches!(op, Op::PlayTree | Op::PauseTree | Op::ResetTree) {
+                        if !self
+                            .objects
+                            .iter()
+                            .any(|t| t.id == target && t.shape == Shape::Group)
+                        {
+                            return Err(format!("{}: expected group target {target}", o.id));
+                        }
+                        continue;
+                    }
                     if matches!(op, Op::Enable | Op::Disable | Op::ToggleEnabled) {
                         if !button_target(target) {
                             return Err(format!("{}: invalid button target {target}", o.id));
@@ -781,6 +1266,9 @@ impl Scene {
                         op,
                         Op::Show | Op::Hide | Op::ToggleVisible | Op::VisibleIf { .. }
                     ) {
+                        if radio_marks.contains(target) {
+                            return Err(format!("Use select() to change radio mark {target}"));
+                        }
                         if !self.objects.iter().any(|t| t.id == target) {
                             return Err(format!("{}: unknown visibility target {target}", o.id));
                         }
@@ -992,8 +1480,19 @@ fn boolean_bytecode_contract() {
                 code["target"] = json!("index");
                 code["then"] = json!([body]);
             }
+            if body["op"].get("readslider").is_some() {
+                return serde_json::from_value::<Program>(code).is_ok();
+            }
             valid(code, None)
         };
+        assert!(check_loop(
+            loop_op.clone(),
+            json!({"op":{"readslider":0},"target":"speed"})
+        ));
+        assert!(!check_loop(
+            loop_op.clone(),
+            json!({"op":{"readslider":1},"target":"speed"})
+        ));
         let step = json!({"op":"increment","target":"ok"});
         assert!(check_loop(loop_op.clone(), step.clone()));
         for (name, value) in [("span", 0), ("span", 2), ("limit", 33)] {
@@ -1109,6 +1608,27 @@ fn boolean_bytecode_contract() {
         assert!(!valid(timed, None));
     }
     let mut timed = inc.clone();
+    let mut once = inc.clone();
+    for n in [json!(1), json!(180000)] {
+        once["at_frame"] = n;
+        assert!(valid(once.clone(), None));
+    }
+    for n in [json!(null), json!(0), json!(-1), json!(1.2), json!(180001)] {
+        once["at_frame"] = n;
+        assert!(!valid(once.clone(), None));
+    }
+    once["at_frame"] = json!(10);
+    for invalid in [json!(""), json!(null), json!("a b"), json!(false)] {
+        once["frame_label"] = invalid;
+        assert!(!valid(once.clone(), None));
+    }
+    once["frame_label"] = json!("Dawn");
+    assert!(valid(once.clone(), None));
+    let mut missing = inc.clone();
+    missing["frame_label"] = json!("Dawn");
+    assert!(!valid(missing, None));
+    once["every_ms"] = json!(20);
+    assert!(!valid(once, None));
     timed["every_ms"] = json!(20);
     assert!(valid(timed.clone(), None));
     assert!(!valid(

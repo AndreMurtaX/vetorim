@@ -1,4 +1,6 @@
-# Vetorim Script | VS93 language and Studio preview
+# Vetorim Script | Language and Studio preview
+
+See [five current workflows](workflows.md) for runnable examples through VS129. Version headings identify when each feature was introduced.
 
 ## VS99 local gradients
 
@@ -853,7 +855,7 @@ For subsequent expression support adopt binary64 Number arithmetic, UTF-16 Strin
 
 ## Proposed language and component model
 
-The following design is a roadmap. The table describes future extensions beyond VS8.
+This historical VS8 roadmap includes features now implemented in limited form. Use the [current workflows](workflows.md) and the individual component sections for supported syntax and limits.
 
 | Layer | Owner | Proposed interface |
 | --- | --- | --- |
@@ -918,8 +920,164 @@ Press Space and click the basket to see the counter reach 3. F5 now reloads the 
 
 ## Verify edited exports in a browser
 
+Double-click VerifyBrowsers.cmd to build offline, test both installed browsers and compare new reports against a single fresh export set. The Windows pair requires Chrome in Program Files and Edge in Program Files (x86). Status.cmd shows progress. A failed browser leaves the other browser eligible for independent checks. A partial run cannot pass the pair. The existing BrowserCheck.cmd remains available for a single browser.
+
+Once published to the public AndreMurtaX/vetorim main branch with Actions enabled, the VS67 workflow runs on pushes to main. Inspect the job for the intended commit and both JSON records. A skipped job, an unavailable graphics adapter or a missing report leaves acceptance pending. The two reviews remain separate. No local listener or scheduled task is required.
+
 Run BrowserCheck.cmd from the Windows workspace with Rust, cached Cargo dependencies, Python, Node 22 and Chrome or Edge installed. The launcher builds offline, prefers Chrome in Program Files and uses Edge if Chrome is absent. For another installed Chromium path, build the debug workspace and run `python -B tests/templates.py --browser "C:\path\to\browser.exe"`. Each launch has a 15-second timeout. Keep browser security settings unchanged.
 
 Expect six passes totaling 92 assertions. Two independent component instances and retimed Orbit contribute four each. Starlock contributes 40 and Tidepost 42 including 22 Canvas pixel reads across the two projects. The edited versions check one changed behavior each, a reversed arrow binding and a lamp that turns off at dusk. The suite drives synthetic DOM events on a deterministic clock. It does not assess manual interaction or performance.
 
 A successful run writes a fresh target/VS67-*.json with UTC time, executable name, full product version, browser user agent, counts and SHA-256 digests of exported files and check scripts. The executable version is read before and after testing because the browser user agent may show only the major version. Treat reports as local evidence, not signed attestations. A failure does not invalidate or replace an older report. Check the current output path. Without --browser the template suite only exercises Player and Node and creates no browser report. Run `python -B tests/templates.py --verify-report target/VS67-NAME.json` using the actual filename to compare the six results with newly generated files. A match checks consistency only. It cannot authenticate a browser run.
+
+To compare two saved reports with the same fresh exports, repeat the option with the actual paths, for example `python -B tests/templates.py --verify-report target/VS67-FIRST.json --verify-report target/VS67-SECOND.json`. The comparison prints report identities only after every file matches. Check the executable and version for each run. Repeating a file gives no additional browser coverage.
+
+## Group playback
+
+In [Duplex](../examples/duplex.vts), a group is a Sprite with an optional local motion. Declare it as a MovieClip if you also need its single-track controls. Use `west.playTree()`, `west.pauseTree()` and `west.resetTree()` in a handler. Each accepts zero arguments. The linker requires a group. Calls affect the group and every nested track, including hidden layers. Play resumes all local clocks, including those initially paused. Pause keeps their time and direction. Reset stops each clock at zero in forward direction. Static members have no clock. Script variables, timers, visibility and other instances are untouched. The operation is immediate. Later statements may change individual tracks.
+
+Run `vetorim-studio examples/duplex.json --script examples/duplex.vts` and press Space. Left starts the left pair, Right starts the right pair. Each pair has its own Play, Pause and Reset controls. Use R in Player to restore both original autoplay settings.
+
+## One-shot scene scripts
+
+Use `sun.addEventListener(Event.AT_FRAME, rise, 50);` with `private function rise(event:Event):void` in [Daybreak](../examples/daybreak.vts). Frame 1 occurs after 20 ms of scene time. Frame 50 occurs after one second. The last supported index is 180000. Pass an integer constant expression. Each source accepts one listener. The eight timed listener slots include frame cues, recurring frames and timers. Buttons and keyboard bindings cannot host a timed listener.
+
+A cue runs once per scene run, even on a hidden source. Pausing the scene freezes its clock. Stopping a group or a clip only affects motion. Scene restart arms cues again. A preview seek restarts the scene and replays cues through the requested time. Simultaneous events follow drawing order. A finished game suppresses further events, including at its deadline. Periodic callbacks keep their 250-tick limit per advance. One-shot cues beyond that limit still run in time order.
+
+## Frame labels
+
+Give a one-shot cue a fourth argument such as `sun.addEventListener(Event.AT_FRAME, rise, 50, "Sunrise");`. Use a String literal or private String constant. Names are case-sensitive and unique in the scene. Use 1 to 24 ASCII letters, digits or underscores, starting with a letter. Omit the argument for an unnamed cue.
+
+In Studio preview press Page Down or Page Up to jump between labeled instants. The inspector restarts and advances through that time, then pauses. Cues at a shared time have separate stops in layer order. Each stop shows the result of every handler at that time. Cues at or after a deadline are excluded. Seeking discards live input history and retains the 250-tick periodic catch-up limit. Labels travel with the exported program. The navigation keys are for Studio only.
+
+## Switching scenes with SceneGroup
+
+Declare a top-level drawing group as `public var fjord:SceneGroup;` in the controller. Call `fjord.activate();` in a handler to switch to it. The first SceneGroup field starts active. Switching again to the same scene preserves its state. Restart selects the first scene and resets playback.
+
+Inactive scene trees stop receiving pointer and key input and freeze their motion tracks. They keep local visibility flags and resume on return. Timers, frame cues and controller variables remain global. Objects outside the declared trees are shared. Activation preserves paint order. Design mode displays the original drawing, so use the layer list to select overlapping objects. The ordered `scene_groups` list belongs to linked output only.
+
+Try [Outpost](../examples/outpost.vts) with [its drawing](../examples/outpost.json). Use Left and Right to select Dunes and Fjord. Click the moving moon or press Up in Dunes and Down in Fjord to increase the corresponding counter.
+
+## Label
+
+Bind an existing vector text layer by ID with `public var status:Label;`. Inside a handler, write `status.text = "ON";`. Use a String literal or String constant with 1 to 48 characters, including at least one visible glyph. Supported characters are uppercase A through Z, digits, spaces and `.,!?:+-/`. Mutable String fields, concatenation and reading the text property are outside this increment.
+
+The lettering stretches to the original box and keeps its color, transform and parent. Only painted spans receive clicks. A replacement affects that instance until another assignment or restart. The drawing remains unchanged. Each distinct replacement per target counts against the 32768 sample budget. See [Switchboard](../examples/switchboard.vts).
+
+## CheckBox
+
+Use a static clickable vector shape for the box and a separate static Sprite mark painted above it. The mark must be a direct child with no children, listener, motion or key of its own. Each CheckBox requires one click listener and one unique mark. Add a passive caption as another child to extend the click area.
+
+```actionscript
+public var grid:CheckBox;
+public var gridTick:Sprite;
+```
+
+In the constructor, call `grid.bindMark(gridTick);` and `grid.addEventListener(MouseEvent.CLICK, change);`. For keyboard access add `grid.bindKey(Keyboard.LEFT);`. Reuse the handler across controls.
+
+```actionscript
+private function change(event:MouseEvent):void {
+    event.currentTarget.checked = !event.currentTarget.checked;
+}
+```
+
+The handler decides whether to toggle. Read `grid.checked` in a condition or assign true or false. The state is the local visibility of the mark, initially true on startup and restart. Hiding an ancestor preserves the state. Setting `grid.enabled = false;` blocks pointer and key activation. See [Overlays](../examples/overlays.vts) for two independent controls.
+
+## RadioButton
+
+Declare two or more static RadioButton fields and a distinct Sprite mark for each. Each mark must be a static passive leaf drawn after its parent control. In the constructor, use the second argument of bindChoice to identify the initially selected button. That button must reference itself. Binding order does not affect selection.
+
+```actionscript
+slow.bindChoice(slowDot, slow);
+fast.bindChoice(fastDot, slow);
+slow.addEventListener(MouseEvent.CLICK, choose);
+fast.addEventListener(MouseEvent.CLICK, choose);
+```
+
+Share a click handler and read the Boolean selected property to ignore repeated choices.
+
+```actionscript
+private function choose(event:MouseEvent):void {
+    if (event.currentTarget.selected) { return; }
+    event.currentTarget.select();
+}
+```
+
+Use `fast.select();` to select from another handler. A group always has one locally selected mark. Assigning visibility to a radio mark is invalid. Ancestor visibility can hide a selection. Disabling a button blocks pointer and key activation and keeps its current selection. Restart restores the initial choice. See [Presets](../examples/presets.vts).
+
+## ComboBox
+
+Use a static clickable shape for a ComboBox. Give it two direct children, a passive vector text Label for the caption and a static group declared as Sprite for the list. Paint both the caption and group after their owner. Give the group at least two static clickable option shapes drawn after it. Option buttons may carry child lettering. Keep the list free of listeners and shortcuts. The drawing displays all options for editing. Playback starts with the list closed.
+
+```actionscript
+public var theme:ComboBox;
+public var themeList:Sprite;
+public var themeValue:Label;
+public var iceRow:Button;
+public var sunRow:Button;
+```
+
+In the constructor bind `theme.bindList(themeList, themeValue);` and add click handlers for the header and each option. The header toggles `theme.expanded = !theme.expanded;`. A row handler calls `theme.choose("ICE");` to update the caption and close the list. Read expanded in a condition to test the local open state. The caption accepts the same constant lettering as Label. Scripts supply the caption and any application state, such as an integer index. The component does not infer a value from the row drawing. Opening another list leaves this one unchanged. Restart closes lists and restores authored captions.
+
+See [Weather Desk](../examples/weatherdesk.vts). Left opens or closes Theme and Up chooses Ice when open. Right toggles Wind and Down chooses High when open. Click any visible row to select it.
+
+## Slider
+
+Use a static rectangular Slider track and a passive Sprite thumb painted after it. The thumb must be a direct leaf child with local x zero, no rotation, unit scale and a height that fits within the track. Reserve at least 100 local pixels of travel after subtracting the thumb width. Move or transform the track to place the control.
+
+```actionscript
+public var speed:Slider;
+public var speedKnob:Sprite;
+public var pace:int = 0;
+```
+
+In the constructor call `speed.bindThumb(speedKnob);` and `speed.addEventListener(MouseEvent.CLICK, changeSpeed);`. A press sets the position before calling the listener. A drag calls the listener again for each change of the rounded percentage. Pointer motion past the track clamps at either end. Release ends the drag.
+
+```actionscript
+private function changeSpeed(event:MouseEvent):void {
+    pace = event.currentTarget.value;
+}
+```
+
+Assign an integer literal or int constant from 0 to 100 with `speed.value = 25;`. This moves the thumb without firing a click. Read the value directly into a scalar int field. Restart restores zero. The enabled property controls user input. Use `drag 450 170 780 200` in a Player replay to press at the first stage point, move to the second and release. See [Mixer](../examples/mixer.vts).
+
+## TextInput
+
+Create a static rectangle and a passive child text layer containing a single hyphen. Paint the child after its parent. Declare the rectangle as TextInput and the child as Label. In the constructor call `pilot.bindText(pilotCaption);` and `pilot.addEventListener(Event.SUBMIT, savePilot);`. The input owns its caption and accepts no arrow binding.
+
+```actionscript
+private function savePilot(event:Event):void {
+    pilotName = event.currentTarget.text;
+    pilotSize = pilotName.length;
+}
+```
+
+Declare pilotName as a String field and pilotSize as an int. Click the field to edit. Use A through Z, digits and spaces, up to 12 characters. Letters display in uppercase. Backspace removes the last character. Enter submits and releases focus. Escape or clicking elsewhere keeps the draft without submitting. A plus indicates focus and a hyphen represents a blank field. Neither belongs to the returned string. Restart clears drafts. The enabled property blocks input when false.
+
+This is a short game input for names or codes. There is no clipboard, IME or cursor navigation. In a replay, use `type R_S` for R, space and S, then `backspace`, `submit` or `escape`. See [Manifest](../examples/manifest.vts).
+
+## Image
+
+An Image is a group of one or more passive rectangle leaves painted after their parent. Give the group a click listener and move it as one object. Clicks on the runs reach the group. The group itself has no painted surface. See [Lagoon](../examples/lagoon.vts).
+
+```text
+public var image1:Image;
+```
+
+Studio chooses the first free image number and reserves its Run prefix. Use the actual group ID when binding a controller. Import accepts opaque 24-bit BI_RGB with a 40-byte header, no palette, offset 54, exact file length and dimensions from 1 to 64 pixels. Both scan directions work. Each horizontal color run uses one rectangle. The group and these rectangles count toward the 512-object scene limit. Detailed photographs usually exceed this budget. Use small pixel art. There is no runtime file loading or texture API.
+
+## Audio
+
+Attach audio to a display object before linking its controller. Studio accepts a canonical 44-byte RIFF/WAVE header with a 16-byte PCM format chunk followed directly by the data chunk. Use 8000 Hz unsigned 8-bit mono PCM, one to 8000 samples per cue and 32000 per scene. The optional object field `pcm8` holds integer samples in 0..255 with silence at 128. Use `vetorim-studio --attach-wav drawing.json vent effect.wav new.json` to replace the cue in a new drawing. The drawing, project and exported players include the samples.
+
+Declare `public var vent:Audio;` and call `vent.play();` or `vent.stop();` in a listener. See [Airlock](../examples/airlock.vts). There is one shared effects channel. Play starts from sample zero and replaces any previous sound. Stop cuts off the channel even if another object started it. The last command in a native update or web draw wins. Restart and leaving preview stop playback. A one-shot already playing runs to completion during pause. No looping, mixing, seeking or streaming is provided.
+
+Windows Studio and Player use the default sound device. Web Audio may require user interaction. Headless replays and non-Windows native hosts stay silent. Script effects and counters are independent of audio hardware.
+
+## Video
+
+Declare `public var video1:Video;` using the group ID printed by Studio. Call `video1.play();` to start or resume, `video1.pause();` to hold the frame and its elapsed fraction, or `video1.reset();` to stop at the first frame. Play while running leaves the clock alone. Restart restores the stopped first frame. See [Scanline](../examples/scanline.vts).
+
+A Video is a group with `video_frame_ms` between 20 and 60000. Its 2 to 64 direct child groups are frames in paint order. Each frame contains passive rectangle leaves. Edit their colors and geometry while retaining the group structure. Attach click handlers to the root. Frame selection controls rendering and hit testing. Visibility assigned by script is a separate restriction. Playing videos loop while their scene is active, including when manually hidden.
+
+Import with `vetorim-studio --import-video base.json output.json 200 first.bmp second.bmp`. The same BMP restrictions as Image apply. Use equal dimensions and list files in playback order. Leave room in the 512-object scene for one Video group, one group per frame and all color runs. The resulting silent sequence is self-contained. There is no MP4, GIF, compressed video or synchronized soundtrack support.

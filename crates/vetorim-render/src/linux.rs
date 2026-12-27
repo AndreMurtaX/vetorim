@@ -1,6 +1,11 @@
 //! Fixed-size desktop presentation on X11 or XWayland.
 use super::Input;
-use vetorim_core::{HEIGHT, Point, WIDTH};
+#[cfg(test)]
+use super::desktop_input::click;
+use super::desktop_input::{Pointer, shortcut};
+#[cfg(test)]
+use vetorim_core::Point;
+use vetorim_core::{HEIGHT, WIDTH};
 
 const ROW: usize = WIDTH as usize * 4;
 
@@ -17,59 +22,6 @@ fn supported(depth: u8, bits: u8, little: bool, masks: [u32; 3]) -> bool {
     depth == 24 && bits == 32 && little && masks == [0xff0000, 0xff00, 0xff]
 }
 
-fn click(button: u8, x: i16, y: i16) -> Option<Input> {
-    let p = Point {
-        x: x.into(),
-        y: y.into(),
-    };
-    (button == 1 && (0..WIDTH).contains(&p.x) && (0..HEIGHT).contains(&p.y))
-        .then_some(Input::Down(p))
-}
-
-#[derive(Default)]
-struct Pointer(Option<u8>);
-impl Pointer {
-    fn press(&mut self, studio: bool, shift: bool, button: u8, x: i16, y: i16) -> Option<Input> {
-        if self.0.is_some() {
-            return None;
-        }
-        let Input::Down(pos) = click(1, x, y)? else {
-            return None;
-        };
-        let input = match button {
-            1 if studio && shift => Input::ShiftDown(pos),
-            1 => Input::Down(pos),
-            3 if studio => Input::Target(pos),
-            _ => return None,
-        };
-        if studio {
-            self.0 = Some(button);
-        }
-        Some(input)
-    }
-    fn motion(&self, x: i16, y: i16) -> Option<Input> {
-        let p = Point {
-            x: x.into(),
-            y: y.into(),
-        };
-        match self.0 {
-            Some(1) => Some(Input::Drag(p)),
-            Some(3) => Some(Input::TargetDrag(p)),
-            _ => None,
-        }
-    }
-    fn release(&mut self, button: u8) -> Option<Input> {
-        if self.0 == Some(button) {
-            self.finish()
-        } else {
-            None
-        }
-    }
-    fn finish(&mut self) -> Option<Input> {
-        self.0.take().map(|_| Input::Up)
-    }
-}
-
 fn key(held: &mut [bool; 256], code: u8, symbol: u32) -> Option<Input> {
     if std::mem::replace(&mut held[code as usize], true) {
         return None;
@@ -77,7 +29,9 @@ fn key(held: &mut [bool; 256], code: u8, symbol: u32) -> Option<Input> {
     match symbol {
         0xff51..=0xff54 => shortcut(symbol, false, false),
         32 => Some(Input::Key(32)),
-        82 | 114 => Some(Input::Key(82)),
+        48..=57 | 65..=90 | 97..=122 | 0xff08 | 0xff0d | 0xff8d | 0xff1b => {
+            shortcut(symbol, false, false)
+        }
         _ => None,
     }
 }
@@ -95,60 +49,6 @@ fn studio_shortcut(sym: u32, state: u16) -> Option<Input> {
         return None;
     }
     Some(command)
-}
-
-fn shortcut(sym: u32, shift: bool, ctrl: bool) -> Option<Input> {
-    let k = match sym {
-        97..=122 => sym - 32,
-        65..=90 | 48..=57 | 32 => sym,
-        0xffc2 if !shift && !ctrl => 116,
-        0xffc3 if !shift && !ctrl => 117,
-        0xffc4 if !shift && !ctrl => 118,
-        0xffc5 if !shift && !ctrl => 119,
-        0xffc6 if !shift && !ctrl => 120,
-        0xffc8 if !shift && !ctrl => 122,
-        0xffc0 if !shift && !ctrl => 114,
-        0xff08 => 8,
-        0xff09 => 9,
-        0xff0d | 0xff8d if !shift => 13,
-        0xff1b => 27,
-        0xff57 => 35,
-        0xff50 => 36,
-        0xff51..=0xff54 => sym - 0xff51 + 37,
-        0xff55 => 33,
-        0xff56 => 34,
-        0xffff => 46,
-        91 if !shift && !ctrl => 219,
-        93 if !shift && !ctrl => 221,
-        43 | 61 | 0xffab => 187,
-        45 | 0xffad => 189,
-        _ => return None,
-    };
-    if ctrl {
-        return match k {
-            37..=40 if !shift => {
-                use vetorim_core::Arrow::*;
-                Some(Input::Resize([Left, Up, Right, Down][(k - 37) as usize]))
-            }
-            48..=57 if !shift => Some(Input::SeekTenth((k - 48) as u8)),
-            66 if !shift => Some(Input::Capture),
-            71 if !shift => Some(Input::AllTargets),
-            78 if !shift => Some(Input::New),
-            79 if !shift => Some(Input::Open),
-            90 => Some(Input::Undo),
-            89 => Some(Input::Redo),
-            _ => None,
-        };
-    }
-    if !shift && (37..=40).contains(&k) {
-        use vetorim_core::Arrow::*;
-        return Some(Input::Arrow([Left, Up, Right, Down][(k - 37) as usize]));
-    }
-    Some(if shift && matches!(k,8|9|33|34|37..=40|52..=57|65..=90) {
-        Input::ShiftKey(k)
-    } else {
-        Input::Key(k)
-    })
 }
 
 #[derive(Default)]
@@ -269,11 +169,7 @@ fn window_loop(
         | EventMask::FOCUS_CHANGE
         | EventMask::STRUCTURE_NOTIFY
         | EventMask::EXPOSURE;
-    let mask = if studio {
-        mask | EventMask::BUTTON_RELEASE | EventMask::BUTTON_MOTION
-    } else {
-        mask
-    };
+    let mask = mask | EventMask::BUTTON_RELEASE | EventMask::BUTTON_MOTION;
     conn.create_window(
         screen.root_depth,
         win,
@@ -392,13 +288,15 @@ fn window_loop(
                             .get(i as usize * keys.keysyms_per_keycode as usize)
                     {
                         if !studio {
-                            if !(0xff51..=0xff54).contains(sym)
+                            if !e.state.intersects(
+                                KeyButMask::CONTROL | KeyButMask::MOD1 | KeyButMask::MOD4,
+                            ) && (!(0xff51..=0xff54).contains(sym)
                                 || !e.state.intersects(
                                     KeyButMask::CONTROL
                                         | KeyButMask::SHIFT
                                         | KeyButMask::MOD1
                                         | KeyButMask::MOD4,
-                                )
+                                ))
                             {
                                 inputs.extend(key(&mut held, e.detail, *sym));
                             } else {
@@ -741,6 +639,8 @@ mod tests {
         let mut pointer = Pointer::default();
         let pos = Point { x: 8, y: 40 };
         assert_eq!(pointer.press(false, true, 1, 8, 40), Some(Input::Down(pos)));
+        assert_eq!(pointer.motion(8, 40), Some(Input::Drag(pos)));
+        assert_eq!(pointer.release(1), Some(Input::Up));
         assert_eq!(
             pointer.press(true, true, 1, 8, 40),
             Some(Input::ShiftDown(pos))
@@ -936,7 +836,7 @@ mod tests {
         assert_eq!(key(&mut held, 65, 32), Some(Input::Key(32)));
         assert_eq!(key(&mut held, 27, 114), Some(Input::Key(82)));
         assert_eq!(key(&mut held, 28, 82), Some(Input::Key(82)));
-        assert_eq!(key(&mut held, 32, 97), None);
+        assert_eq!(key(&mut held, 32, 97), Some(Input::Key(65)));
         use vetorim_core::Arrow::*;
         for (i, arrow) in [Left, Up, Right, Down].into_iter().enumerate() {
             let sym = 0xff51 + i as u32;

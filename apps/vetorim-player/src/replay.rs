@@ -17,13 +17,13 @@ fn read_script(path: &Path) -> Result<String, String> {
 
 #[derive(Default)]
 struct Pixels {
-    #[cfg(any(windows, target_os = "linux"))]
+    #[cfg(any(windows, target_os = "linux", target_os = "macos"))]
     gpu: Option<vetorim_render::gpu::Offscreen>,
     frame: Option<Vec<u8>>,
     rendered: usize,
 }
 impl Pixels {
-    #[cfg(any(windows, target_os = "linux"))]
+    #[cfg(any(windows, target_os = "linux", target_os = "macos"))]
     fn render(&mut self, engine: &Engine) -> Result<Vec<u8>, String> {
         if self.gpu.is_none() {
             let gpu = vetorim_render::gpu::Offscreen::new()?;
@@ -38,9 +38,9 @@ impl Pixels {
             .unwrap()
             .draw(engine.background, &engine.frame())
     }
-    #[cfg(not(any(windows, target_os = "linux")))]
+    #[cfg(not(any(windows, target_os = "linux", target_os = "macos")))]
     fn render(&mut self, _: &Engine) -> Result<Vec<u8>, String> {
-        Err("Pixel assertions require a wgpu adapter on Windows or Linux".into())
+        Err("Pixel assertions require a wgpu adapter on Windows, Linux or macOS".into())
     }
     fn current(&mut self, engine: &Engine) -> Result<&[u8], String> {
         if self.frame.is_none() {
@@ -85,8 +85,8 @@ pub fn svg(engine: &mut Engine, path: &Path, output: &Path) -> Result<(), String
 }
 
 pub fn capture(engine: &mut Engine, path: &Path, output: &Path) -> Result<(), String> {
-    if !cfg!(any(windows, target_os = "linux")) {
-        return Err("Frame capture requires Windows or Linux with a wgpu adapter".into());
+    if !cfg!(any(windows, target_os = "linux", target_os = "macos")) {
+        return Err("Frame capture requires Windows, Linux or macOS with a wgpu adapter".into());
     }
     vetorim_render::bitmap::validate(output)?;
     let mut pixels = Pixels::default();
@@ -117,7 +117,18 @@ fn execute(engine: &mut Engine, script: &str, pixels: &mut Pixels) -> Result<usi
         };
         if matches!(
             fields.first(),
-            Some(&("advance" | "click" | "space" | "restart" | "press"))
+            Some(
+                &("advance"
+                    | "click"
+                    | "drag"
+                    | "space"
+                    | "restart"
+                    | "press"
+                    | "type"
+                    | "backspace"
+                    | "submit"
+                    | "escape")
+            )
         ) {
             pixels.frame = None;
         }
@@ -138,6 +149,62 @@ fn execute(engine: &mut Engine, script: &str, pixels: &mut Pixels) -> Result<usi
             ["advance", ms] => {
                 update(engine, &mut paused, &[], number(ms)? as u64);
             }
+            ["type", text] => {
+                if !engine.editing_text()
+                    || !text
+                        .bytes()
+                        .all(|b| b.is_ascii_uppercase() || b.is_ascii_digit() || b == b'_')
+                {
+                    return Err(error(
+                        "Expected a focused field and uppercase text, digits or underscores for spaces",
+                    ));
+                }
+                for b in text.bytes() {
+                    update(
+                        engine,
+                        &mut paused,
+                        &[Input::Key(if b == b'_' { 32 } else { b.into() })],
+                        0,
+                    );
+                }
+            }
+            [cmd @ ("backspace" | "submit" | "escape")] => {
+                if !engine.editing_text() {
+                    return Err(error("Expected focused input"));
+                }
+                update(
+                    engine,
+                    &mut paused,
+                    &[Input::Key(match *cmd {
+                        "backspace" => 8,
+                        "submit" => 13,
+                        _ => 27,
+                    })],
+                    0,
+                );
+            }
+            ["drag", x, y, u, v] => {
+                let (x, y, u, v) = (number(x)?, number(y)?, number(u)?, number(v)?);
+                if x >= 900 || y >= 540 || u >= 900 || v >= 540 {
+                    return Err(error("drag outside the stage"));
+                }
+                update(
+                    engine,
+                    &mut paused,
+                    &[
+                        Input::Down(Point {
+                            x: x as i32,
+                            y: y as i32,
+                        }),
+                        Input::Drag(Point {
+                            x: u as i32,
+                            y: v as i32,
+                        }),
+                        Input::Up,
+                    ],
+                    0,
+                );
+            }
             ["click", x, y] => {
                 let (x, y) = (number(x)?, number(y)?);
                 if x >= 900 || y >= 540 {
@@ -146,10 +213,13 @@ fn execute(engine: &mut Engine, script: &str, pixels: &mut Pixels) -> Result<usi
                 update(
                     engine,
                     &mut paused,
-                    &[Input::Down(Point {
-                        x: x as i32,
-                        y: y as i32,
-                    })],
+                    &[
+                        Input::Down(Point {
+                            x: x as i32,
+                            y: y as i32,
+                        }),
+                        Input::Up,
+                    ],
                     0,
                 );
             }
@@ -165,7 +235,8 @@ fn execute(engine: &mut Engine, script: &str, pixels: &mut Pixels) -> Result<usi
                 update(engine, &mut paused, &[Input::Key(32)], 0);
             }
             ["restart"] => {
-                update(engine, &mut paused, &[Input::Key(82)], 0);
+                engine.restart();
+                paused = false;
             }
             [kind @ ("counter" | "flag"), name, expected] => {
                 use vetorim_engine::ScriptValue;
@@ -458,7 +529,7 @@ fn pixel_budget_and_row_order() {
     execute(&mut engine, "score 0 0\nadvance 1", &mut pixels).unwrap();
     assert!(pixels.current(&engine).unwrap_err().contains("64"));
 }
-#[cfg(any(windows, target_os = "linux"))]
+#[cfg(any(windows, target_os = "linux", target_os = "macos"))]
 #[test]
 #[ignore = "requires a graphics adapter"]
 fn rendered_projects() {

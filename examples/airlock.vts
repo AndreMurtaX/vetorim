@@ -1,0 +1,24 @@
+public class Airlock {
+    public var vent:Audio;
+    public var cut:Button;
+    public var status:Label;
+    public var bursts:int = 0;
+
+    public function Airlock() {
+        vent.addEventListener(MouseEvent.CLICK, release);
+        cut.addEventListener(MouseEvent.CLICK, cancel);
+        vent.bindKey(Keyboard.RIGHT);
+        cut.bindKey(Keyboard.LEFT);
+    }
+
+    private function release(event:MouseEvent):void {
+        vent.play();
+        status.text = "VENT";
+        bursts++;
+    }
+
+    private function cancel(event:MouseEvent):void {
+        vent.stop();
+        status.text = "STOP";
+    }
+}

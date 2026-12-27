@@ -72,7 +72,8 @@ class Reports(unittest.TestCase):
         members = ["FlightStudio.cmd", "vetorim-studio.exe", "examples/flight.json"]
         corrected = target / "VetorimPreview-P35b"
         invalid = target / "VetorimPreview-P29x"
-        for directory in (newer, corrected, invalid, kit):
+        current = target / ("VS136-" + "0123456789abcdef" * 2)
+        for directory in (newer, corrected, invalid, kit, current):
             (directory / "examples").mkdir(parents=True)
             for member in members:
                 (directory / member).write_bytes(b"fixture")
@@ -82,6 +83,13 @@ class Reports(unittest.TestCase):
         for member in members[:2]:
             self.assertIn(str(kit / member), result)
         self.assertNotIn("P99", result)
+        marker = summary.replace(kit.name, current.name)
+        self.assertIn(str(current / members[0]), preview_paths(self.root, marker))
+        self.assertIn("unavailable", preview_paths(self.root, marker + "\n" + summary))
+        for bad_name in (current.name[:-1], current.name + "0", current.name.upper(),
+                         current.name.replace("136", "0"), current.name[:-1] + "g"):
+            with patch.object(Path, "lstat", side_effect=AssertionError("Invalid kit reached disk")):
+                self.assertIn("unavailable", preview_paths(self.root, marker.replace(current.name, bad_name)))
         result = preview_paths(self.root, summary.replace("P29", "P35b"))
         for member in members[:2]:
             self.assertIn(str(corrected / member), result)

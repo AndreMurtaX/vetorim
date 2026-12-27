@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "background": "#071522",
+  "objects": [
+    {"id":"panel","shape":"rect","pos":{"x":110,"y":90},"size":{"x":680,"y":360},"color":"#14283C"},
+    {"id":"power","shape":{"text":"O"},"pos":{"x":210,"y":200},"size":{"x":100,"y":140},"color":"#F4A261"},
+    {"id":"status","shape":{"text":"OFF"},"pos":{"x":400,"y":200},"size":{"x":340,"y":140},"color":"#66D9C2"},
+    {"id":"title","shape":{"text":"POWER"},"pos":{"x":210,"y":120},"size":{"x":145,"y":35},"color":"#DAE5ED"}
+  ]
+}

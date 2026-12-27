@@ -1,0 +1,250 @@
+{
+  "version": 1,
+  "background": "#071522",
+  "objects": [
+    {
+      "id": "panel",
+      "shape": "rect",
+      "pos": {
+        "x": 70,
+        "y": 50
+      },
+      "size": {
+        "x": 760,
+        "y": 440
+      },
+      "color": "#14283C"
+    },
+    {
+      "id": "titlePACE",
+      "shape": {
+        "text": "PACE"
+      },
+      "pos": {
+        "x": 140,
+        "y": 95
+      },
+      "size": {
+        "x": 150,
+        "y": 35
+      },
+      "color": "#DAE5ED"
+    },
+    {
+      "id": "slow",
+      "shape": "ellipse",
+      "pos": {
+        "x": 140,
+        "y": 170
+      },
+      "size": {
+        "x": 60,
+        "y": 60
+      },
+      "color": "#295066"
+    },
+    {
+      "id": "slowDot",
+      "shape": "ellipse",
+      "pos": {
+        "x": 12,
+        "y": 12
+      },
+      "size": {
+        "x": 36,
+        "y": 36
+      },
+      "color": "#66D9C2",
+      "parent": "slow"
+    },
+    {
+      "id": "slowLabel",
+      "shape": {
+        "text": "SLOW"
+      },
+      "pos": {
+        "x": 85,
+        "y": 15
+      },
+      "size": {
+        "x": 96,
+        "y": 28
+      },
+      "color": "#DAE5ED",
+      "parent": "slow"
+    },
+    {
+      "id": "fast",
+      "shape": "ellipse",
+      "pos": {
+        "x": 140,
+        "y": 270
+      },
+      "size": {
+        "x": 60,
+        "y": 60
+      },
+      "color": "#295066"
+    },
+    {
+      "id": "fastDot",
+      "shape": "ellipse",
+      "pos": {
+        "x": 12,
+        "y": 12
+      },
+      "size": {
+        "x": 36,
+        "y": 36
+      },
+      "color": "#66D9C2",
+      "parent": "fast"
+    },
+    {
+      "id": "fastLabel",
+      "shape": {
+        "text": "FAST"
+      },
+      "pos": {
+        "x": 85,
+        "y": 15
+      },
+      "size": {
+        "x": 96,
+        "y": 28
+      },
+      "color": "#DAE5ED",
+      "parent": "fast"
+    },
+    {
+      "id": "titleSKY",
+      "shape": {
+        "text": "SKY"
+      },
+      "pos": {
+        "x": 485,
+        "y": 95
+      },
+      "size": {
+        "x": 150,
+        "y": 35
+      },
+      "color": "#DAE5ED"
+    },
+    {
+      "id": "day",
+      "shape": "ellipse",
+      "pos": {
+        "x": 485,
+        "y": 170
+      },
+      "size": {
+        "x": 60,
+        "y": 60
+      },
+      "color": "#295066"
+    },
+    {
+      "id": "dayDot",
+      "shape": "ellipse",
+      "pos": {
+        "x": 12,
+        "y": 12
+      },
+      "size": {
+        "x": 36,
+        "y": 36
+      },
+      "color": "#66D9C2",
+      "parent": "day"
+    },
+    {
+      "id": "dayLabel",
+      "shape": {
+        "text": "DAY"
+      },
+      "pos": {
+        "x": 85,
+        "y": 15
+      },
+      "size": {
+        "x": 72,
+        "y": 28
+      },
+      "color": "#DAE5ED",
+      "parent": "day"
+    },
+    {
+      "id": "night",
+      "shape": "ellipse",
+      "pos": {
+        "x": 485,
+        "y": 270
+      },
+      "size": {
+        "x": 60,
+        "y": 60
+      },
+      "color": "#295066"
+    },
+    {
+      "id": "nightDot",
+      "shape": "ellipse",
+      "pos": {
+        "x": 12,
+        "y": 12
+      },
+      "size": {
+        "x": 36,
+        "y": 36
+      },
+      "color": "#66D9C2",
+      "parent": "night"
+    },
+    {
+      "id": "nightLabel",
+      "shape": {
+        "text": "NIGHT"
+      },
+      "pos": {
+        "x": 85,
+        "y": 15
+      },
+      "size": {
+        "x": 120,
+        "y": 28
+      },
+      "color": "#DAE5ED",
+      "parent": "night"
+    },
+    {
+      "id": "lock",
+      "shape": "rect",
+      "pos": {
+        "x": 140,
+        "y": 380
+      },
+      "size": {
+        "x": 350,
+        "y": 60
+      },
+      "color": "#F4A261"
+    },
+    {
+      "id": "legend",
+      "shape": {
+        "text": "LOCK FAST"
+      },
+      "pos": {
+        "x": 30,
+        "y": 15
+      },
+      "size": {
+        "x": 280,
+        "y": 30
+      },
+      "color": "#14283C",
+      "parent": "lock"
+    }
+  ]
+}

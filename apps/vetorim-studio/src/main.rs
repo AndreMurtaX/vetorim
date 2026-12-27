@@ -1,19 +1,22 @@
 mod bindings;
-#[cfg(any(target_os = "linux", test))]
+#[cfg(any(target_os = "linux", target_os = "macos", test))]
 mod browser;
 mod components;
 mod groups;
+mod image;
 mod lettering;
 mod menus;
 mod opacity;
 mod pen;
 mod recipe;
 mod recovery;
+mod sound;
 mod starter;
 mod svg;
 mod tracks;
 mod transforms;
 mod vertices;
+mod video;
 use vetorim_engine::Engine;
 use vetorim_format::{Arrow, Easing, Gradient, GradientAxis, Motion, Object, Point, Scene, Shape};
 use vetorim_render::{Frame, Input};
@@ -71,9 +74,9 @@ struct Studio {
     grouping: Option<groups::Draft>,
     pen: Option<pen::Pen>,
     vertices: Option<vertices::Edit>,
-    #[cfg(any(target_os = "linux", test))]
+    #[cfg(any(target_os = "linux", target_os = "macos", test))]
     inline_colors: bool,
-    #[cfg(any(target_os = "linux", test))]
+    #[cfg(any(target_os = "linux", target_os = "macos", test))]
     color_edit: Option<browser::ColorEdit>,
     draft_dir: std::path::PathBuf,
     #[cfg(windows)]
@@ -98,11 +101,12 @@ struct Studio {
     pending_stop: Option<usize>,
     active_stop: Option<usize>,
     inspected_stop: Option<usize>,
+    inspected_label: Option<usize>,
     targeting: bool,
     drag: Option<Point>,
     message: String,
 }
-#[cfg(any(windows, target_os = "linux"))]
+#[cfg(any(windows, target_os = "linux", target_os = "macos"))]
 fn render_capture(engine: &Engine) -> Result<Vec<u8>, String> {
     let mut gpu = vetorim_render::gpu::Offscreen::new()?;
     #[cfg(test)]
@@ -112,9 +116,9 @@ fn render_capture(engine: &Engine) -> Result<Vec<u8>, String> {
     );
     gpu.draw(engine.background, &engine.frame())
 }
-#[cfg(not(any(windows, target_os = "linux")))]
+#[cfg(not(any(windows, target_os = "linux", target_os = "macos")))]
 fn render_capture(_: &Engine) -> Result<Vec<u8>, String> {
-    Err("Studio capture requires Windows or Linux".into())
+    Err("Studio capture requires Windows, Linux or macOS".into())
 }
 fn load(source: &Scene) -> Result<Engine, String> {
     Engine::new(source.compile(vetorim_compiler::compile)?)
@@ -128,9 +132,9 @@ impl Studio {
             grouping: None,
             pen: None,
             vertices: None,
-            #[cfg(any(target_os = "linux", test))]
+            #[cfg(any(target_os = "linux", target_os = "macos", test))]
             inline_colors: false,
-            #[cfg(any(target_os = "linux", test))]
+            #[cfg(any(target_os = "linux", target_os = "macos", test))]
             color_edit: None,
             draft_dir: std::env::current_dir().map_err(|e| e.to_string())?,
             #[cfg(windows)]
@@ -155,6 +159,7 @@ impl Studio {
             pending_stop: None,
             active_stop: None,
             inspected_stop: None,
+            inspected_label: None,
             targeting: false,
             drag: None,
             message: String::new(),
@@ -178,9 +183,9 @@ impl Studio {
         }
     }
     fn read_controller(path: &std::path::Path) -> Result<String, String> {
-        #[cfg(target_os = "linux")]
+        #[cfg(any(target_os = "linux", target_os = "macos"))]
         let file = browser::open_regular(path)?;
-        #[cfg(not(target_os = "linux"))]
+        #[cfg(not(any(target_os = "linux", target_os = "macos")))]
         let file = {
             if !std::fs::symlink_metadata(path)
                 .map_err(|e| e.to_string())?
@@ -254,6 +259,7 @@ impl Studio {
         self.choosing_parent = false;
         self.pending_stop = None;
         self.active_stop = None;
+        self.inspected_label = None;
         self.inspected_stop = None;
         self.controller = Some(text);
         self.engine = engine;
@@ -300,7 +306,7 @@ impl Studio {
         }
         Ok(Some(path))
     }
-    #[cfg(any(target_os = "linux", test))]
+    #[cfg(any(target_os = "linux", target_os = "macos", test))]
     fn numbered_frame(&self, ext: &str, limit: u16) -> Result<Option<std::path::PathBuf>, String> {
         for index in 1..=limit {
             let path = self.draft_dir.join(format!("frame-{index}.{ext}"));
@@ -350,7 +356,7 @@ impl Studio {
         Ok(self.capture_message(&path))
     }
     fn capture_message(&self, path: &std::path::Path) -> String {
-        #[cfg(target_os = "linux")]
+        #[cfg(any(target_os = "linux", target_os = "macos"))]
         if path.parent() == Some(self.draft_dir.as_path()) {
             return format!("Captured {}", path.file_name().unwrap().to_string_lossy());
         }
@@ -1048,7 +1054,40 @@ impl Studio {
         Some(((time * 1000 + duration / 2) / duration) as u16)
     }
 
+    fn inspect_label(&mut self, previous: bool) -> Result<(), String> {
+        let now = self.engine.elapsed_ms();
+        let limit = self.source.time_limit_ms.map_or(u64::MAX, u64::from);
+        let mut cues: Vec<_> = self
+            .engine
+            .frame_labels()
+            .filter(|&(ms, _)| ms < limit)
+            .collect();
+        if cues.is_empty() {
+            return Err("No reachable frame labels".into());
+        }
+        cues.sort_by_key(|&(ms, _)| ms);
+        let n = cues.len();
+        let current = self
+            .inspected_label
+            .filter(|&i| self.paused && cues.get(i).is_some_and(|&(ms, _)| ms == now));
+        let index = if previous {
+            (current.unwrap_or_else(|| cues.partition_point(|&(ms, _)| ms < now)) + n - 1) % n
+        } else {
+            current.map_or_else(|| cues.partition_point(|&(ms, _)| ms <= now), |i| i + 1) % n
+        };
+        let (ms, name) = cues[index];
+        let status = format!(
+            "Frame {} | {name} | {}/{n}",
+            ms / vetorim_format::FRAME_MS,
+            index + 1
+        );
+        self.seek_and_pause(ms);
+        self.inspected_label = Some(index);
+        self.message = status;
+        Ok(())
+    }
     fn seek_and_pause(&mut self, time: u64) {
+        self.inspected_label = None;
         self.inspected_stop = None;
         self.engine.restart();
         self.engine.advance(time);
@@ -1097,6 +1136,12 @@ impl Studio {
     }
 
     fn handle(&mut self, input: &Input) -> Result<(), String> {
+        if let Input::InspectLabel { previous } = *input {
+            if !self.preview {
+                return Err("Start preview with Space to inspect frame labels".into());
+            }
+            return self.inspect_label(previous);
+        }
         if let Input::InspectDestination(index) = *input {
             if self.preview {
                 return self.inspect_stop(Some(index));
@@ -1161,9 +1206,9 @@ impl Studio {
             };
         }
         if matches!(input, Input::Capture | Input::ShiftKey(86)) {
-            #[cfg(target_os = "linux")]
+            #[cfg(any(target_os = "linux", target_os = "macos"))]
             let destination = |ext: &str| self.numbered_frame(ext, 9999);
-            #[cfg(not(target_os = "linux"))]
+            #[cfg(not(any(target_os = "linux", target_os = "macos")))]
             let destination = vetorim_render::choose_output;
             self.message = if *input == Input::Capture {
                 self.capture_with(destination, render_capture)?
@@ -1171,6 +1216,9 @@ impl Studio {
                 self.capture_svg(destination)?
             };
             return Ok(());
+        }
+        if self.preview && matches!(input, Input::Key(33 | 34)) {
+            return self.inspect_label(*input == Input::Key(33));
         }
         if let Input::Key(key @ (188 | 190)) | Input::ShiftKey(key @ (188 | 190)) = *input {
             if let Some((time, duration)) = self.timeline_range() {
@@ -1209,6 +1257,7 @@ impl Studio {
         }
         if let Input::Key(66) = input {
             if self.preview {
+                self.inspected_label = None;
                 self.inspected_stop = None;
                 self.engine.restart();
                 self.paused = true;
@@ -1240,7 +1289,11 @@ impl Studio {
         }
         if let Input::Key(70 | 78) = input {
             if self.preview && !self.engine.finished() {
+                self.inspected_label = None;
                 self.inspected_stop = None;
+                if self.message.starts_with("Frame ") {
+                    self.message.clear();
+                }
                 if matches!(input, Input::Key(78)) {
                     self.engine.advance(100);
                     self.paused = !self.engine.finished();
@@ -1324,6 +1377,7 @@ impl Studio {
                 } else {
                     Engine::new(self.compile_for_playback()?)?
                 };
+                self.inspected_label = None;
                 self.active_stop = self.inspected_stop.take();
                 self.watch = None;
                 self.input_watch = false;
@@ -1335,11 +1389,14 @@ impl Studio {
             }
             Input::Key(82) if self.preview => {
                 self.paused = false;
+                self.inspected_label = None;
                 self.inspected_stop = None;
                 self.engine.restart();
                 self.message.clear()
             }
             Input::Down(p) if self.preview && !self.paused => self.engine.click(p),
+            Input::Drag(p) if self.preview && !self.paused => self.engine.drag_slider(p),
+            Input::Up if self.preview => self.engine.release_slider(),
             Input::ShiftKey(k @ (83 | 69)) => {
                 self.message = self.save_as(k == 69, vetorim_render::choose_output)?;
             }
@@ -1352,6 +1409,7 @@ impl Studio {
             | Input::AddText
             | Input::EditText
             | Input::ImportSvg
+            | Input::ImportBmp
             | Input::OpenProject
             | Input::NewTemplate(_)
             | Input::AttachController
@@ -1360,6 +1418,7 @@ impl Studio {
             }
             Input::SeekTenth(_)
             | Input::SeekPermille(_)
+            | Input::InspectLabel { .. }
             | Input::InspectDestination(_)
             | Input::Capture
             | Input::InsertPanel
@@ -1519,7 +1578,7 @@ impl Studio {
                         (PaintTarget::Fill(i), layer.color.as_str())
                     }
                 };
-                #[cfg(any(target_os = "linux", test))]
+                #[cfg(any(target_os = "linux", target_os = "macos", test))]
                 if self.inline_colors {
                     self.color_edit = Some(browser::ColorEdit::new(target, current));
                     return Ok(());
@@ -1799,6 +1858,8 @@ impl Studio {
                     } else {
                         selected = Some(next.objects.len());
                         next.objects.push(Object {
+                            video_frame_ms: None,
+                            pcm8: Vec::new(),
                             angle: 0,
                             scale_x_percent: 100,
                             scale_y_percent: 100,
@@ -2004,7 +2065,7 @@ impl Studio {
             };
             return format!("Recovery failed | Pen: Enter finish or Esc cancel, then S | {hint}");
         }
-        #[cfg(any(target_os = "linux", test))]
+        #[cfg(any(target_os = "linux", target_os = "macos", test))]
         if let Some(edit) = &self.color_edit {
             return format!("Recovery failed. {}", edit.hint());
         }
@@ -2017,6 +2078,7 @@ impl Studio {
             || self.message.starts_with("Controller creation failed:")
             || self.message.starts_with("Controller edit")
             || self.message == Self::SELECT_FOR_INPUT
+            || self.message.starts_with("Frame ")
             || self.message.starts_with("Playback panel")
             || self.message.starts_with("F3 | ")
         {
@@ -2140,9 +2202,9 @@ impl Studio {
                 return Err("Choose an existing .json source file".into());
             }
             let key = project_key(&path)?;
-            #[cfg(target_os = "linux")]
+            #[cfg(any(target_os = "linux", target_os = "macos"))]
             let scene = browser::read_regular(&path)?;
-            #[cfg(not(target_os = "linux"))]
+            #[cfg(not(any(target_os = "linux", target_os = "macos")))]
             let scene = {
                 if !path.is_file() {
                     return Err("Choose an existing .json source file".into());
@@ -2150,7 +2212,7 @@ impl Studio {
                 Scene::read(&path)?
             };
             let mut next = Self::new(scene)?;
-            #[cfg(any(target_os = "linux", test))]
+            #[cfg(any(target_os = "linux", target_os = "macos", test))]
             if path.is_relative() {
                 browser::confirm_launch(&self.draft_dir)?;
             }
@@ -2172,36 +2234,49 @@ impl Studio {
         ms: u64,
         mut switch: impl FnMut(&mut Self, Input) -> Result<bool, String>,
     ) -> Frame {
-        let timed = self.engine.advance_before_input();
-        if timed
-            && self.preview
-            && !self.paused
-            && !matches!(
-                // A release or modifier may precede a transport key in the same
-                // Windows batch. Gameplay presses still consume the tick first.
-                inputs.iter().find(|input| !matches!(input,
-                    Input::Up | Input::Drag(_) | Input::TargetDrag(_) |
-                    Input::Key(16..=18 | 160..=165)
-                )),
+        // Ignore releases and modifiers before transport keys in a Windows batch.
+        let transport = || {
+            if self.engine.editing_text() {
+                return false;
+            }
+            let first=inputs.iter().find(|i|!matches!(i, Input::Up | Input::Drag(_) | Input::TargetDrag(_) | Input::Key(16..=18 | 160..=165)));
+            match first {
+                Some(Input::Key(33 | 34) | Input::InspectLabel { .. }) => {
+                    let limit = self.source.time_limit_ms.map_or(u64::MAX, u64::from);
+                    self.engine.frame_labels().any(|(ms, _)| ms < limit)
+                }
                 Some(
                     Input::Key(66 | 78 | 82 | 188 | 190)
-                        | Input::ShiftKey(188 | 190)
-                        | Input::SeekTenth(0..=9)
-                        | Input::SeekPermille(0..=1000)
-                        | Input::InspectDestination(_)
-                )
-            )
-        {
+                    | Input::ShiftKey(188 | 190)
+                    | Input::SeekTenth(0..=9)
+                    | Input::SeekPermille(0..=1000)
+                    | Input::InspectDestination(_),
+                ) => true,
+                _ => false,
+            }
+        };
+        if self.engine.advance_before_input() && self.preview && !self.paused && !transport() {
             self.engine.advance(ms);
         }
         let mut tick = true;
         let mut export_requested = false;
         for input in inputs {
+            if self.preview && self.engine.editing_text() {
+                match *input {
+                    Input::Key(code) | Input::ShiftKey(code)
+                        if !self.paused && self.engine.input_key(code) =>
+                    {
+                        continue;
+                    }
+                    Input::Down(_) | Input::Up | Input::Drag(_) => {}
+                    _ => continue,
+                }
+            }
             // Discard queued edits after export, but finish captured gestures.
             if export_requested && !matches!(input, Input::Up) {
                 continue;
             }
-            #[cfg(any(target_os = "linux", test))]
+            #[cfg(any(target_os = "linux", target_os = "macos", test))]
             if let Some(edit) = self.color_edit.take() {
                 if edit.consume(self, *input) {
                     break;
@@ -2315,6 +2390,14 @@ impl Studio {
                 continue;
             }
             #[cfg(windows)]
+            if matches!(input, Input::ImportBmp) {
+                self.message = self
+                    .import_artwork(vetorim_render::choose_bmp, true)
+                    .unwrap_or_else(|e| format!("BMP import failed: {e}"));
+                export_requested = true;
+                continue;
+            }
+            #[cfg(windows)]
             if matches!(input, Input::ImportSvg) {
                 self.message = self
                     .import_svg(vetorim_render::choose_svg)
@@ -2415,7 +2498,7 @@ impl Studio {
                 {
                     break;
                 }
-                #[cfg(any(target_os = "linux", test))]
+                #[cfg(any(target_os = "linux", target_os = "macos", test))]
                 if self.inline_colors && matches!(input, Input::Key(73 | 79) | Input::ShiftKey(73))
                 {
                     break;
@@ -2536,7 +2619,7 @@ impl Studio {
             status
         };
         let dirty = self.recovered || self.saved != self.source;
-        #[cfg(any(target_os = "linux", test))]
+        #[cfg(any(target_os = "linux", target_os = "macos", test))]
         let status = self
             .color_edit
             .as_ref()
@@ -2645,12 +2728,57 @@ fn startup(
 }
 fn run() -> Result<(), String> {
     let mut args = std::env::args_os().skip(1).peekable();
-    if args.peek().is_some_and(|p| p == "--import-svg") {
+    #[cfg(target_os = "macos")]
+    if args.peek().is_some_and(|arg| arg == "--check-appkit") {
+        if args.count() != 1 {
+            return Err("Unexpected window check argument".into());
+        }
+        let mut studio = Studio::new(Scene::parse(DEMO)?)?;
+        return vetorim_render::check_appkit(true, |inputs, ms| {
+            studio.update_with(inputs, ms, |_, _| Err("Unexpected document command".into()))
+        });
+    }
+    if args.peek().is_some_and(|p| p == "--import-video") {
+        args.next();
+        let paths: Vec<std::path::PathBuf> = args.map(Into::into).collect();
+        let [source, out, ms, frames @ ..] = paths.as_slice() else {
+            return Err("Usage: vetorim-studio --import-video scene.json new.json frame_ms first.bmp second.bmp ...".into());
+        };
+        return video::import(
+            source,
+            out,
+            ms.to_str()
+                .and_then(|s| s.parse().ok())
+                .ok_or("Expected milliseconds per frame")?,
+            frames,
+        );
+    }
+    if args.peek().is_some_and(|p| p == "--attach-wav") {
+        args.next();
+        let paths: Vec<std::path::PathBuf> = args.map(Into::into).collect();
+        let [drawing, object, wav, out] = paths.as_slice() else {
+            return Err(
+                "Usage: vetorim-studio --attach-wav drawing.json object sound.wav new.json".into(),
+            );
+        };
+        return sound::attach(
+            drawing,
+            object.to_str().ok_or("Invalid object ID")?,
+            wav,
+            out,
+        );
+    }
+    if args
+        .peek()
+        .is_some_and(|p| p == "--import-svg" || p == "--import-bmp")
+    {
+        let bmp = args.peek().is_some_and(|p| p == "--import-bmp");
         args.next();
         let paths: Vec<std::path::PathBuf> = args.map(Into::into).collect();
         let [source, svg, out] = paths.as_slice() else {
             return Err(
-                "Usage: vetorim-studio --import-svg scene.json drawing.svg new.json".into(),
+                "Usage: vetorim-studio (--import-svg | --import-bmp) scene.json artwork new.json"
+                    .into(),
             );
         };
         if !out
@@ -2660,7 +2788,11 @@ fn run() -> Result<(), String> {
             return Err("Choose a new .json drawing".into());
         }
         let mut studio = Studio::new(Scene::read(source)?)?;
-        let message = studio.import_svg(|| Ok(Some(svg.clone())))?;
+        let message = if bmp {
+            studio.import_artwork(|| Ok(Some(svg.clone())), true)?
+        } else {
+            studio.import_svg(|| Ok(Some(svg.clone())))?
+        };
         studio.source.save_new(out)?;
         println!("{message} in {}", out.display());
         return Ok(());
@@ -2758,14 +2890,22 @@ fn run() -> Result<(), String> {
     let controller = controller_arg(path.as_deref(), &args.collect::<Vec<_>>())?;
     let (mut studio, mut backup) = startup(path, controller, recover)?;
     let mut warning = None;
-    #[cfg(target_os = "linux")]
+    #[cfg(any(target_os = "linux", target_os = "macos"))]
     let mut browser = browser::Browser::default();
+    #[cfg(windows)]
+    let mut audio = vetorim_render::audio::Channel::default();
     vetorim_render::run_with_workspace("Vetorim Studio", menus::STUDIO, |inputs, ms| {
-        #[cfg(target_os = "linux")]
+        #[cfg(any(target_os = "linux", target_os = "macos"))]
         let mut frame = browser.update(&mut studio, &mut backup, inputs, ms);
-        #[cfg(not(target_os = "linux"))]
+        #[cfg(not(any(target_os = "linux", target_os = "macos")))]
         let mut frame = studio.update_with(inputs, ms, |s, cmd| {
             s.switch_document(cmd, &mut backup, vetorim_render::choose_source)
+        });
+        #[cfg(windows)]
+        audio.submit(if studio.preview {
+            studio.engine.take_sound()
+        } else {
+            Some(&[])
         });
         let committed_dirty = studio.recovered || studio.saved != studio.source;
         match backup.tick(&studio.source, committed_dirty, ms) {
@@ -3140,7 +3280,40 @@ mod tests {
         flight_replay(name, replay, expected, false);
     }
     fn flight_replay(name: &str, replay: &str, expected: usize, select_counter: bool) {
-        let scene = if name == "swell" {
+        let scene = if name == "overlays" {
+            Studio::new(Scene::parse(include_bytes!("../../../examples/overlays.json")).unwrap())
+                .unwrap()
+        } else if name == "presets" {
+            Studio::new(Scene::parse(include_bytes!("../../../examples/presets.json")).unwrap())
+                .unwrap()
+        } else if name == "weatherdesk" {
+            Studio::new(Scene::parse(include_bytes!("../../../examples/weatherdesk.json")).unwrap())
+                .unwrap()
+        } else if name == "mixer" {
+            Studio::new(Scene::parse(include_bytes!("../../../examples/mixer.json")).unwrap())
+                .unwrap()
+        } else if name == "manifest" {
+            Studio::new(Scene::parse(include_bytes!("../../../examples/manifest.json")).unwrap())
+                .unwrap()
+        } else if name == "lagoon" {
+            Studio::new(Scene::parse(include_bytes!("../../../examples/lagoon.json")).unwrap())
+                .unwrap()
+        } else if name == "airlock" {
+            Studio::new(Scene::parse(include_bytes!("../../../examples/airlock.json")).unwrap())
+                .unwrap()
+        } else if name == "scanline" {
+            Studio::new(Scene::parse(include_bytes!("../../../examples/scanline.json")).unwrap())
+                .unwrap()
+        } else if name == "switchboard" {
+            Studio::new(Scene::parse(include_bytes!("../../../examples/switchboard.json")).unwrap())
+                .unwrap()
+        } else if name == "outpost" {
+            Studio::new(Scene::parse(include_bytes!("../../../examples/outpost.json")).unwrap())
+                .unwrap()
+        } else if name == "duplex" {
+            Studio::new(Scene::parse(include_bytes!("../../../examples/duplex.json")).unwrap())
+                .unwrap()
+        } else if name == "swell" {
             Studio::new(Scene::parse(include_bytes!("../../../examples/swell.json")).unwrap())
                 .unwrap()
         } else if name == "rotor" {
@@ -3189,6 +3362,39 @@ mod tests {
                     assert_eq!(s.engine.visible(id), Some(value.parse().unwrap()), "{line}");
                     checks += 1;
                 }
+                ["type", text] => {
+                    assert!(s.engine.editing_text());
+                    for b in text.bytes() {
+                        s.update(&[Input::Key(if b == b'_' { 32 } else { b.into() })], 0);
+                    }
+                }
+                [cmd @ ("backspace" | "submit" | "escape")] => {
+                    assert!(s.engine.editing_text());
+                    s.update(
+                        &[Input::Key(match *cmd {
+                            "backspace" => 8,
+                            "submit" => 13,
+                            _ => 27,
+                        })],
+                        0,
+                    );
+                }
+                ["drag", x, y, u, v] => {
+                    s.update(
+                        &[
+                            Input::Down(Point {
+                                x: x.parse().unwrap(),
+                                y: y.parse().unwrap(),
+                            }),
+                            Input::Drag(Point {
+                                x: u.parse().unwrap(),
+                                y: v.parse().unwrap(),
+                            }),
+                            Input::Up,
+                        ],
+                        0,
+                    );
+                }
                 ["click", x, y] => {
                     s.update(
                         &[
@@ -3205,6 +3411,9 @@ mod tests {
                     s.update(&[], ms.parse().unwrap());
                 }
                 ["restart"] => {
+                    if s.engine.editing_text() {
+                        s.update(&[Input::Key(27)], 0);
+                    }
                     s.update(&[Input::Key(82)], 0);
                 }
                 ["counter", name, value] => {
@@ -3235,6 +3444,580 @@ mod tests {
         assert_eq!(checks, expected);
         s.update(&[Input::Key(32)], 0);
         assert!(s.source == original && s.saved == original && !s.preview);
+    }
+    #[test]
+    fn duplex_root_and_nested_motion() {
+        let mut src = Scene::parse(include_bytes!("../../../examples/duplex.json")).unwrap();
+        let script = include_str!("../../../examples/duplex.vts");
+        let mut clock = super::stationary_motion();
+        clock.playing = false;
+        clock.delta.y = 40;
+        src.objects
+            .iter_mut()
+            .find(|o| o.id == "west")
+            .unwrap()
+            .motion = Some(clock);
+        let script = script
+            .replace("west:Sprite", "west:MovieClip")
+            .replace("west.pauseTree()", "west.pause()");
+        let mut engine = crate::Engine::new(Studio::link_scene(&src, &script).unwrap()).unwrap();
+        engine.press(crate::Arrow::Left);
+        engine.advance(500);
+        let pos = |e: &crate::Engine| e.active_position("westFast").unwrap();
+        assert_eq!(pos(&engine), Point { x: 230, y: 191 });
+        engine.click(Point { x: 205, y: 375 });
+        engine.advance(500);
+        assert_eq!(pos(&engine), Point { x: 330, y: 191 });
+        engine.click(Point { x: 310, y: 375 });
+        engine.advance(500);
+        assert_eq!(pos(&engine), Point { x: 130, y: 171 });
+    }
+    #[test]
+    fn simultaneous_frame_labels() {
+        let mut fields = String::new();
+        let mut calls = String::new();
+        for (i, id) in [
+            "sun", "peak0", "peak1", "peak2", "peak3", "peak4", "ground", "hill0",
+        ]
+        .iter()
+        .enumerate()
+        {
+            fields += &format!("public var {id}:Sprite; ");
+            calls += &format!(r#"{id}.addEventListener(Event.AT_FRAME, run, 1, "L{i:023}"); "#);
+        }
+        let script = format!(
+            "public class Many {{ {fields} public var count:int = 0; public function Many() {{ {calls} }} private function run(event:Event):void {{ count++; }} }}"
+        );
+        let mut s = flight();
+        s.controller = Some(script);
+        s.update(&[Input::Key(32)], 0);
+        for (key, indices) in [
+            (34, vec![0, 1, 2, 3, 4, 5, 6, 7, 0]),
+            (33, vec![7, 6, 5, 4, 3, 2, 1, 0]),
+        ] {
+            for i in indices {
+                let f = s.update(&[Input::Key(key)], 0);
+                assert!(
+                    f.status
+                        .chars()
+                        .take(75)
+                        .collect::<String>()
+                        .contains(&format!("PAUSED Frame 1 | L{i:023}"))
+                        && f.status.contains("count: 8"),
+                    "{}",
+                    f.status
+                );
+                assert_eq!(s.engine.elapsed_ms(), 20);
+            }
+        }
+    }
+    #[test]
+    fn daybreak_label_navigation() {
+        use Input::Key;
+        let src = Scene::parse(include_bytes!("../../../examples/flight.json")).unwrap();
+        let script = include_str!("../../../examples/daybreak.vts");
+        let mut s = Studio::new(src.clone())
+            .unwrap()
+            .with_controller(std::path::Path::new("../../examples/daybreak.vts"))
+            .unwrap();
+        let selected = s.selected;
+        let menu = Input::InspectLabel { previous: false };
+        s.update(&[menu], 0);
+        assert!(s.source == src && s.undo.is_empty());
+        s.update(&[Key(32)], 0);
+        let first = s.update(&[Key(34)], 1200);
+        assert!(s.paused && first.status.contains("Frame 50 | Sunrise | 1/3"));
+        assert!(s.recovery_warning("denied").contains("Sunrise"));
+        assert_eq!(s.engine.elapsed_ms(), 1000);
+        assert_eq!(s.engine.active_position("sun").unwrap().x, 575);
+        let last = s.update(&[Key(33)], 500);
+        assert!(last.status.contains("Dusk") && s.engine.elapsed_ms() == 6200);
+        assert_eq!(s.engine.active_position("sun").unwrap().x, 525);
+        assert!(s.update(&[menu], 0).status.contains("Sunrise"));
+        assert!(!s.update(&[Key(78)], 0).status.contains("Sunrise"));
+        assert_eq!(s.engine.elapsed_ms(), 1100);
+        s.update(&[Key(82)], 0);
+        assert!(!s.paused && s.engine.elapsed_ms() == 0);
+        s.update(&[Key(32)], 0);
+        assert!(s.source == src && s.selected == selected && s.undo.is_empty());
+        for bad in [
+            "Record",
+            "",
+            "2026",
+            "two words",
+            "a123456789012345678901234",
+        ] {
+            assert!(
+                Studio::link_scene(&src, &script.replace("Sunrise", bad)).is_err(),
+                "{bad}"
+            );
+        }
+        let mut plain = Studio::new(src.clone()).unwrap();
+        plain.update(&[Key(32)], 0);
+        assert!(
+            plain
+                .update(&[Key(34)], 0)
+                .status
+                .contains("No reachable frame labels")
+        );
+        assert!(!plain.paused);
+        let mut unnamed = Studio::new(src.clone())
+            .unwrap()
+            .with_controller(std::path::Path::new("../../examples/sun-clock.vts"))
+            .unwrap();
+        unnamed.update(&[Key(32)], 0);
+        unnamed.update(&[Key(34)], 100);
+        assert_eq!(unnamed.engine.elapsed_ms(), 100);
+        let mut game = src;
+        game.time_limit_ms = Some(6200);
+        let text=script.replace("public var sun:Sprite;","public var sun:Sprite; public var peak1:Sprite;").replace("sun.addEventListener","peak1.addEventListener(MouseEvent.CLICK, take); sun.addEventListener").replace("private function rise","private function take(event:MouseEvent):void { peak1.collect(); } private function rise");
+        let mut timed =
+            Studio::new(Scene::parse(include_bytes!("../../../examples/flight.json")).unwrap())
+                .unwrap();
+        timed.engine = crate::Engine::new(Studio::link_scene(&game, &text).unwrap()).unwrap();
+        timed.source = game;
+        timed.preview = true;
+        assert!(timed.update(&[Key(33)], 0).status.contains("Record"));
+    }
+    #[test]
+    fn daybreak_frame_cues() {
+        flight_replay(
+            "daybreak",
+            include_str!("../../../examples/daybreak.replay"),
+            22,
+            true,
+        );
+        let src = Scene::parse(include_bytes!("../../../examples/flight.json")).unwrap();
+        let script = include_str!("../../../examples/daybreak.vts");
+        for bad in ["0", "-1", "180001", "1.5", "true"] {
+            assert!(
+                Studio::link_scene(&src, &script.replace("dip, 300", &format!("dip, {bad}")))
+                    .is_err()
+            );
+        }
+        for bad in [
+            "Event.AT_FRAME, dip",
+            "Event.ENTER_FRAME, dip, 20",
+            "Event.AT_FRAME, count, 20",
+        ] {
+            assert!(
+                Studio::link_scene(&src, &script.replace("Event.AT_FRAME, dip, 300", bad)).is_err()
+            );
+        }
+    }
+    #[test]
+    fn video_input_boundary() {
+        let source = Scene::parse(include_bytes!("../../../examples/scanline.json")).unwrap();
+        let mut s = Studio::new(source)
+            .unwrap()
+            .with_controller(std::path::Path::new("../../examples/scanline.vts"))
+            .unwrap();
+        s.update(&[Input::Key(32)], 0);
+        s.update(&[Input::Arrow("right".parse().unwrap())], 200);
+        assert_eq!(s.engine.visible("video1Frame1"), Some(true));
+        s.update(&[], 199);
+        s.update(&[Input::Arrow("left".parse().unwrap())], 1);
+        s.update(&[], 200);
+        assert_eq!(s.engine.visible("video1Frame2"), Some(true));
+    }
+    #[test]
+    fn video_scanline() {
+        flight_replay(
+            "scanline",
+            include_str!("../../../examples/scanline.replay"),
+            19,
+            true,
+        );
+        let source = Scene::parse(include_bytes!("../../../examples/scanline.json")).unwrap();
+        let script = include_str!("../../../examples/scanline.vts");
+        let compiled = Studio::link_scene(&source, script).unwrap();
+        let mut engine = Engine::new(compiled.clone()).unwrap();
+        engine.advance(350);
+        assert_eq!(engine.visible("video1Frame1"), Some(true));
+        engine.press("right".parse().unwrap());
+        engine.advance(u64::MAX);
+        assert_eq!(engine.visible("video1Frame1"), Some(true));
+        engine.advance(185);
+        assert_eq!(engine.visible("video1Frame2"), Some(true));
+        for (id, kind) in [("hold", "Video"), ("video1", "Sprite")] {
+            let bad = script.replace(
+                &format!("{id}:{}", if id == "hold" { "Button" } else { "Video" }),
+                &format!("{id}:{kind}"),
+            );
+            assert!(Studio::link_scene(&source, &bad).is_err());
+        }
+        for ms in [None, Some(19), Some(60001)] {
+            let mut bad = compiled.clone();
+            bad.objects[6].video_frame_ms = ms;
+            assert!(Engine::new(bad).is_err());
+        }
+        let mut bad = compiled.clone();
+        bad.objects[7].shape = Shape::Rect;
+        assert!(Engine::new(bad).is_err());
+        let mut bad = compiled;
+        bad.objects[8].key = Some("up".parse().unwrap());
+        assert!(Engine::new(bad).is_err());
+    }
+    #[test]
+    fn audio_airlock() {
+        flight_replay(
+            "airlock",
+            include_str!("../../../examples/airlock.replay"),
+            7,
+            true,
+        );
+        let mut src = Scene::parse(include_bytes!("../../../examples/airlock.json")).unwrap();
+        let script = include_str!("../../../examples/airlock.vts");
+        let mut studio = Studio::new(src.clone())
+            .unwrap()
+            .with_controller(std::path::Path::new("../../examples/airlock.vts"))
+            .unwrap();
+        studio.update(&[Input::Key(32)], 0);
+        let clip = &src.objects[1].pcm8;
+        for _ in 0..2 {
+            studio.update(&[Input::Arrow("right".parse().unwrap())], 0);
+            assert_eq!(studio.engine.take_sound(), Some(clip.as_slice()));
+            assert!(studio.engine.take_sound().is_none());
+        }
+        studio.update(&[Input::Arrow("left".parse().unwrap())], 0);
+        assert_eq!(studio.engine.take_sound(), Some(&[][..]));
+        studio.update(&[Input::Arrow("right".parse().unwrap())], 0);
+        studio.engine.restart();
+        assert_eq!(studio.engine.take_sound(), Some(&[][..]));
+        studio.update(&[Input::Arrow("right".parse().unwrap()), Input::Key(32)], 0);
+        assert!(!studio.preview);
+        assert_eq!(studio.engine.take_sound(), Some(&[][..]));
+        assert!(Studio::link_scene(&src, &script.replace("vent:Audio", "vent:Sprite")).is_err());
+        assert!(Studio::link_scene(&src, &script.replace("vent.stop()", "cut.stop()")).is_err());
+        let mut compiled = Studio::link_scene(&src, script).unwrap();
+        compiled.objects[1].pcm8.clear();
+        assert!(Engine::new(compiled).is_err());
+        src.objects[1].pcm8.clear();
+        assert!(Studio::link_scene(&src, script).is_err());
+        src.objects[1].pcm8 = vec![128; 8001];
+        assert!(Studio::new(src.clone()).is_err());
+        for o in &mut src.objects[..4] {
+            o.pcm8 = vec![128; 8000];
+        }
+        assert!(Studio::new(src.clone()).is_ok());
+        src.objects[4].pcm8.push(128);
+        assert!(Studio::new(src).is_err());
+    }
+    #[test]
+    fn image_lagoon() {
+        flight_replay(
+            "lagoon",
+            include_str!("../../../examples/lagoon.replay"),
+            10,
+            true,
+        );
+        let mut s =
+            Studio::new(Scene::parse(include_bytes!("../../../examples/shore.json")).unwrap())
+                .unwrap();
+        let original = s.source.clone();
+        s.import_artwork(|| Ok(Some("../../examples/lagoon.bmp".into())), true)
+            .unwrap();
+        assert_eq!(s.selected, Some(2));
+        let imported = s.source.clone();
+        assert!(imported == Scene::parse(include_bytes!("../../../examples/lagoon.json")).unwrap());
+        s.restore(false).unwrap();
+        assert!(s.source == original);
+        s.restore(true).unwrap();
+        assert!(s.source == imported);
+        let script = include_str!("../../../examples/lagoon.vts");
+        let mut bad = imported.clone();
+        bad.objects[2].shape = Shape::Rect;
+        assert!(Studio::link_scene(&bad, script).is_err());
+        bad = imported.clone();
+        bad.objects[3].shape = Shape::Ellipse;
+        assert!(Studio::link_scene(&bad, script).is_err());
+        bad.objects.truncate(3);
+        assert!(Studio::link_scene(&bad, script).is_err());
+    }
+    #[test]
+    fn manifest_inputs() {
+        flight_replay(
+            "manifest",
+            include_str!("../../../examples/manifest.replay"),
+            15,
+            true,
+        );
+        let src = Scene::parse(include_bytes!("../../../examples/manifest.json")).unwrap();
+        let script = include_str!("../../../examples/manifest.vts");
+        for bad in [
+            script.replace("pilot:TextInput", "pilot:Button"),
+            script.replace("pilot.bindText(pilotCaption);", ""),
+            script.replace("crew.bindText(crewCaption)", "crew.bindText(pilotCaption)"),
+            script.replace("Event.SUBMIT", "MouseEvent.CLICK"),
+            script.replace("crew.text", "lock.text"),
+            script.replace("submissions++;", "pilotCaption.visible = false;"),
+        ] {
+            assert!(Studio::link_scene(&src, &bad).is_err(), "{bad}");
+        }
+        let linked = Studio::link_scene(&src, script).unwrap();
+        let mut bytes = vec![];
+        linked.write_to(&mut bytes).unwrap();
+        assert!(Scene::parse(&bytes).unwrap() == linked);
+        let timed = script.replace("public var pilot:TextInput;","public var pilot:TextInput; public var panel:Sprite;")
+            .replace("pilot.bindText", "panel.addEventListener(Event.AT_FRAME, disableOnce, 1); pilot.bindText")
+            .replace("private function savePilot", "private function disableOnce(e:Event):void {pilot.enabled = false; pilot.enabled = true;} private function savePilot");
+        let mut timer = Engine::new(Studio::link_scene(&src, &timed).unwrap()).unwrap();
+        timer.click(Point { x: 195, y: 170 });
+        assert!(timer.editing_text());
+        timer.advance(20);
+        assert!(!timer.editing_text());
+        let mut engine = Engine::new(linked).unwrap();
+        engine.press("left".parse().unwrap());
+        engine.click(Point { x: 195, y: 170 });
+        assert!(!engine.editing_text());
+        engine.click(Point { x: 195, y: 290 });
+        assert!(engine.editing_text());
+        engine.restart();
+        assert!(!engine.editing_text());
+    }
+    #[test]
+    fn mixer_sliders() {
+        flight_replay(
+            "mixer",
+            include_str!("../../../examples/mixer.replay"),
+            19,
+            true,
+        );
+        let mut src = Scene::parse(include_bytes!("../../../examples/mixer.json")).unwrap();
+        let script = include_str!("../../../examples/mixer.vts");
+        for bad in [
+            script.replace("speed:Slider", "speed:Button"),
+            script.replace("speed.bindThumb(speedKnob);", ""),
+            script.replace("light.bindThumb(lightKnob)", "light.bindThumb(speedKnob)"),
+            script.replace("speed.value = 25", "speed.value = 101"),
+            script.replace("speed.value = 25", "speedKnob.x = 2"),
+            script.replace("light.value", "lock.value"),
+        ] {
+            assert!(Studio::link_scene(&src, &bad).is_err(), "{bad}");
+        }
+        let linked = Studio::link_scene(&src, script).unwrap();
+        let mut bytes = vec![];
+        linked.write_to(&mut bytes).unwrap();
+        assert!(Scene::parse(&bytes).unwrap() == linked);
+        let mut held = Engine::new(linked.clone()).unwrap();
+        held.click(Point { x: 450, y: 170 });
+        held.press("left".parse().unwrap());
+        held.drag_slider(Point { x: 500, y: 170 });
+        held.press("left".parse().unwrap());
+        held.drag_slider(Point { x: 700, y: 170 });
+        assert_eq!(
+            held.active_position("speedKnob"),
+            Some(Point { x: 430, y: 150 })
+        );
+        let track = src.objects.iter_mut().find(|o| o.id == "speed").unwrap();
+        track.scale_x_percent = 50;
+        let mut engine = Engine::new(Studio::link_scene(&src, script).unwrap()).unwrap();
+        engine.click(Point { x: 315, y: 170 });
+        assert_eq!(
+            engine.active_position("speedKnob"),
+            Some(Point { x: 305, y: 150 })
+        );
+        engine.release_slider();
+        engine.drag_slider(Point { x: 800, y: 170 });
+        assert_eq!(
+            engine.active_position("speedKnob"),
+            Some(Point { x: 305, y: 150 })
+        );
+        src.objects
+            .iter_mut()
+            .find(|o| o.id == "speedKnob")
+            .unwrap()
+            .pos
+            .x = 1;
+        assert!(Studio::link_scene(&src, script).is_err());
+    }
+    #[test]
+    fn weatherdesk_combos() {
+        flight_replay(
+            "weatherdesk",
+            include_str!("../../../examples/weatherdesk.replay"),
+            21,
+            true,
+        );
+        let src = Scene::parse(include_bytes!("../../../examples/weatherdesk.json")).unwrap();
+        let script = include_str!("../../../examples/weatherdesk.vts");
+        for bad in [
+            script.replace("theme:ComboBox", "theme:Button"),
+            script.replace("theme.bindList(themeList, themeValue);", ""),
+            script.replace("windList, windValue", "themeList, windValue"),
+            script.replace("windList, windValue", "windList, themeValue"),
+            script.replace("theme.choose", "sunRow.choose"),
+            script.replace("theme.expanded", "sunRow.expanded"),
+            script.replace("ICE", "ice"),
+        ] {
+            assert!(Studio::link_scene(&src, &bad).is_err(), "{bad}");
+        }
+        let linked = Studio::link_scene(&src, script).unwrap();
+        let mut bytes = vec![];
+        linked.write_to(&mut bytes).unwrap();
+        assert!(Scene::parse(&bytes).unwrap() == linked);
+        for id in ["missing", "themeValue", "themeList"] {
+            let mut invalid = linked.clone();
+            invalid.combo_lists.push(id.into());
+            assert!(invalid.validate().is_err());
+        }
+        let mut reordered = src.clone();
+        let index = |id: &str| src.objects.iter().position(|o| o.id == id).unwrap();
+        reordered.objects.swap(index("theme"), index("themeValue"));
+        assert!(Studio::link_scene(&reordered, script).is_err());
+        let mut broken = src;
+        broken
+            .objects
+            .iter_mut()
+            .find(|o| o.id == "iceRow")
+            .unwrap()
+            .parent = Some("windList".into());
+        assert!(Studio::link_scene(&broken, script).is_err());
+    }
+    #[test]
+    fn preset_radios() {
+        flight_replay(
+            "presets",
+            include_str!("../../../examples/presets.replay"),
+            22,
+            true,
+        );
+        let src = Scene::parse(include_bytes!("../../../examples/presets.json")).unwrap();
+        let script = include_str!("../../../examples/presets.vts");
+        for bad in [
+            script.replace("fast:RadioButton", "fast:CheckBox"),
+            script.replace("fastDot, slow", "fastDot, fast"),
+            script.replace("slowDot, slow", "slowDot, fast"),
+            script.replace("nightDot, day", "dayDot, day"),
+            script.replace("changes++;", "fastDot.visible = true;"),
+            script.replace(".selected", ".checked"),
+            script.replace("event.currentTarget.select()", "lock.select()"),
+        ] {
+            assert!(Studio::link_scene(&src, &bad).is_err(), "{bad}");
+        }
+        let linked = Studio::link_scene(&src, script).unwrap();
+        let mut bytes = vec![];
+        linked.write_to(&mut bytes).unwrap();
+        assert!(Scene::parse(&bytes).unwrap() == linked);
+        for bad in [
+            vec![],
+            vec![vec!["slowDot".into()]],
+            vec![vec!["slowDot".into(), "slowDot".into()]],
+            vec![vec!["slowDot".into(), "missing".into()]],
+        ] {
+            let mut invalid = linked.clone();
+            invalid.radio_groups = bad;
+            assert!(invalid.validate().is_err());
+        }
+    }
+    #[test]
+    fn overlay_checkboxes() {
+        flight_replay(
+            "overlays",
+            include_str!("../../../examples/overlays.replay"),
+            20,
+            true,
+        );
+        let mut src = Scene::parse(include_bytes!("../../../examples/overlays.json")).unwrap();
+        let script = include_str!("../../../examples/overlays.vts");
+        for bad in [
+            script.replace("grid:CheckBox", "grid:Button"),
+            script.replace("grid.bindMark(gridTick);", ""),
+            script.replace("guides.bindMark(guidesTick)", "guides.bindMark(gridTick)"),
+            script.replace(
+                "grid.bindMark(gridTick);",
+                "grid.bindMark(gridTick); grid.bindMark(gridTick);",
+            ),
+            script.replace("if (event.currentTarget.checked)", "if (lock.checked)"),
+            script.replace("checked = false", "checked = 1"),
+            script.replace("!event.currentTarget.checked", "!grid.checked"),
+        ] {
+            assert!(Studio::link_scene(&src, &bad).is_err(), "{bad}");
+        }
+        let tick = src.objects.iter_mut().find(|o| o.id == "gridTick").unwrap();
+        tick.parent = Some("guides".into());
+        assert!(Studio::link_scene(&src, script).is_err());
+    }
+    #[test]
+    fn switchboard_labels() {
+        flight_replay(
+            "switchboard",
+            include_str!("../../../examples/switchboard.replay"),
+            9,
+            true,
+        );
+        let src = Scene::parse(include_bytes!("../../../examples/switchboard.json")).unwrap();
+        let script = include_str!("../../../examples/switchboard.vts");
+        for bad in [
+            script.replace("power:Label", "power:Sprite"),
+            script.replace("panel:Sprite", "panel:Label"),
+            script.replace(r#""ON""#, r#""on""#),
+            script.replace(r#""ON""#, r#"" ""#),
+            script.replace("power.text =", "power.text +="),
+        ] {
+            assert!(Studio::link_scene(&src, &bad).is_err(), "{bad}");
+        }
+    }
+    #[test]
+    fn outpost_scenes() {
+        flight_replay(
+            "outpost",
+            include_str!("../../../examples/outpost.replay"),
+            26,
+            true,
+        );
+        let mut src = Scene::parse(include_bytes!("../../../examples/outpost.json")).unwrap();
+        let script = include_str!("../../../examples/outpost.vts");
+        let linked = Studio::link_scene(&src, script).unwrap();
+        assert_eq!(linked.scene_groups, ["dunes", "fjord"]);
+        let mut bytes = Vec::new();
+        linked.write_to(&mut bytes).unwrap();
+        assert!(Scene::parse(&bytes).unwrap() == linked);
+        for bad in [
+            script.replace("dunes:SceneGroup", "dunes:Sprite"),
+            script.replace("coast:Sprite", "coast:SceneGroup"),
+            script.replace("fjord.activate()", "fjord.activate(1)"),
+        ] {
+            assert!(Studio::link_scene(&src, &bad).is_err());
+        }
+        for names in [
+            vec!["dunes", "dunes"],
+            vec!["missing"],
+            vec!["dunesOrbit"],
+            vec!["bar"],
+        ] {
+            src.scene_groups = names.into_iter().map(String::from).collect();
+            assert!(src.validate().is_err());
+        }
+        src.scene_groups.clone_from(&linked.scene_groups);
+        assert!(src.validate().is_ok());
+        assert!(Studio::link_scene(&src, script).is_err());
+        assert!(Studio::new(src).is_err());
+        let mut invalid = linked;
+        invalid.scene_groups.pop();
+        assert!(invalid.validate().is_err());
+    }
+    #[test]
+    fn duplex_symbol_playback() {
+        flight_replay(
+            "duplex",
+            include_str!("../../../examples/duplex.replay"),
+            21,
+            false,
+        );
+        let src = Scene::parse(include_bytes!("../../../examples/duplex.json")).unwrap();
+        let script = include_str!("../../../examples/duplex.vts");
+        for bad in [
+            "westPlay.playTree()",
+            "unknown.playTree()",
+            "west.playTree(1)",
+            "west.play()",
+        ] {
+            assert!(
+                Studio::link_scene(&src, &script.replace("west.playTree()", bad)).is_err(),
+                "{bad}"
+            );
+        }
     }
     #[test]
     fn gradient_recipe_export() {
@@ -4988,7 +5771,7 @@ mod tests {
         );
         std::fs::remove_dir_all(dir).unwrap();
     }
-    #[cfg(any(windows, target_os = "linux"))]
+    #[cfg(any(windows, target_os = "linux", target_os = "macos"))]
     #[test]
     #[ignore = "requires a graphics adapter"]
     fn capture_stage() {
@@ -5011,7 +5794,7 @@ mod tests {
         #[cfg(windows)]
         s.capture_with(|_| Ok(Some(output.clone())), render_capture)
             .unwrap();
-        #[cfg(target_os = "linux")]
+        #[cfg(any(target_os = "linux", target_os = "macos"))]
         s.handle(&Input::Capture).unwrap();
         assert!(s.paused && s.engine.elapsed_ms() == 1000);
         let data = std::fs::read(output).unwrap();

@@ -57,6 +57,27 @@ try {
         let ok;
         switch (cmd) {
             case "advance": now += +a; sync(); continue;
+            case "type":
+                if (!focusedInput || !/^[A-Z0-9_]+$/.test(a)) throw Error(line + "expected a focused input and uppercase text");
+                for (const ch of a) key(ch === "_" ? " " : ch,ch === "_" ? "Space" : "Key"+ch);
+                continue;
+            case "submit":
+            case "backspace":
+            case "escape":
+                if (!focusedInput) throw Error(line + "expected a focused input");
+                key({submit:"Enter",escape:"Escape",backspace:"Backspace"}[cmd],"");
+                continue;
+            case "drag": {
+                const box = canvas.getBoundingClientRect();
+                const fire = (type,x,y) => canvas.dispatchEvent(new MouseEvent(type,{
+                    button:0,clientX:Math.ceil(box.left+x*box.width/900),clientY:Math.ceil(box.top+y*box.height/540)
+                }));
+                fire("pointerdown",a,b);
+                fire("pointermove",c,row[4]);
+                fire("pointerup",c,row[4]);
+                fire("click",c,row[4]);
+                continue;
+            }
             case "click": {
                 const box = canvas.getBoundingClientRect();
                 canvas.dispatchEvent(new MouseEvent("click", {

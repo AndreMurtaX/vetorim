@@ -121,6 +121,16 @@ struct Parser<'a> {
     text: &'a str,
     rest: &'a str,
     event: Option<(&'a str, &'a str)>,
+    check_marks: std::collections::BTreeMap<String, String>,
+    inputs: std::collections::BTreeMap<String, String>,
+    sliders: std::collections::BTreeMap<String, String>,
+    combo_boxes: std::collections::BTreeMap<String, (String, String)>,
+    radio_anchors: std::collections::BTreeMap<String, String>,
+    labels: Vec<String>,
+    images: Vec<String>,
+    sounds: Vec<String>,
+    videos: Vec<String>,
+    scene_groups: Vec<String>,
     buttons: std::collections::BTreeSet<&'a str>,
     counters: std::collections::BTreeMap<&'a str, i32>,
 }
@@ -1146,6 +1156,29 @@ impl<'a> Parser<'a> {
                         }
                         self.expect(")")?;
                         vec![Term::Overlap(id.into(), other.into())]
+                    } else if self.token() == "expanded" {
+                        self.expect("expanded")?;
+                        let (list, _) = self
+                            .combo_boxes
+                            .get(id)
+                            .ok_or_else(|| self.error("expanded requires a ComboBox"))?;
+                        vec![Term::Visible(list.clone())]
+                    } else if self.token() == "selected" {
+                        self.expect("selected")?;
+                        if !self.radio_anchors.contains_key(id) {
+                            return Err(self.error("selected requires a RadioButton"));
+                        }
+                        vec![Term::Visible(self.check_marks[id].clone())]
+                    } else if self.token() == "checked" {
+                        if self.radio_anchors.contains_key(id) {
+                            return Err(self.error("use selected on a RadioButton"));
+                        }
+                        self.expect("checked")?;
+                        let mark = self
+                            .check_marks
+                            .get(id)
+                            .ok_or_else(|| self.error("checked requires a CheckBox"))?;
+                        vec![Term::Visible(mark.clone())]
                     } else if self.token() == "enabled" {
                         if !self.buttons.contains(id) {
                             return Err(format!("{pos}: {id} requires Button"));
@@ -1356,23 +1389,24 @@ impl<'a> Parser<'a> {
             .and_then(|n| u8::try_from(n).ok())
             .ok_or_else(|| self.error("unknown String slot"))
     }
+    fn literal_slot(&mut self, value: String) -> Result<u8, String> {
+        let slot = if let Some(index) = self.literals.iter().position(|v| *v == value) {
+            index
+        } else {
+            if self.literals.len() >= 256 {
+                return Err(self.error("maximum 256 String literals per program"));
+            }
+            self.literals.push(value);
+            self.literals.len() - 1
+        };
+        Ok(slot as u8)
+    }
     fn text_write(&mut self) -> Result<Op, String> {
         let append = self.token() == "+=";
         self.expect(if append { "+=" } else { "=" })?;
         let (literal, slot) = match self.text_operand()? {
             TextOperand::Field(name) => (false, self.text_slot(name)?),
-            TextOperand::Literal(value) => {
-                let slot = if let Some(index) = self.literals.iter().position(|v| *v == value) {
-                    index
-                } else {
-                    if self.literals.len() >= 256 {
-                        return Err(self.error("maximum 256 String literals per program"));
-                    }
-                    self.literals.push(value);
-                    self.literals.len() - 1
-                };
-                (true, slot as u8)
-            }
+            TextOperand::Literal(value) => (true, self.literal_slot(value)?),
         };
         self.expect(";")?;
         Ok(Op::Text(vetorim_bytecode::TextWrite {
@@ -1691,6 +1725,23 @@ impl<'a> Parser<'a> {
                 continue;
             }
             if self.texts.contains_key(target) {
+                if self.token() == "=" && !self.inputs.is_empty() {
+                    let saved = self.rest;
+                    self.expect("=")?;
+                    if let Ok(id) = self.variable_or_event()
+                        && self.inputs.contains_key(id)
+                    {
+                        self.expect(".")?;
+                        self.expect("text")?;
+                        self.expect(";")?;
+                        instructions.push(Instruction {
+                            op: Op::ReadInput(self.text_slot(target)?),
+                            target: id.into(),
+                        });
+                        continue;
+                    }
+                    self.rest = saved;
+                }
                 instructions.push(Instruction {
                     target: target.into(),
                     op: self.text_write()?,
@@ -1773,6 +1824,23 @@ impl<'a> Parser<'a> {
                     return Err(self.error("expected ++, --, =, += or -= for int"));
                 }
                 self.expect(symbol)?;
+                if write == 0 && symbol == "=" && !self.sliders.is_empty() {
+                    let saved = self.rest;
+                    if let Ok(object) = self.variable_or_event()
+                        && self.sliders.contains_key(object)
+                        && self.token() == "."
+                    {
+                        self.expect(".")?;
+                        self.expect("value")?;
+                        self.expect(";")?;
+                        instructions.push(Instruction {
+                            op: Op::ReadSlider(self.slot_for(target)?),
+                            target: object.into(),
+                        });
+                        continue;
+                    }
+                    self.rest = saved;
+                }
                 if write == 0
                     && symbol == "="
                     && let Some(op) = self.live_conversion()?
@@ -1876,6 +1944,96 @@ impl<'a> Parser<'a> {
                 });
                 continue;
             }
+            if self.token() == "value" && self.sliders.contains_key(target) {
+                self.expect("value")?;
+                self.expect("=")?;
+                let n = self.fixed_integer()?;
+                if !(0..=100).contains(&n) {
+                    return Err(self.error("Expected a Slider value from 0 to 100"));
+                }
+                self.expect(";")?;
+                instructions.push(Instruction {
+                    op: Op::SetSlider(n as u8),
+                    target: target.into(),
+                });
+                continue;
+            }
+            if matches!(self.token(), "choose" | "expanded") {
+                let (list, caption) = self
+                    .combo_boxes
+                    .get(target)
+                    .cloned()
+                    .ok_or_else(|| self.error("Expected a ComboBox"))?;
+                let op = if self.token() == "choose" {
+                    self.expect("choose")?;
+                    self.expect("(")?;
+                    let TextOperand::Literal(value) = self.text_operand()? else {
+                        return Err(self.error("Expected a constant option label"));
+                    };
+                    self.expect(")")?;
+                    instructions.push(Instruction {
+                        op: Op::Label(self.literal_slot(value)?),
+                        target: caption,
+                    });
+                    Op::Hide
+                } else {
+                    self.expect("expanded")?;
+                    self.expect("=")?;
+                    if self.token() == "!" {
+                        self.expect("!")?;
+                        self.same_member(target)?;
+                        self.expect(".")?;
+                        self.expect("expanded")?;
+                        Op::ToggleVisible
+                    } else if self.fixed_boolean()? {
+                        Op::Show
+                    } else {
+                        Op::Hide
+                    }
+                };
+                self.expect(";")?;
+                instructions.push(Instruction { op, target: list });
+                continue;
+            }
+            if self.token() == "select" {
+                if !self.radio_anchors.contains_key(target) {
+                    return Err(self.error("select requires a RadioButton"));
+                }
+                for token in ["select", "(", ")", ";"] {
+                    self.expect(token)?;
+                }
+                instructions.push(Instruction {
+                    op: Op::SelectChoice,
+                    target: self.check_marks[target].clone(),
+                });
+                continue;
+            }
+            if self.token() == "checked" {
+                if self.radio_anchors.contains_key(target) {
+                    return Err(self.error("use select() on a RadioButton"));
+                }
+                let mark = self
+                    .check_marks
+                    .get(target)
+                    .cloned()
+                    .ok_or_else(|| self.error("checked requires a CheckBox"))?;
+                self.expect("checked")?;
+                self.expect("=")?;
+                let op = if self.token() == "!" {
+                    self.expect("!")?;
+                    self.same_member(target)?;
+                    self.expect(".")?;
+                    self.expect("checked")?;
+                    Op::ToggleVisible
+                } else if self.fixed_boolean()? {
+                    Op::Show
+                } else {
+                    Op::Hide
+                };
+                self.expect(";")?;
+                instructions.push(Instruction { op, target: mark });
+                continue;
+            }
             if self.token() == "enabled" {
                 if !self.buttons.contains(target) {
                     return Err(format!("{pos}: {target} requires Button"));
@@ -1928,6 +2086,26 @@ impl<'a> Parser<'a> {
                 });
                 continue;
             }
+            if self.token() == "text" {
+                if !self.labels.iter().any(|id| id == target) {
+                    return Err(self.error("text requires a Label"));
+                }
+                self.expect("text")?;
+                if self.token() != "=" {
+                    return Err(self.error("expected = for Label.text"));
+                }
+                let Op::Text(write) = self.text_write()? else {
+                    unreachable!()
+                };
+                if !write.literal {
+                    return Err(self.error("expected a constant String for Label.text"));
+                }
+                instructions.push(Instruction {
+                    op: Op::Label(write.slot),
+                    target: target.into(),
+                });
+                continue;
+            }
             if self.token() == "moveBy" {
                 self.expect("moveBy")?;
                 self.expect("(")?;
@@ -1949,8 +2127,34 @@ impl<'a> Parser<'a> {
                 });
                 continue;
             }
-            let op = self.token().parse::<Op>().map_err(|e| self.error(e))?;
-            if op != Op::Collect && !fields[target] {
+            let op = match self.token() {
+                "activate" if self.scene_groups.iter().any(|id| id == target) => Op::ActivateScene,
+                "activate" => return Err(self.error("activate requires a SceneGroup")),
+                "play" if self.videos.iter().any(|id| id == target) => Op::PlayVideo,
+                "pause" if self.videos.iter().any(|id| id == target) => Op::PauseVideo,
+                "reset" if self.videos.iter().any(|id| id == target) => Op::ResetVideo,
+                "play" if self.sounds.iter().any(|id| id == target) => Op::StartSound,
+                "stop" if self.sounds.iter().any(|id| id == target) => Op::StopSound,
+                "stop" => return Err(self.error("stop requires Audio")),
+                "playTree" => Op::PlayTree,
+                "pauseTree" => Op::PauseTree,
+                "resetTree" => Op::ResetTree,
+                _ => self.token().parse::<Op>().map_err(|e| self.error(e))?,
+            };
+            if !matches!(
+                op,
+                Op::PlayVideo
+                    | Op::PauseVideo
+                    | Op::ResetVideo
+                    | Op::StartSound
+                    | Op::StopSound
+                    | Op::Collect
+                    | Op::ActivateScene
+                    | Op::PlayTree
+                    | Op::PauseTree
+                    | Op::ResetTree
+            ) && !fields[target]
+            {
                 return Err(self.error(format!("{target} requires MovieClip")));
             }
             self.expect(self.token())?;
@@ -2340,15 +2544,66 @@ impl<'a> Parser<'a> {
                 .get(name)
                 .ok_or_else(|| format!("{at}: unknown scene object {name}"))?;
             let clip = match self.token() {
+                "Video" => {
+                    self.videos.push(name.to_owned());
+                    false
+                }
+                "Audio" => {
+                    self.sounds.push(name.to_owned());
+                    false
+                }
+                "Image" => {
+                    self.images.push(name.to_owned());
+                    false
+                }
+                "Label" => {
+                    self.labels.push(name.to_owned());
+                    false
+                }
+                "SceneGroup" => {
+                    self.scene_groups.push(name.to_owned());
+                    false
+                }
                 "MovieClip" if *animated => true,
                 "MovieClip" => return Err(self.error(format!("{name} needs motion"))),
                 "Sprite" => false,
+                "CheckBox" | "RadioButton" if !*animated => {
+                    if self.token() == "RadioButton" {
+                        self.radio_anchors.insert(name.to_owned(), String::new());
+                    }
+                    self.buttons.insert(name);
+                    self.check_marks.insert(name.to_owned(), String::new());
+                    false
+                }
+                "CheckBox" | "RadioButton" => return Err(self.error("Expected a static control")),
+                "TextInput" if !*animated => {
+                    self.buttons.insert(name);
+                    self.inputs.insert(name.to_owned(), String::new());
+                    false
+                }
+                "TextInput" => return Err(self.error("TextInput requires a static field")),
+                "Slider" if !*animated => {
+                    self.buttons.insert(name);
+                    self.sliders.insert(name.to_owned(), String::new());
+                    false
+                }
+                "Slider" => return Err(self.error("Slider requires a static track")),
+                "ComboBox" if !*animated => {
+                    self.buttons.insert(name);
+                    self.combo_boxes.insert(name.to_owned(), Default::default());
+                    false
+                }
+                "ComboBox" => return Err(self.error("ComboBox requires a static layer")),
                 "Button" if !*animated => {
                     self.buttons.insert(name);
                     false
                 }
                 "Button" => return Err(self.error(format!("{name} requires a static layer"))),
-                _ => return Err(self.error("expected Sprite, Button or MovieClip")),
+                _ => {
+                    return Err(self.error(
+                        "expected Sprite, Button, CheckBox, RadioButton, ComboBox, Slider, TextInput, Label, Image, Audio, Video, SceneGroup or MovieClip",
+                    ));
+                }
             };
             self.expect(self.token())?;
             self.expect(";")?;
@@ -2363,6 +2618,8 @@ impl<'a> Parser<'a> {
         self.expect("{")?;
         let mut bindings = Vec::new();
         let mut periods = HashMap::new();
+        let mut frame_events = HashSet::new();
+        let mut labels = HashMap::new();
         let mut bound = HashSet::new();
         let mut arrows = std::collections::BTreeMap::new();
         let mut assigned = HashSet::new();
@@ -2374,6 +2631,111 @@ impl<'a> Parser<'a> {
                 return Err(format!("{at}: unknown field {source}"));
             }
             self.expect(".")?;
+            if self.token() == "bindText" {
+                self.expect("bindText")?;
+                self.expect("(")?;
+                let caption = self.member()?;
+                self.expect(")")?;
+                self.expect(";")?;
+                if !self.inputs.get(source).is_some_and(String::is_empty)
+                    || !self.labels.iter().any(|id| id == caption)
+                    || self.inputs.values().any(|id| id == caption)
+                {
+                    return Err(self.error("Expected a TextInput and distinct Label"));
+                }
+                self.inputs.insert(source.to_owned(), caption.to_owned());
+                continue;
+            }
+            if self.token() == "bindThumb" {
+                self.expect("bindThumb")?;
+                self.expect("(")?;
+                let thumb = self.member()?;
+                self.expect(")")?;
+                self.expect(";")?;
+                if !self.sliders.get(source).is_some_and(String::is_empty)
+                    || fields.get(thumb) != Some(&false)
+                    || self.buttons.contains(thumb)
+                    || self
+                        .labels
+                        .iter()
+                        .chain(&self.scene_groups)
+                        .any(|id| id == thumb)
+                    || self.sliders.values().any(|id| id == thumb)
+                {
+                    return Err(self.error("Expected a Slider and distinct Sprite thumb"));
+                }
+                self.sliders.insert(source.to_owned(), thumb.to_owned());
+                continue;
+            }
+            if self.token() == "bindList" {
+                self.expect("bindList")?;
+                self.expect("(")?;
+                let list = self.member()?;
+                self.expect(",")?;
+                let caption = self.member()?;
+                self.expect(")")?;
+                self.expect(";")?;
+                if !self
+                    .combo_boxes
+                    .get(source)
+                    .is_some_and(|(id, _)| id.is_empty())
+                    || fields.get(list) != Some(&false)
+                    || self.buttons.contains(list)
+                    || self
+                        .labels
+                        .iter()
+                        .chain(&self.scene_groups)
+                        .any(|id| id == list)
+                    || !self.labels.iter().any(|id| id == caption)
+                    || self
+                        .combo_boxes
+                        .values()
+                        .any(|(id, label)| id == list || label == caption)
+                {
+                    return Err(
+                        self.error("Expected a ComboBox, distinct Sprite list and Label caption")
+                    );
+                }
+                self.combo_boxes
+                    .insert(source.to_owned(), (list.into(), caption.into()));
+                continue;
+            }
+            if matches!(self.token(), "bindMark" | "bindChoice") {
+                let choice = self.token() == "bindChoice";
+                if choice != self.radio_anchors.contains_key(source) {
+                    return Err(
+                        self.error("Use bindChoice for RadioButton and bindMark for CheckBox")
+                    );
+                }
+                self.expect(self.token())?;
+                self.expect("(")?;
+                let mark = self.member()?;
+                if choice {
+                    self.expect(",")?;
+                    let anchor = self.member()?;
+                    if !self.radio_anchors.contains_key(anchor) {
+                        return Err(self.error("Expected a RadioButton anchor"));
+                    }
+                    self.radio_anchors
+                        .insert(source.to_owned(), anchor.to_owned());
+                }
+                self.expect(")")?;
+                self.expect(";")?;
+                if !self.check_marks.get(source).is_some_and(String::is_empty)
+                    || fields.get(mark) != Some(&false)
+                    || self.buttons.contains(mark)
+                    || self
+                        .scene_groups
+                        .iter()
+                        .chain(&self.labels)
+                        .any(|id| id == mark)
+                    || self.check_marks.values().any(|id| id == mark)
+                {
+                    return Err(self.error("Expected a control and a distinct Sprite mark"));
+                }
+                self.check_marks.insert(source.to_owned(), mark.to_owned());
+                continue;
+            }
             if self.token() == "bindKey" {
                 self.expect("bindKey")?;
                 self.expect("(")?;
@@ -2401,7 +2763,10 @@ impl<'a> Parser<'a> {
             self.expect("addEventListener")?;
             self.expect("(")?;
             let kind = self.token();
+            let submit = self.inputs.contains_key(source);
             let event = match kind {
+                "Event" if submit => "SUBMIT",
+                _ if submit => return Err(self.error("Expected Event.SUBMIT for TextInput")),
                 "MouseEvent" => "CLICK",
                 "Event" => "ENTER_FRAME",
                 "TimerEvent" => "TIMER",
@@ -2409,22 +2774,36 @@ impl<'a> Parser<'a> {
             };
             self.expect(kind)?;
             self.expect(".")?;
-            self.expect(event)?;
+            let once = !submit && kind == "Event" && self.token() == "AT_FRAME";
+            self.expect(if once { "AT_FRAME" } else { event })?;
+            if once {
+                frame_events.insert(source);
+            }
             self.expect(",")?;
             let method = self.member()?;
-            if kind != "MouseEvent" {
+            if kind != "MouseEvent" && !submit {
                 if self.buttons.contains(source) || periods.len() >= Program::TIMED_LIMIT {
                     return Err(
                         self.error("expected at most eight timed listeners on non-Button fields")
                     );
                 }
-                let ms = if kind == "TimerEvent" {
+                let ms = if kind == "TimerEvent" || once {
                     self.expect(",")?;
                     u32::try_from(self.constant_value()?)
                         .map_err(|_| self.error("expected positive interval"))?
                 } else {
                     Program::FRAME_MS
                 };
+                if once && self.token() == "," {
+                    self.expect(",")?;
+                    let TextOperand::Literal(label) = self.text_operand()? else {
+                        return Err(self.error("Expected a constant frame label"));
+                    };
+                    if labels.values().any(|v| v == &label) {
+                        return Err(self.error("Duplicate frame label"));
+                    }
+                    labels.insert(source, label);
+                }
                 periods.insert(source, (kind, ms));
             }
             self.expect(")")?;
@@ -2432,6 +2811,33 @@ impl<'a> Parser<'a> {
             bindings.push((source, method, at));
             used.insert(method);
         }
+        if self.inputs.values().any(String::is_empty) {
+            return Err(self.error("Every TextInput requires bindText"));
+        }
+        if self.sliders.values().any(String::is_empty) {
+            return Err(self.error("Every Slider requires bindThumb"));
+        }
+        if self.combo_boxes.values().any(|(list, _)| list.is_empty()) {
+            return Err(self.error("Every ComboBox requires bindList"));
+        }
+        for (name, mark) in &self.check_marks {
+            if mark.is_empty() || bound.contains(mark.as_str()) || arrows.contains_key(mark) {
+                return Err(self.error(format!("Control {name} needs one passive mark")));
+            }
+        }
+        let mut choices = std::collections::BTreeMap::new();
+        for (id, anchor) in &self.radio_anchors {
+            if self.radio_anchors.get(anchor) != Some(anchor) {
+                return Err(self.error("RadioButton anchor must reference itself"));
+            }
+            let group = choices
+                .entry(anchor)
+                .or_insert_with(|| vec![self.check_marks[anchor].clone()]);
+            if id != anchor {
+                group.push(self.check_marks[id].clone());
+            }
+        }
+        let radio_groups = choices.into_values().collect();
         for &name in &self.buttons {
             if !bound.contains(name) {
                 return Err(self.error(format!("Button {name} requires a click listener")));
@@ -2550,7 +2956,11 @@ impl<'a> Parser<'a> {
             for &(source, _, ref registration) in
                 bindings.iter().filter(|(_, method, _)| *method == name)
             {
-                let expected = periods.get(source).map_or("MouseEvent", |(kind, _)| *kind);
+                let expected = if self.inputs.contains_key(source) {
+                    "Event"
+                } else {
+                    periods.get(source).map_or("MouseEvent", |(kind, _)| *kind)
+                };
                 if event_type != expected {
                     return Err(format!("{at}: {name} requires a {expected} parameter"));
                 }
@@ -2634,9 +3044,17 @@ impl<'a> Parser<'a> {
                 )
                 .map_err(|e| format!("{at}: {e}"))?;
                 let program = if let Some(&(_, ms)) = periods.get(source) {
-                    program
-                        .scheduled(ms)
-                        .map_err(|e| format!("{registration}: {e}"))?
+                    (if frame_events.contains(source) {
+                        program
+                            .on_frame(ms)
+                            .and_then(|p| match labels.remove(source) {
+                                Some(label) => p.labeled(label),
+                                None => Ok(p),
+                            })
+                    } else {
+                        program.scheduled(ms)
+                    })
+                    .map_err(|e| format!("{registration}: {e}"))?
                 } else {
                     program
                 };
@@ -2677,6 +3095,16 @@ impl<'a> Parser<'a> {
         }
         Ok(LocatedController {
             bindings: ScriptBindings {
+                inputs: std::mem::take(&mut self.inputs),
+                sliders: std::mem::take(&mut self.sliders),
+                combo_boxes: std::mem::take(&mut self.combo_boxes),
+                radio_groups,
+                check_marks: std::mem::take(&mut self.check_marks),
+                labels: std::mem::take(&mut self.labels),
+                images: std::mem::take(&mut self.images),
+                sounds: std::mem::take(&mut self.sounds),
+                videos: std::mem::take(&mut self.videos),
+                scene_groups: std::mem::take(&mut self.scene_groups),
                 programs: result,
                 arrows,
             },
@@ -2691,6 +3119,33 @@ pub fn compile_script<'a>(
     objects: impl IntoIterator<Item = (&'a str, bool)>,
 ) -> Result<HashMap<String, Program>, String> {
     let bindings = compile_controller(text, objects)?;
+    if !bindings.inputs.is_empty() {
+        return Err("Use compile_controller for text inputs".into());
+    }
+    if !bindings.sliders.is_empty() {
+        return Err("Use compile_controller for sliders".into());
+    }
+    if !bindings.combo_boxes.is_empty() {
+        return Err("Use compile_controller for combo boxes".into());
+    }
+    if !bindings.check_marks.is_empty() {
+        return Err("Use compile_controller for checkboxes".into());
+    }
+    if !bindings.videos.is_empty() {
+        return Err("Use compile_controller for video".into());
+    }
+    if !bindings.sounds.is_empty() {
+        return Err("Use compile_controller for audio".into());
+    }
+    if !bindings.images.is_empty() {
+        return Err("Use compile_controller for images".into());
+    }
+    if !bindings.labels.is_empty() {
+        return Err("Use compile_controller for labels".into());
+    }
+    if !bindings.scene_groups.is_empty() {
+        return Err("Use compile_controller for scene groups".into());
+    }
     if !bindings.arrows.is_empty() {
         return Err("Use compile_controller for keyboard bindings".into());
     }
@@ -2743,6 +3198,16 @@ pub fn compile_with_locations<'a>(
             rest: text,
             event: None,
             constants: HashMap::new(),
+            check_marks: Default::default(),
+            inputs: Default::default(),
+            sliders: Default::default(),
+            combo_boxes: Default::default(),
+            radio_anchors: Default::default(),
+            labels: Vec::new(),
+            images: Vec::new(),
+            sounds: Vec::new(),
+            videos: Vec::new(),
+            scene_groups: Vec::new(),
             buttons: Default::default(),
             counters: Default::default(),
         };
@@ -2782,6 +3247,16 @@ pub fn compile_with_locations<'a>(
         rest: text,
         event: None,
         constants: HashMap::new(),
+        check_marks: Default::default(),
+        inputs: Default::default(),
+        sliders: Default::default(),
+        combo_boxes: Default::default(),
+        radio_anchors: Default::default(),
+        labels: Vec::new(),
+        images: Vec::new(),
+        sounds: Vec::new(),
+        videos: Vec::new(),
+        scene_groups: Vec::new(),
         buttons: Default::default(),
         counters: Default::default(),
     }
@@ -4117,6 +4592,16 @@ mod tests {
             rest: "!",
             event: None,
             constants: HashMap::new(),
+            check_marks: Default::default(),
+            inputs: Default::default(),
+            sliders: Default::default(),
+            combo_boxes: Default::default(),
+            radio_anchors: Default::default(),
+            labels: Vec::new(),
+            images: Vec::new(),
+            sounds: Vec::new(),
+            videos: Vec::new(),
+            scene_groups: Vec::new(),
             buttons: Default::default(),
             counters: Default::default(),
         };

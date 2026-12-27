@@ -40,10 +40,20 @@ pub struct Offscreen {
 
 impl Offscreen {
     pub fn new() -> Result<Self, String> {
+        #[cfg(target_os = "macos")]
+        let instance = Instance::new(&InstanceDescriptor {
+            backends: Backends::METAL,
+            ..Default::default()
+        });
+        #[cfg(not(target_os = "macos"))]
         let instance = Instance::default();
         let adapter =
             pollster::block_on(instance.request_adapter(&RequestAdapterOptions::default()))
                 .map_err(|e| e.to_string())?;
+        #[cfg(target_os = "macos")]
+        if adapter.get_info().backend != Backend::Metal {
+            return Err("Expected a Metal adapter on macOS".into());
+        }
         let (device, queue) =
             pollster::block_on(adapter.request_device(&DeviceDescriptor::default()))
                 .map_err(|e| e.to_string())?;

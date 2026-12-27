@@ -1,0 +1,283 @@
+{
+  "version": 1,
+  "background": "#071522",
+  "objects": [
+    {
+      "id": "panel",
+      "shape": "rect",
+      "pos": {
+        "x": 70,
+        "y": 50
+      },
+      "size": {
+        "x": 760,
+        "y": 440
+      },
+      "color": "#14283C"
+    },
+    {
+      "id": "themeName",
+      "shape": {
+        "text": "THEME"
+      },
+      "pos": {
+        "x": 120,
+        "y": 85
+      },
+      "size": {
+        "x": 150,
+        "y": 35
+      },
+      "color": "#DAE5ED"
+    },
+    {
+      "id": "theme",
+      "shape": "rect",
+      "pos": {
+        "x": 120,
+        "y": 150
+      },
+      "size": {
+        "x": 290,
+        "y": 100
+      },
+      "color": "#295066"
+    },
+    {
+      "id": "themeValue",
+      "shape": {
+        "text": "SUN"
+      },
+      "pos": {
+        "x": 20,
+        "y": 15
+      },
+      "size": {
+        "x": 170,
+        "y": 70
+      },
+      "color": "#66D9C2",
+      "parent": "theme"
+    },
+    {
+      "id": "themeArrow",
+      "shape": "diamond",
+      "pos": {
+        "x": 230,
+        "y": 40
+      },
+      "size": {
+        "x": 30,
+        "y": 20
+      },
+      "color": "#F4A261",
+      "parent": "theme"
+    },
+    {
+      "id": "themeList",
+      "shape": "group",
+      "pos": {
+        "x": 0,
+        "y": 100
+      },
+      "size": {
+        "x": 290,
+        "y": 180
+      },
+      "color": "#14283C",
+      "parent": "theme"
+    },
+    {
+      "id": "sunRow",
+      "shape": "rect",
+      "pos": {
+        "x": 0,
+        "y": 0
+      },
+      "size": {
+        "x": 290,
+        "y": 90
+      },
+      "color": "#1B3549",
+      "parent": "themeList"
+    },
+    {
+      "id": "sunRowText",
+      "shape": {
+        "text": "SUN"
+      },
+      "pos": {
+        "x": 20,
+        "y": 20
+      },
+      "size": {
+        "x": 105,
+        "y": 49
+      },
+      "color": "#DAE5ED",
+      "parent": "sunRow"
+    },
+    {
+      "id": "iceRow",
+      "shape": "rect",
+      "pos": {
+        "x": 0,
+        "y": 90
+      },
+      "size": {
+        "x": 290,
+        "y": 90
+      },
+      "color": "#234358",
+      "parent": "themeList"
+    },
+    {
+      "id": "iceRowText",
+      "shape": {
+        "text": "ICE"
+      },
+      "pos": {
+        "x": 20,
+        "y": 20
+      },
+      "size": {
+        "x": 105,
+        "y": 49
+      },
+      "color": "#DAE5ED",
+      "parent": "iceRow"
+    },
+    {
+      "id": "windName",
+      "shape": {
+        "text": "WIND"
+      },
+      "pos": {
+        "x": 480,
+        "y": 85
+      },
+      "size": {
+        "x": 150,
+        "y": 35
+      },
+      "color": "#DAE5ED"
+    },
+    {
+      "id": "wind",
+      "shape": "rect",
+      "pos": {
+        "x": 480,
+        "y": 150
+      },
+      "size": {
+        "x": 290,
+        "y": 100
+      },
+      "color": "#295066"
+    },
+    {
+      "id": "windValue",
+      "shape": {
+        "text": "LOW"
+      },
+      "pos": {
+        "x": 20,
+        "y": 15
+      },
+      "size": {
+        "x": 170,
+        "y": 70
+      },
+      "color": "#66D9C2",
+      "parent": "wind"
+    },
+    {
+      "id": "windArrow",
+      "shape": "diamond",
+      "pos": {
+        "x": 230,
+        "y": 40
+      },
+      "size": {
+        "x": 30,
+        "y": 20
+      },
+      "color": "#F4A261",
+      "parent": "wind"
+    },
+    {
+      "id": "windList",
+      "shape": "group",
+      "pos": {
+        "x": 0,
+        "y": 100
+      },
+      "size": {
+        "x": 290,
+        "y": 180
+      },
+      "color": "#14283C",
+      "parent": "wind"
+    },
+    {
+      "id": "lowRow",
+      "shape": "rect",
+      "pos": {
+        "x": 0,
+        "y": 0
+      },
+      "size": {
+        "x": 290,
+        "y": 90
+      },
+      "color": "#1B3549",
+      "parent": "windList"
+    },
+    {
+      "id": "lowRowText",
+      "shape": {
+        "text": "LOW"
+      },
+      "pos": {
+        "x": 20,
+        "y": 20
+      },
+      "size": {
+        "x": 105,
+        "y": 49
+      },
+      "color": "#DAE5ED",
+      "parent": "lowRow"
+    },
+    {
+      "id": "highRow",
+      "shape": "rect",
+      "pos": {
+        "x": 0,
+        "y": 90
+      },
+      "size": {
+        "x": 290,
+        "y": 90
+      },
+      "color": "#234358",
+      "parent": "windList"
+    },
+    {
+      "id": "highRowText",
+      "shape": {
+        "text": "HIGH"
+      },
+      "pos": {
+        "x": 20,
+        "y": 20
+      },
+      "size": {
+        "x": 140,
+        "y": 49
+      },
+      "color": "#DAE5ED",
+      "parent": "highRow"
+    }
+  ]
+}

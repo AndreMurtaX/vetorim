@@ -1,0 +1,39 @@
+visible dunes true
+visible fjord false
+visible fjordMoon false
+visible coast true
+click 140 190
+press down
+counter ice 0
+counter gold 1
+advance 500
+position dunesMoon 300 150
+position fjordMoon 100 150
+click 475 475
+visible dunesMoon false
+visible fjordMoon true
+visible desert true
+press up
+click 140 190
+counter gold 1
+counter ice 1
+advance 500
+position dunesMoon 300 150
+position fjordMoon 200 150
+press left
+advance 250
+position dunesMoon 400 150
+position fjordMoon 200 150
+press right
+press right
+advance 500
+position fjordMoon 300 150
+visible dunes false
+visible fjord true
+restart
+visible dunesMoon true
+visible fjordMoon false
+position dunesMoon 100 150
+position fjordMoon 100 150
+counter ice 0
+counter gold 0

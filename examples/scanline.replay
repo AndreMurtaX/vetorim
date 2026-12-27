@@ -1,0 +1,38 @@
+visible video1Frame1 true
+visible video1Frame2 false
+advance 600
+visible video1Frame1 true
+click 394 270
+counter starts 1
+advance 199
+visible video1Frame1 true
+advance 1
+visible video1Frame1 false
+visible video1Frame2 true
+advance 130
+click 155 270
+advance 350
+visible video1Frame2 true
+press right
+counter starts 2
+advance 69
+visible video1Frame2 true
+advance 1
+visible video1Frame3 true
+click 506 270
+counter starts 3
+advance 200
+visible video1Frame1 true
+advance 401
+visible video1Frame3 true
+click 750 270
+visible video1Frame1 true
+advance 300
+visible video1Frame1 true
+press right
+advance 201
+visible video1Frame2 true
+restart
+counter starts 0
+advance 401
+visible video1Frame1 true

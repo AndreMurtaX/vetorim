@@ -1,0 +1,90 @@
+{
+  "version": 1,
+  "background": "#081926",
+  "objects": [
+    {
+      "id": "panel",
+      "shape": "rect",
+      "pos": {
+        "x": 296,
+        "y": 116
+      },
+      "size": {
+        "x": 308,
+        "y": 308
+      },
+      "color": "#22394B"
+    },
+    {
+      "id": "hold",
+      "shape": "rect",
+      "pos": {
+        "x": 90,
+        "y": 235
+      },
+      "size": {
+        "x": 120,
+        "y": 70
+      },
+      "color": "#F9B958"
+    },
+    {
+      "id": "rewind",
+      "shape": "rect",
+      "pos": {
+        "x": 690,
+        "y": 235
+      },
+      "size": {
+        "x": 120,
+        "y": 70
+      },
+      "color": "#58D6BD"
+    },
+    {
+      "id": "title",
+      "shape": {
+        "text": "SIGNAL"
+      },
+      "pos": {
+        "x": 360,
+        "y": 51
+      },
+      "size": {
+        "x": 180,
+        "y": 36
+      },
+      "color": "#DFEDF2"
+    },
+    {
+      "id": "pauseCaption",
+      "shape": {
+        "text": "PAUSE"
+      },
+      "pos": {
+        "x": 90,
+        "y": 330
+      },
+      "size": {
+        "x": 120,
+        "y": 26
+      },
+      "color": "#F9B958"
+    },
+    {
+      "id": "resetCaption",
+      "shape": {
+        "text": "RESET"
+      },
+      "pos": {
+        "x": 690,
+        "y": 330
+      },
+      "size": {
+        "x": 120,
+        "y": 26
+      },
+      "color": "#58D6BD"
+    }
+  ]
+}

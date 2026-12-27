@@ -188,6 +188,8 @@ fn layer(tag: &str, mut attrs: Attrs, index: usize) -> Result<Object, String> {
         return Err(format!("Unsupported SVG attribute {key}"));
     }
     Ok(Object {
+        video_frame_ms: None,
+        pcm8: Vec::new(),
         id,
         color,
         shape,
@@ -288,6 +290,14 @@ impl Studio {
         &mut self,
         choose: impl FnOnce() -> Result<Option<PathBuf>, String>,
     ) -> Result<String, String> {
+        self.import_artwork(choose, false)
+    }
+    pub(super) fn import_artwork(
+        &mut self,
+        choose: impl FnOnce() -> Result<Option<PathBuf>, String>,
+        bmp: bool,
+    ) -> Result<String, String> {
+        let ext = if bmp { "bmp" } else { "svg" };
         if self.preview
             || self.drag.is_some()
             || self.drag_start.is_some()
@@ -301,33 +311,48 @@ impl Studio {
             return Err("Finish the current edit and return to Design first".into());
         }
         let Some(path) = choose()? else {
-            return Ok("SVG import cancelled".into());
+            return Ok(if bmp {
+                "BMP import cancelled"
+            } else {
+                "SVG import cancelled"
+            }
+            .into());
         };
         if !path
             .extension()
-            .is_some_and(|ext| ext.eq_ignore_ascii_case("svg"))
+            .is_some_and(|actual| actual.eq_ignore_ascii_case(ext))
             || !path
                 .symlink_metadata()
                 .map_err(|e| e.to_string())?
                 .is_file()
         {
-            return Err("Choose a regular .svg file".into());
+            return Err(format!("Choose a regular .{ext} file"));
         }
-        #[cfg(target_os = "linux")]
+        #[cfg(any(target_os = "linux", target_os = "macos"))]
         let file = super::browser::open_regular(&path)?;
-        #[cfg(not(target_os = "linux"))]
+        #[cfg(not(any(target_os = "linux", target_os = "macos")))]
         let file = std::fs::File::open(path).map_err(|e| e.to_string())?;
         let mut bytes = Vec::new();
-        file.take(LIMIT + 1)
+        let limit = if bmp { super::image::LIMIT } else { LIMIT };
+        file.take(limit + 1)
             .read_to_end(&mut bytes)
             .map_err(|e| e.to_string())?;
         let mut next = self.source.clone();
         let start = next.objects.len();
-        let shapes = decode(&bytes, 512 - start)?;
+        let shapes = if bmp {
+            super::image::decode(&bytes, &next.objects)?
+        } else {
+            decode(&bytes, 512 - start)?
+        };
         let count = shapes.len();
         next.objects.extend(shapes);
         if let Some(script) = &self.controller {
             Self::link_scene(&next, script)?;
+        }
+        if bmp {
+            let id = next.objects[start].id.clone();
+            self.commit_tree(next, start)?;
+            return Ok(format!("Imported {id} with {} rectangles", count - 1));
         }
         self.commit_tree(next, start + count - 1)?;
         Ok(format!("Imported {count} SVG layers"))
@@ -341,6 +366,23 @@ mod tests {
     fn sample() -> Result<Option<PathBuf>, String> {
         Ok(Some("../../examples/capsule.svg".into()))
     }
+    #[test]
+    fn image_wrong_extension_preserves_history() {
+        let mut s = Studio::new(Scene::parse(crate::EMPTY).unwrap()).unwrap();
+        s.import_svg(sample).unwrap();
+        s.restore(false).unwrap();
+        let original = s.source.clone();
+        for (bmp, name, ext) in [(true, "capsule.svg", "bmp"), (false, "lagoon.bmp", "svg")] {
+            let error = s
+                .import_artwork(|| Ok(Some(format!("../../examples/{name}").into())), bmp)
+                .unwrap_err();
+            assert_eq!(error, format!("Choose a regular .{ext} file"));
+            assert!(s.source == original && s.undo.is_empty());
+        }
+        s.restore(true).unwrap();
+        assert_eq!(s.source.objects.len(), 8);
+    }
+
     #[test]
     fn svg_transaction_preserves_controller_and_history() {
         let mut s =

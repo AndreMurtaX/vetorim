@@ -1,0 +1,36 @@
+visible themeList false
+visible windList false
+visible iceRow false
+press up
+click 130 360
+counter themeChanges 0
+click 130 160
+visible sunRow true
+visible iceRow true
+press right
+visible highRow true
+press up
+visible themeList false
+visible windList true
+counter themeChanges 1
+press up
+counter themeChanges 1
+press down
+visible highRow false
+counter windChanges 1
+press left
+click 130 270
+visible themeList false
+counter themeChanges 2
+click 490 160
+click 490 280
+counter windChanges 2
+press left
+press left
+visible themeList false
+press right
+restart
+visible windList false
+visible themeList false
+counter themeChanges 0
+counter windChanges 0

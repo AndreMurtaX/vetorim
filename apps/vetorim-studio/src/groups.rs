@@ -51,6 +51,8 @@ impl Studio {
         }
         let index = next.objects.len();
         next.objects.push(Object {
+            video_frame_ms: None,
+            pcm8: Vec::new(),
             id: id.clone(),
             parent,
             shape: Shape::Group,

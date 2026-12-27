@@ -9,6 +9,7 @@ from pathlib import Path
 import shutil
 import subprocess
 import tempfile
+import wave
 
 from clean import ROOT, execute
 import web
@@ -66,8 +67,22 @@ def compare_report(path, current):
     for item, fresh in zip(report["results"], current):
         if item["sha256"] != fresh["sha256"]:
             raise RuntimeError("Different export or test for " + fresh["case"])
-    print("Report matches six fresh exports and 92 expected assertions. Browser was not rerun.")
-    print(report["utc"], report["executable"], report["version"], report["results"][0]["agent"])
+    return report["utc"], report["executable"], report["version"], report["results"][0]["agent"]
+
+
+def compare_reports(paths, current):
+    if not paths:
+        raise ValueError("Specify at least one VS67 report")
+    summaries = []
+    for path in paths:
+        try:
+            summaries.append((path, compare_report(path, current)))
+        except (OSError, ValueError, RuntimeError, KeyError, TypeError, IndexError) as error:
+            raise RuntimeError(f"Cannot verify {path}: {error}") from error
+    for path, identity in summaries:
+        print(path, *identity)
+    print("All supplied reports match six fresh exports and 92 expected assertions each. "
+          "No browser was rerun.")
 
 
 def write_report(folder, browser, results, version):
@@ -78,6 +93,7 @@ def write_report(folder, browser, results, version):
                                      encoding="utf-8", delete=False) as out:
         json.dump(report, out, indent=2)
     print("Browser evidence:", out.name)
+    return Path(out.name)
 
 
 def check_browser(browser, results, site, rows, count, label):
@@ -104,11 +120,11 @@ def check_browser(browser, results, site, rows, count, label):
     print(f"{label}: {count} real browser assertions passed", flush=True)
 
 
-def check(work, browser=None, compare=False):
+def check(work, browser=None, compare=False, binary_dir=ROOT / "target/debug"):
     results = [] if browser or compare else None
     suffix = ".exe" if os.name == "nt" else ""
     studio, cli, player = [
-        Path(shutil.copy2(ROOT / "target/debug" / ("vetorim-" + name + suffix), work))
+        Path(shutil.copy2(binary_dir / ("vetorim-" + name + suffix), work))
         for name in ("studio", "cli", "player")
     ]
     node = shutil.which("node")
@@ -287,6 +303,276 @@ def check(work, browser=None, compare=False):
     revised = samples.read_text().replace("520 240 FFFFFF","360 240 FFFFFF").replace("480 300 FFFFFF","360 300 FFFFFF")
     web.check_node(Path(node), turned_release / "Web", web.replay_rows(revised), 11, pixels=True)
     print("Rotor rotation keys preserved, 20 input assertions and 11 simulated pixel samples passed")
+    drawing = ROOT / "examples/overlays.json"
+    controller = drawing.with_suffix(".vts")
+    project = work / "overlays.vproj"
+    release = work / "overlays-release"
+    execute(work, cli, "check", drawing, "--script", controller)
+    execute(work, studio, "--project", drawing, controller, project)
+    execute(work, cli, "export", project, release)
+    replay = drawing.with_suffix(".replay")
+    assert execute(work, player, "--replay", release / "project.vplay", replay).strip() == "Replay passed: 20 assertions"
+    web.check_node(Path(node), release / "Web", web.replay_rows(replay.read_text()), 20)
+    samples = drawing.with_name("overlays-pixels.replay")
+    web.check_node(Path(node), release / "Web", web.replay_rows(samples.read_text()), 8, pixels=True)
+    print("Overlay checkboxes passed 20 behavior and 8 simulated pixel assertions")
+    drawing = ROOT / "examples/presets.json"
+    controller = drawing.with_suffix(".vts")
+    project = work / "presets.vproj"
+    release = work / "presets-release"
+    execute(work, cli, "check", drawing, "--script", controller)
+    execute(work, studio, "--project", drawing, controller, project)
+    execute(work, cli, "export", project, release)
+    replay = drawing.with_suffix(".replay")
+    assert execute(work, player, "--replay", release / "project.vplay", replay).strip() == "Replay passed: 22 assertions"
+    web.check_node(Path(node), release / "Web", web.replay_rows(replay.read_text()), 22)
+    samples = drawing.with_name("presets-pixels.replay")
+    web.check_node(Path(node), release / "Web", web.replay_rows(samples.read_text()), 10, pixels=True)
+    print("Preset radio groups passed 22 behavior and 10 simulated pixel assertions")
+    drawing = ROOT / "examples/weatherdesk.json"
+    controller = drawing.with_suffix(".vts")
+    project = work / "weatherdesk.vproj"
+    release = work / "weatherdesk-release"
+    execute(work, cli, "check", drawing, "--script", controller)
+    execute(work, studio, "--project", drawing, controller, project)
+    execute(work, cli, "export", project, release)
+    replay = drawing.with_suffix(".replay")
+    assert execute(work, player, "--replay", release / "project.vplay", replay).strip() == "Replay passed: 21 assertions"
+    web.check_node(Path(node), release / "Web", web.replay_rows(replay.read_text()), 21)
+    samples = drawing.with_name("weatherdesk-pixels.replay")
+    web.check_node(Path(node), release / "Web", web.replay_rows(samples.read_text()), 11, pixels=True)
+    print("Weather Desk combo boxes passed 21 behavior and 11 simulated pixel assertions")
+    drawing = ROOT / "examples/mixer.json"
+    controller = drawing.with_suffix(".vts")
+    project = work / "mixer.vproj"
+    release = work / "mixer-release"
+    execute(work, cli, "check", drawing, "--script", controller)
+    execute(work, studio, "--project", drawing, controller, project)
+    execute(work, cli, "export", project, release)
+    replay = drawing.with_suffix(".replay")
+    assert execute(work, player, "--replay", release / "project.vplay", replay).strip() == "Replay passed: 19 assertions"
+    held = """
+{
+    const pointer = (type,x) => canvas.dispatchEvent(new MouseEvent(type,{button:0,clientX:x,clientY:170}));
+    const lock = () => window.dispatchEvent(new KeyboardEvent("keydown",{key:"ArrowLeft",code:"ArrowLeft"}));
+    pointer("pointerdown",450);
+    lock();
+    pointer("pointermove",500);
+    lock();
+    pointer("pointermove",700);
+    if (counters.get("pace") !== 50 || sliderDrag !== null) throw Error("Disabled slider retained capture");
+    pointer("pointerup",700);
+    pointer("click",700);
+}
+"""
+    web.check_node(Path(node), release / "Web", web.replay_rows(replay.read_text()), 19, override=held)
+    samples = drawing.with_name("mixer-pixels.replay")
+    web.check_node(Path(node), release / "Web", web.replay_rows(samples.read_text()), 10, pixels=True)
+    print("Mixer sliders passed 19 behavior and 10 simulated pixel assertions")
+    drawing = ROOT / "examples/manifest.json"
+    controller = drawing.with_suffix(".vts")
+    project = work / "manifest.vproj"
+    release = work / "manifest-release"
+    execute(work, cli, "check", drawing, "--script", controller)
+    execute(work, studio, "--project", drawing, controller, project)
+    execute(work, cli, "export", project, release)
+    replay = drawing.with_suffix(".replay")
+    assert execute(work, player, "--replay", release / "project.vplay", replay).strip() == "Replay passed: 15 assertions"
+    focus = """
+{
+    clickStage(195,170);
+    if (focusedInput !== "pilot") throw Error("Missing initial focus");
+    execute({op:"disable",target:"pilot",then:[{op:"enable",target:"pilot"}]},false);
+    if (focusedInput !== null) throw Error("Re-enabling restored focus");
+}
+"""
+    web.check_node(Path(node), release / "Web", web.replay_rows(replay.read_text()), 15, override=focus)
+    samples = drawing.with_name("manifest-pixels.replay")
+    web.check_node(Path(node), release / "Web", web.replay_rows(samples.read_text()), 10, pixels=True)
+    print("Manifest text inputs passed 15 behavior and 10 simulated pixel assertions")
+    drawing = ROOT / "examples/lagoon.json"
+    imported = work / "imported.json"
+    bmp = work / "tile.bmp"
+    bmp.write_bytes(drawing.with_suffix(".bmp").read_bytes())
+    source = drawing.with_name("shore.json")
+    execute(work, studio, "--import-bmp", source, bmp, imported)
+    assert json.loads(imported.read_text()) == json.loads(drawing.read_text())
+    saved = imported.read_bytes()
+    execute(work, studio, "--import-bmp", source, bmp, imported, expected=1)
+    assert imported.read_bytes() == saved
+    for kind, sample in (("bmp", bmp), ("svg", drawing.with_name("capsule.svg"))):
+        wrong = work / f"{kind}.txt"
+        wrong.write_bytes(sample.read_bytes())
+        output = work / f"wrong-{kind}.json"
+        execute(work, studio, f"--import-{kind}", source, wrong, output, expected=1)
+        assert not output.exists()
+    bmp.write_bytes(b"BM")
+    execute(work, studio, "--import-bmp", source, bmp, work / "bad-image.json", expected=1)
+    assert not (work / "bad-image.json").exists()
+    controller = drawing.with_suffix(".vts")
+    project = work / "lagoon.vproj"
+    release = work / "lagoon-release"
+    execute(work, cli, "check", imported, "--script", controller)
+    execute(work, studio, "--project", imported, controller, project)
+    execute(work, cli, "export", project, release)
+    replay = drawing.with_suffix(".replay")
+    assert execute(work, player, "--replay", release / "project.vplay", replay).strip() == "Replay passed: 10 assertions"
+    web.check_node(Path(node), release / "Web", web.replay_rows(replay.read_text()), 10)
+    samples = drawing.with_name("lagoon-pixels.replay")
+    web.check_node(Path(node), release / "Web", web.replay_rows(samples.read_text()), 11, pixels=True)
+    print("Lagoon image passed 10 behavior and 11 simulated pixel assertions")
+    drawing = ROOT / "examples/airlock.json"
+    controller = drawing.with_suffix(".vts")
+    original = json.loads(drawing.read_text())
+    dry = json.loads(drawing.read_text())
+    samples = dry["objects"][1].pop("pcm8")
+    silent = work / "dry.json"
+    silent.write_text(json.dumps(dry))
+    wav = work / "vent.wav"
+    attached = work / "attached.json"
+    with wave.open(str(wav), "wb") as output:
+        output.setparams((1, 1, 8000, 0, "NONE", "not compressed"))
+        output.writeframes(bytes(samples))
+    execute(work, studio, "--attach-wav", silent, "vent", wav, attached)
+    assert json.loads(attached.read_text()) == original
+    execute(work, studio, "--attach-wav", silent, "vent", wav, attached, expected=1)
+    assert json.loads(attached.read_text()) == original
+    wav.write_bytes(b"RIFF")
+    execute(work, studio, "--attach-wav", silent, "vent", wav, work / "bad-wave.json", expected=1)
+    assert not (work / "bad-wave.json").exists()
+    project = work / "airlock.vproj"
+    release = work / "airlock-release"
+    execute(work, cli, "check", attached, "--script", controller)
+    execute(work, studio, "--project", attached, controller, project)
+    execute(work, cli, "export", project, release)
+    assert json.loads((release / "project.vplay").read_text())["objects"][1]["pcm8"] == samples
+    probe = """
+const emitted = [];
+window.AudioContext = class {
+    createBuffer(channels, count, rate) {
+        if (channels !== 1 || rate !== 8000) throw Error("Wrong audio format");
+        const data = new Float32Array(count);
+        return {getChannelData: () => data};
+    }
+    createBufferSource() {
+        return {
+            connect(){}, disconnect(){},
+            start(){emitted.push(Array.from(this.buffer.getChannelData(0), x=>x*128+128))},
+            stop(){emitted.push("stop")}
+        };
+    }
+};
+clickStage(285,260);
+clickStage(285,260);
+clickStage(610,260);
+clickStage(285,260);
+restart();
+const expectedPCM = PCM_BYTES;
+if (JSON.stringify(emitted) !== JSON.stringify([expectedPCM,"stop",expectedPCM,"stop",expectedPCM,"stop"]))
+    throw Error("Audio mismatch");
+""".replace("PCM_BYTES", json.dumps(samples))
+    web.check_node(Path(node), release / "Web", [], 0, override=probe)
+    replay = drawing.with_suffix(".replay")
+    assert execute(work, player, "--replay", release / "project.vplay", replay).strip() == "Replay passed: 7 assertions"
+    web.check_node(Path(node), release / "Web", web.replay_rows(replay.read_text()), 7)
+    samples = drawing.with_name("airlock-pixels.replay")
+    web.check_node(Path(node), release / "Web", web.replay_rows(samples.read_text()), 6, pixels=True)
+    print("Airlock audio passed 7 behavior and 6 simulated pixel assertions")
+    drawing = ROOT / "examples/scanline.json"
+    controller = drawing.with_suffix(".vts")
+    source = drawing.with_name("signal-base.json")
+    frames = [work / f"signal-{n}.bmp" for n in range(1, 4)]
+    for frame in frames:
+        frame.write_bytes(drawing.with_name(frame.name).read_bytes())
+    imported = work / "video.json"
+    execute(work, studio, "--import-video", source, imported, "200", *frames)
+    assert json.loads(imported.read_text()) == json.loads(drawing.read_text())
+    saved = imported.read_bytes()
+    execute(work, studio, "--import-video", source, imported, "200", *reversed(frames), expected=1)
+    assert imported.read_bytes() == saved
+    mismatch = work / "different.bmp"
+    # Same width, one fewer row. Update file length, height and image size.
+    smaller = bytearray(frames[0].read_bytes()[:-28])
+    for offset, value in [(2, len(smaller)), (22, 8), (34, len(smaller) - 54)]:
+        smaller[offset:offset+4] = value.to_bytes(4, "little")
+    mismatch.write_bytes(smaller)
+    execute(work, studio, "--import-bmp", source, mismatch, work / "valid-smaller.json")
+    for delay, sequence in [("19", frames), ("60001", frames), ("200", frames[:1]),
+                            ("200", frames + [mismatch]), ("200", frames * 7)]:
+        execute(work, studio, "--import-video", source, work / "bad-video.json",
+                delay, *sequence, expected=1)
+        assert not (work / "bad-video.json").exists()
+    for frame in frames:
+        frame.write_bytes(b"BM")
+    execute(work, studio, "--import-video", source, work / "bad-video.json",
+            "200", *frames, expected=1)
+    assert not (work / "bad-video.json").exists()
+    project = work / "scanline.vproj"
+    release = work / "scanline-release"
+    execute(work, cli, "check", imported, "--script", controller)
+    execute(work, studio, "--project", imported, controller, project)
+    execute(work, cli, "export", project, release)
+    replay = drawing.with_suffix(".replay")
+    assert execute(work, player, "--replay", release / "project.vplay", replay).strip() == "Replay passed: 19 assertions"
+    web.check_node(Path(node), release / "Web", web.replay_rows(replay.read_text()), 19)
+    boundary = """
+let videoNow = 0;
+Object.defineProperty(performance, "now", {configurable:true, value: () => videoNow});
+restart();
+videoNow = 200;
+window.dispatchEvent(new KeyboardEvent("keydown", {key:"ArrowRight"}));
+if (!world(byId.get("video1Frame1")).visible) throw Error("Early playback");
+videoNow = 399;
+sync();
+videoNow++;
+window.dispatchEvent(new KeyboardEvent("keydown", {key:"ArrowLeft"}));
+videoNow += 200;
+sync();
+if (!world(byId.get("video1Frame2")).visible) throw Error("Wrong pause boundary");
+"""
+    web.check_node(Path(node), release / "Web", [], 0, override=boundary)
+    samples = drawing.with_name("scanline-pixels.replay")
+    web.check_node(Path(node), release / "Web", web.replay_rows(samples.read_text()), 10, pixels=True)
+    print("Scanline video passed 19 behavior and 10 simulated pixel assertions")
+    drawing = ROOT / "examples/switchboard.json"
+    controller = drawing.with_suffix(".vts")
+    project = work / "switchboard.vproj"
+    release = work / "switchboard-release"
+    execute(work, cli, "check", drawing, "--script", controller)
+    execute(work, studio, "--project", drawing, controller, project)
+    execute(work, cli, "export", project, release)
+    replay = drawing.with_suffix(".replay")
+    assert execute(work, player, "--replay", release / "project.vplay", replay).strip() == "Replay passed: 9 assertions"
+    web.check_node(Path(node), release / "Web", web.replay_rows(replay.read_text()), 9)
+    samples = drawing.with_name("switchboard-pixels.replay")
+    web.check_node(Path(node), release / "Web", web.replay_rows(samples.read_text()), 9, pixels=True)
+    print("Switchboard labels passed 9 behavior and 9 simulated pixel assertions")
+    drawing = ROOT / "examples/outpost.json"
+    controller = drawing.with_suffix(".vts")
+    project = work / "outpost.vproj"
+    release = work / "outpost-release"
+    execute(work, cli, "check", drawing, "--script", controller)
+    execute(work, studio, "--project", drawing, controller, project)
+    execute(work, cli, "export", project, release)
+    replay = drawing.with_suffix(".replay")
+    assert execute(work, player, "--replay", release / "project.vplay", replay).strip() == "Replay passed: 26 assertions"
+    web.check_node(Path(node), release / "Web", web.replay_rows(replay.read_text()), 26)
+    samples = drawing.with_name("outpost-pixels.replay")
+    web.check_node(Path(node), release / "Web", web.replay_rows(samples.read_text()), 10, pixels=True)
+    print("Outpost named scenes passed 26 behavior and 10 simulated pixel assertions")
+    drawing = ROOT / "examples/duplex.json"
+    controller = drawing.with_suffix(".vts")
+    project = work / "duplex.vproj"
+    release = work / "duplex-release"
+    execute(work, cli, "check", drawing, "--script", controller)
+    execute(work, studio, "--project", drawing, controller, project)
+    execute(work, cli, "export", project, release)
+    replay = drawing.with_suffix(".replay")
+    assert execute(work, player, "--replay", release / "project.vplay", replay).strip() == "Replay passed: 21 assertions"
+    web.check_node(Path(node), release / "Web", web.replay_rows(replay.read_text()), 21)
+    samples = drawing.with_name("duplex-pixels.replay")
+    web.check_node(Path(node), release / "Web", web.replay_rows(samples.read_text()), 10, pixels=True)
+    print("Duplex independent groups passed 21 behavior and 10 simulated pixel assertions")
     drawing = ROOT / "examples/swell.json"
     controller = drawing.with_suffix(".vts")
     project = work / "swell.vproj"
@@ -387,7 +673,7 @@ def check(work, browser=None, compare=False):
     colors = web.replay_rows("pixel 550 150 2828F0\npixel 450 250 7828F0\npixel 140 250 900000\n")
     web.check_node(Path(node), edited_release / "Web", colors, 3, pixels=True)
     print("Prism gradients and edited export passed, including three edited Canvas samples")
-    for script, count in [("inventory", 9), ("fractional", 8), ("carousel", 16), ("odometer", 13), ("steps", 12), ("vector-step", 11), ("stride", 20), ("palette-steps", 17), ("trail", 28), ("undo-steps", 27), ("acceleration", 27), ("speed-limit", 22), ("sun-clock", 30), ("shuttle", 20), ("launch-state", 19), ("local-steps", 20), ("scaled-steps", 19), ("path-sum", 19), ("local-position", 19), ("fade", 14), ("pivot", 22), ("twin-drift", 23), ("flight-crew", 20)]:
+    for script, count in [("inventory", 9), ("fractional", 8), ("carousel", 16), ("odometer", 13), ("steps", 12), ("vector-step", 11), ("stride", 20), ("palette-steps", 17), ("trail", 28), ("undo-steps", 27), ("acceleration", 27), ("speed-limit", 22), ("daybreak", 22), ("sun-clock", 30), ("shuttle", 20), ("launch-state", 19), ("local-steps", 20), ("scaled-steps", 19), ("path-sum", 19), ("local-position", 19), ("fade", 14), ("pivot", 22), ("twin-drift", 23), ("flight-crew", 20)]:
         original = (ROOT / "examples/flight.json").read_bytes()
         project = work / (script + ".vproj")
         source = ROOT / "examples" / (script + ".vts")
@@ -401,6 +687,11 @@ def check(work, browser=None, compare=False):
         assert result.strip() == f"Replay passed: {count} assertions", result
         web.check_node(Path(node), release / "Web", web.replay_rows(replay.read_text()), count)
         assert (ROOT / "examples/flight.json").read_bytes() == original
+        if script == "daybreak":
+            compiled = json.loads((release / "project.vplay").read_bytes())
+            labels = {o["id"]: o["code"]["frame_label"] for o in compiled["objects"] if "frame_label" in o.get("code", {})}
+            assert labels == {"sun": "Sunrise", "peak0": "Record", "hill0": "Dusk"}
+            assert all(label in (release / "Web/player.js").read_text(encoding="utf-8") for label in labels.values())
         if script == "pivot":
             samples = ROOT / "examples/pivot-pixels.replay"
             web.check_node(Path(node), release / "Web", web.replay_rows(samples.read_text()), 6, pixels=True)
@@ -813,7 +1104,8 @@ def check(work, browser=None, compare=False):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     mode = parser.add_mutually_exclusive_group()
-    mode.add_argument("--verify-report", type=Path, help="Compare a VS67 result against fresh exports")
+    mode.add_argument("--verify-report", type=Path, action="append",
+                      help="Compare a VS67 result against fresh exports. Repeat for additional files.")
     mode.add_argument("--browser", type=Path, help="Run a local Chromium executable on fresh exports")
     args = parser.parse_args()
     if args.browser:
@@ -823,7 +1115,7 @@ if __name__ == "__main__":
     with tempfile.TemporaryDirectory(prefix="Template check ") as tmp:
         results = check(Path(tmp).resolve(), args.browser, args.verify_report is not None)
     if args.verify_report:
-        compare_report(args.verify_report, results)
+        compare_reports(args.verify_report, results)
     if args.browser:
         if browser_version(args.browser) != version:
             raise RuntimeError("Browser changed during the suite")

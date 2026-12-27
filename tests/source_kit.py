@@ -12,23 +12,24 @@ import tempfile
 import zipfile
 
 from activity import activity
-from clean import ROOT, inventory
+from clean import ROOT, build_parent, inventory
 from preview import DATA
 
 
 def names():
     paths = set(inventory())
+    paths.update(("tests/browser_pair.py", "VerifyBrowsers.cmd", ".github/workflows/vs67.yml"))
     paths.update(("tests/gallery.html", "tests/web_host.js", "tests/web_report.js", "tests/web_report_test.cjs", "tests/test_web_report.py"))
     paths.update(("tests/FlightStudio.cmd", "tests/GridStudio.cmd", "tests/ScoreboardStudio.cmd", "tests/ControlsStudio.cmd"))
     paths.update(("AGENTS.md", "BrowserCheck.cmd", "README.md", "vetorim.md", ".gitignore", "Fireflies.cmd", "FlightStudio.cmd",
                   "StarlockStudio.cmd", "TidepostStudio.cmd", "Player.cmd", "Studio.cmd", "Status.cmd", "START.md"))
     paths.update(f"docs/{name}.md" for name in (
-        "architecture", "vetorim-script", "arquitetura", "continuidade", "development", "platforms",
+        "architecture", "workflows", "vetorim-script", "arquitetura", "continuidade", "development", "platforms",
         "author-kit", "author-kit-linux", "author-kit-macos"))
     paths.update(("docs/rag/guide.md", "docs/rag/search.py", "docs/rag/vetorim-v1.jsonl"))
     paths.update(f"tests/{name}.py" for name in (
         "activity", "test_activity", "bundle", "clean", "desktop", "graphics", "gallery", "check_gallery", "preview", "retrieval", "source_kit",
-        "status", "templates", "native", "test_native", "test_graphics", "test_source_kit", "validate", "verify", "web"))
+        "status", "templates", "ubuntu", "test_ubuntu", "workflows", "native", "test_native", "test_graphics", "test_source_kit", "validate", "verify", "web"))
     for extension, items in DATA.items():
         paths.update(f"examples/{item}.{extension}" for item in items.split())
     return sorted(paths)
@@ -92,7 +93,7 @@ def build(output, progress=lambda step: None, *, templates=False):
         raise ValueError("Choose a fresh .zip path")
     progress("Reading source inventory")
     payload, files = snapshot(ROOT)
-    with tempfile.TemporaryDirectory(prefix="vetorim-source-") as tmp:
+    with tempfile.TemporaryDirectory(prefix="vetorim-source-", dir=build_parent()) as tmp:
         directory = Path(tmp)
         progress("Verifying archive members")
         extract_checked(payload, files, directory)

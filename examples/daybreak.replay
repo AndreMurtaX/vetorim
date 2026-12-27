@@ -1,0 +1,34 @@
+click 740 110
+advance 999
+counter changes 0
+counter seen 0
+space
+advance 1000
+counter changes 0
+space
+advance 1
+counter changes 1
+counter seen 1
+counter ticks 1
+position sun 575 45
+advance 1000
+counter changes 1
+position sun 575 45
+advance 4000
+counter changes 2
+position sun 575 135
+advance 200
+counter changes 3
+position sun 525 135
+restart
+counter changes 0
+counter seen 0
+advance 6500
+counter ticks 5
+counter changes 3
+counter seen 1
+position sun 525 135
+advance 6500
+counter changes 3
+counter ticks 10
+position sun 525 135

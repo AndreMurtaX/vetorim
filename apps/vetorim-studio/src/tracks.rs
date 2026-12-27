@@ -240,7 +240,7 @@ mod tests {
         assert_eq!(step_key(m, 0, true), 3_596_400);
         assert_eq!(step_key(m, 1, false), 3600);
     }
-    #[cfg(any(windows, target_os = "linux"))]
+    #[cfg(any(windows, target_os = "linux", target_os = "macos"))]
     #[test]
     #[ignore = "requires a graphics adapter"]
     fn track_pixels() {

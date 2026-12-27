@@ -14,6 +14,8 @@ from activity import TASKS, TARGET, activity
 from clean import ROOT
 import graphics
 import source_kit
+import preview
+import tempfile
 
 EXPECTED = dict(Fireflies=14, Balloon=10, Orbit=9, Duet=8, catch=5, signal=4, Restart=3,
                 Detour=4, Tempo=6, Reroute=5, Flyby=6, Rewind=10, Pace=10, Beacon=6,
@@ -112,12 +114,16 @@ def quick_tests(text, system):
 def graphics_results(text, checks, host):
     if "host: " + host not in text.splitlines() or "Native graphics checks passed." not in text:
         raise RuntimeError("Missing native graphics verdict")
+    if host.endswith("-apple-darwin"):
+        graphics.verify_appkit(text)
     evidence = {}
     for package, _, required, prefix in checks:
-        graphics.verify(text, required, prefix)
+        metal = host.endswith("-apple-darwin")
+        graphics.verify(text, required, prefix, metal)
+        backend = "(Metal)" if metal else "(Vulkan|Dx12)"
         # Keep only device type and backend, never the free-form driver name.
         devices = set(re.findall("^" + re.escape(prefix) +
-                                 r" .+ (DiscreteGpu|IntegratedGpu|VirtualGpu|Cpu|Other) (Vulkan|Dx12)$", text, re.M))
+                                 r" .+ (DiscreteGpu|IntegratedGpu|VirtualGpu|Cpu|Other) " + backend + "$", text, re.M))
         if not devices:
             raise RuntimeError(f"Missing adapter type for {package}")
         evidence[package] = [dict(device=d, backend=b) for d, b in sorted(devices)]
@@ -140,10 +146,24 @@ def validate_path(output):
         raise ValueError("Choose a new .json output path")
 
 
-def verify(output, graphics_enabled, progress):
+def expected_kit():
+    return dict(launchers=sorted(preview.PIXELS), captures=sorted(preview.CAPTURES))
+
+
+def kit_results(text):
+    prefix = "Metal kit verified: "
+    records = [line[len(prefix):] for line in text.splitlines() if line.startswith(prefix)]
+    if len(records) != 1 or records[0] != json.dumps(expected_kit()):
+        raise RuntimeError("Missing or unexpected Metal kit evidence")
+    return json.loads(records[0])
+
+
+def verify(output, graphics_enabled, progress, mac_kit=False):
     validate_path(output)
     progress("Identifying native host")
     system = platform.system()
+    if mac_kit and (system != "Darwin" or not graphics_enabled):
+        raise RuntimeError("Mac kit checks require macOS and --graphics")
     compiler = run("rustc", "-vV")
     host = native_host(system, architecture(system), compiler, run("cargo", "-Vv"))
     release = re.findall(r"^release: ([0-9a-zA-Z.+-]+)$", compiler, re.M)
@@ -162,6 +182,13 @@ def verify(output, graphics_enabled, progress):
     if checks:
         progress("Checking native graphics")
         report["graphics"] = graphics_results(run(sys.executable, "-B", "tests/graphics.py"), checks, host)
+        if system == "Darwin":
+            report["hidden_appkit"] = list(graphics.APPKIT)
+    if mac_kit:
+        progress("Checking bundled Metal replays and captures")
+        with tempfile.TemporaryDirectory(prefix="vetorim-metal-") as tmp:
+            report["metal_kit"] = kit_results(run(sys.executable, "-B", "tests/preview.py",
+                                                  str(Path(tmp) / "kit"), "--graphics"))
     progress("Verifying source fingerprint")
     if fingerprint() != before:
         raise RuntimeError("Source inputs changed during validation. Run again.")
@@ -178,11 +205,12 @@ def verify(output, graphics_enabled, progress):
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output", type=Path)
-    parser.add_argument("--graphics", action="store_true", help="Require offscreen pixels and hidden windows")
+    parser.add_argument("--graphics", action="store_true", help="Require offscreen pixels and available hidden window checks")
+    parser.add_argument("--mac-kit", action="store_true", help="Also test a temporary Metal kit on macOS")
     args = parser.parse_args(argv)
     validate_path(args.output)
     with activity("native") as update:
-        result = verify(args.output, args.graphics, update)
+        result = verify(args.output, args.graphics, update, args.mac_kit)
     print(result["host"], result["quick_tests"], "tests,", sum(result["replays"].values()), "replay assertions")
 
 

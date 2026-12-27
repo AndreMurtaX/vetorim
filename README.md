@@ -1,8 +1,12 @@
 # Vetorim
 
+For an unattended Chrome and Edge test on Windows, see [browser verification](docs/vetorim-script.md#verify-edited-exports-in-a-browser). Double-click VerifyBrowsers.cmd for a local run. Status.cmd shows progress.
+
 Vetorim is a Rust development environment for creating interactive vector animations and 2D games. Draw a scene in **Studio**, give objects motion and click actions, then export it for the standalone **Player**. The **CLI** validates projects and compiles them from the command line.
 
 **Windows x64 preview** · [Quick start](#quick-start) · [Studio controls](#studio-controls) · [Scene format](docs/rag/guide.md) · [Architecture](docs/architecture.md) · [Development log](docs/development.md)
+
+**[Try the five workflows](docs/workflows.md)** in the current workspace. Start with typed motion, then explore transforms, vector editing, timelines, controls and media. The guide includes a reproducible Studio project and export commands.
 
 **Group layers** in VS104 Design. Select a layer, press **Shift+M** and click another layer with the same parent. Alternatively, use Tab to focus a sibling and Space to mark it. Press Enter to group or Esc to cancel. The selected group can now move as one object. Use **Shift+U** to dissolve a neutral group. The Windows Edit menu offers both commands.
 
@@ -133,9 +137,9 @@ See [START.md](START.md) for testing an extracted copy on Windows, Debian, Ubunt
 
 Run `python -B tests/preview.py target/AuthorKit` with a populated Cargo cache to create a new local debug preview. Use a fresh destination each time. Open START.md in that folder for [the walkthrough](docs/author-kit.md). The kit includes Studio, CLI, Player, 20 standalone launchers, 20 SVG images and an offline gallery at index.html with 13 playable projects, offline retrieval examples and a language guide. Rush, Pace, Skiff, Fleet, Trio, Crosswind and Tandem use editable scenes. The 13 scripted projects include editable .vproj folders, separate controllers and offline web pages. These are Airmail, Boarding, Bonus, Capacity, Controls, Dispatch, Flight, Hold, Scoreboard, Starlock, Sunvault, Tickets and Tidepost. The Python script exercises all 20 projects without opening windows. Add `--graphics` to check stage colors using the copied launchers. See [desktop verification](docs/platforms.md). This is a local development build.
 
-On macOS, the experimental [command-line kit](docs/author-kit-macos.md) supports testing recipes, logical replays and SVG output without a window. The VS114 source passed 374 native Rust tests and 268 replay assertions on Apple Silicon. The packaged kit and graphical interaction remain unverified. See the [build instructions](docs/platforms.md).
+On macOS, the experimental [command-line kit](docs/author-kit-macos.md) supports testing recipes, logical replays and SVG output without a window. The VS135 source passed 402 native Rust tests, 268 replay assertions, Metal pixel checks and hidden AppKit windows for Player and Studio on Apple Silicon. Use --graphics with the Mac kit builder to test all 20 launchers and both bitmap captures. On an Apple M1, the VS138 Metal kit passed all 20 launchers and both captures. The maintainer confirmed mouse and keyboard input and window closure in the Controls Player. Visible Studio interaction remains unverified. See the [build instructions](docs/platforms.md).
 
-On x86-64 Debian or Ubuntu with the native GNU toolchain and cached dependencies, try `python3 -B tests/preview.py target/LinuxKit`. See [the experimental Linux guide](docs/author-kit-linux.md). Native Linux verification remains pending.
+On x86-64 Debian or Ubuntu with the native GNU toolchain and cached dependencies, try `python3 -B tests/preview.py target/LinuxKit`. See [the experimental Linux guide](docs/author-kit-linux.md). VS132 passed 402 native Rust tests and 268 replay assertions on Ubuntu 26.04 x86-64. Linux kit and graphics checks remain pending.
 
 ## Inspect a scene without running it
 
@@ -468,3 +472,56 @@ Try this prompt with a coding agent.
 > Read the Vetorim v1 sections on shapes, motion and clicks. Make a circle travel across the stage and add a button that pauses it. Save a new JSON file, validate it with vetorim-cli check and compile a fresh .vplay. Report the output paths, expected behavior and checks performed.
 
 Read [AGENTS.md](AGENTS.md) before contributing. All repository content, including comments and project records, uses English.
+
+## Outpost scene switching
+
+Run `vetorim-studio examples/outpost.json --script examples/outpost.vts` and press Space. Switch landscapes with Left and Right. Watch the moon resume its motion when you return. The [controller](examples/outpost.vts) keeps the navigation buttons outside both [scene groups](docs/vetorim-script.md#switching-scenes-with-scenegroup).
+
+## Switchboard labels
+
+Run `vetorim-studio examples/switchboard.json --script examples/switchboard.vts` and press Space. Right switches the power display on and Left switches it off. Click the amber power glyph or the green status lettering to do the same. See [Label](docs/vetorim-script.md#label) for supported characters.
+
+## Overlay settings
+
+Run `vetorim-studio examples/overlays.json --script examples/overlays.vts` and press Space. Toggle Grid and Guides with Left and Right or click their boxes. Down locks or unlocks Grid. See [CheckBox](docs/vetorim-script.md#checkbox) for the reusable script pattern.
+
+## Radio presets
+
+Run `vetorim-studio examples/presets.json --script examples/presets.vts` and press Space. Left and Right choose the pace. Up and Down choose the sky. Click Lock Fast to disable the Fast option. See [RadioButton](docs/vetorim-script.md#radiobutton) for grouping and selection.
+
+## Weather Desk
+
+Run `vetorim-studio examples/weatherdesk.json --script examples/weatherdesk.vts` and press Space. Open Theme or Wind and click an option. Try Left followed by Up for Ice and Right followed by Down for High. See [ComboBox](docs/vetorim-script.md#combobox) for the drawing hierarchy and handlers.
+
+## Mixer sliders
+
+Run `vetorim-studio examples/mixer.json --script examples/mixer.vts` and press Space. Click or drag either track. Left locks or unlocks Speed and Right sets Speed to 25 percent. See [Slider](docs/vetorim-script.md#slider) for typed values and drag behavior.
+
+## Manifest text entry
+
+Run `vetorim-studio examples/manifest.json --script examples/manifest.vts` and press Space. Click Pilot, type R S with a space and press Enter. Enter a crew code and watch the confirmation count. See [TextInput](docs/vetorim-script.md#textinput) for editing and submission.
+
+## Lagoon pixel art
+
+Run `vetorim-studio examples/lagoon.json --script examples/lagoon.vts` and press Space. Click the sunset or press Right to move the tile out of its frame and back.
+
+To recreate the drawing on Windows, open `examples/shore.json`, choose **Import BMP...** in Design and select `examples/lagoon.bmp`. Undo removes the entire import. The portable command is `vetorim-studio --import-bmp examples/shore.json examples/lagoon.bmp new.json`. Choose an unused output path. Save or export the result without distributing the original BMP.
+
+## Airlock sound effect
+
+Run `vetorim-studio examples/airlock.json --script examples/airlock.vts` and press Space. Click Vent or press Right for a short air hiss. Click Stop or press Left to cut it off. The display shows the last command. Audio output is available in the Windows desktop hosts and Web Audio export. Device playback depends on local audio and browser permissions.
+
+Use `vetorim-studio --attach-wav examples/airlock.json vent effect.wav custom.json` with your own canonical PCM WAVE file. Choose a new drawing name. Use mono unsigned 8-bit samples at 8000 Hz, up to one second. See [Audio](docs/vetorim-script.md#audio).
+
+## Scanline video
+
+Run `vetorim-studio examples/scanline.json --script examples/scanline.vts` and press Space. Click the center tile or press Right to play. Click Pause or press Left to hold the current frame. Click Reset or press Down to return to the first frame and stop.
+
+Rebuild the silent clip from three bitmaps with an unused output name.
+
+```text
+vetorim-studio --import-video examples/signal-base.json clip.json 200 examples/signal-1.bmp examples/signal-2.bmp examples/signal-3.bmp
+vetorim-cli check clip.json --script examples/scanline.vts
+```
+
+The duration is in milliseconds per frame. Use 2 to 64 equal-sized 24-bit BMPs. Keep the result within 512 objects. Each horizontal color run is a rectangle. See [Video](docs/vetorim-script.md#video) for timing and format limits.

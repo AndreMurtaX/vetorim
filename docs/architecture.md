@@ -192,7 +192,7 @@ A v1 program retains the original op and target fields for the first command. An
 
 ## Local desktop bundles
 
-The optional authoring kit for Windows x64 MSVC, experimental GNU/Linux x86-64 and experimental command-line macOS checks the compiler host against the running platform. It builds explicitly for that host and reads binaries only from its target-specific debug directory. It selects the matching startup guide and native launcher filename. It assembles all three debug executables, editable examples and local retrieval material using an explicit inventory. Its fifteen launchers remain independent Player bundles. Eight include editable controller projects and offline web exports. On macOS the Python process architecture must match the Rust host. Apple Silicon and Intel use separate native builds. Replay, recipes and static gallery export are available for testing without Metal. Interactive playback and pixel checks remain pending. The authoring kit is a local verification artifact. Distribution and release packaging remain separate decisions.
+The optional authoring kit for Windows x64 MSVC, experimental GNU/Linux x86-64 and experimental command-line macOS checks the compiler host against the running platform. It builds explicitly for that host and reads binaries only from its target-specific debug directory. It selects the matching startup guide and native launcher filename. It assembles all three debug executables, editable examples and local retrieval material using an explicit inventory. Its twenty launchers remain independent Player bundles. Thirteen include editable controller projects and offline web exports. On macOS the Python process architecture must match the Rust host. Apple Silicon and Intel use separate native builds. Replay, recipes and static gallery export are available for testing without Metal. VS133 adds source-level Metal pixel checks. VS134 adds a main-thread AppKit host through objc2. It copies top-down BGRA stage readback to an AppKit-owned RGBA bitmap, composing editor guides separately. This keeps captures independent of UI drawing and incurs a CPU copy for changed frames. Presentation does not use a Metal swap chain. VS135 checks hidden windows in separate main-thread processes. Both hidden checks and Metal pixels passed on Apple Silicon. The maintainer subsequently confirmed the visible Controls Player sequence requested in chat on Apple M1 with VS138. This manual result is separate from automated reports and does not cover visible Studio interaction. VS136 tests a disposable copy of the kit with the same native host and a hardware Metal diagnostic per launcher and capture. The metal_kit report field lists verified launcher and capture names. The separate graphics field records device and backend types for the source checks. The authoring kit is a local verification artifact. Distribution and release packaging remain separate decisions.
 
 The Player accepts a compiled .vplay and a new destination directory. It validates and serializes the scene before exclusive directory creation, then writes project.vplay and copies its own executable as Play.exe on Windows or Play on Linux and macOS. Both Unix hosts create the new binary with mode 0755 filtered by umask and checks the owner execute bit. The host filesystem must allow execution. Existing permissions remain unchanged. Only that executable name selects a neighboring project by default. Explicit scene arguments take precedence. Both interactive and single-argument replay modes use the same neighboring project lookup. The Player does not compile source scripts. Distribution does not add a workspace dependency. The folder is local, unsigned and specific to its host build.
 
@@ -282,7 +282,7 @@ Studio and Player use the same exclusive BMP writer in the render package. Studi
 
 ## Desktop test targets
 
-Focus on desktop first. Windows is the immediate implementation and test platform. The next native verification targets are macOS (Apple Silicon and Intel), Debian and Ubuntu. Defer mobile work until the maintainer reopens it. The local web exporter is described under W1. The Player accepts a bounded text replay using the same input and frame-update path as the desktop window. This keeps headless execution independent of window availability and adds no internal dependencies. Replay checks gameplay and stage positions by object ID. On Windows and experimental Linux Vulkan builds an optional pixel assertion renders the current frame through wgpu. Color checks share the readback until the next input or time command. The opt-in graphics runner checks required test names and adapter diagnostics. Visible window presentation requires separate testing. See the [native test matrix](platforms.md).
+Focus on desktop first. Windows is the immediate implementation and test platform. The next native verification targets are macOS (Apple Silicon and Intel), Debian and Ubuntu. Defer mobile work until the maintainer reopens it. The local web exporter is described under W1. The Player accepts a bounded text replay using the same input and frame-update path as the desktop window. This keeps headless execution independent of window availability and adds no internal dependencies. Replay checks gameplay and stage positions by object ID. On Windows, experimental Linux Vulkan and macOS Metal builds an optional pixel assertion renders the current frame through wgpu. Color checks share the readback until the next input or time command. The opt-in graphics runner checks required test names and adapter diagnostics. Visible window presentation requires separate testing. See the [native test matrix](platforms.md).
 
 ## Open questions
 
@@ -570,6 +570,12 @@ The Windows editor uses a native EDIT control with a per-window subclass for pai
 A .vcomp file is a version 1 source scene constrained to one self-contained hierarchy. Validate it independently before merging to reject accidental links to similarly named external objects. The root is detached at its design position and descendants retain local transforms. The destination retains its game settings and background. Global keys and external controllers stay in their owning project. Each insertion reserves a free prefix, includes the source index in generated IDs and remaps parent IDs and click targets. Names may be shortened to fit the 64-character ID limit. The root receives a staggered offset, constrained to the stage. Instances are independent source copies. A successful insertion is one Studio transaction. Source file creation is exclusive and there is no runtime dependency on the library folder.
 
 ### VS67 browser evidence for V06
+
+The pair explicitly builds for x86_64-pc-windows-msvc under the workspace target directory. Both collections and the comparison copy the tools from that target's debug directory. This prevents inherited Cargo output settings from silently selecting an older build.
+
+VS140 runs a locked offline Windows build, then independently attempts Chrome and Edge using the existing VS67 harness. The local activity lock prevents overlapping pair runs. Only paths returned by this invocation enter comparison. A successful single run is retained when its peer fails, but the pair fails. The public main workflow uses the standard Windows runner and a read-only repository token. It fetches locked dependencies before the offline build. Job logs retain evidence without a separate artifact upload. Hosted graphics availability and browser launch are unverified until a run completes.
+
+VS139 allows several explicit VS67 reports to share one freshly generated export set. Each report retains its own version and browser identity. A mismatch in any file prevents a batch verdict. Comparison reads saved evidence without launching browsers or counting distinct engines.
 
 The opt-in template check loads fresh exports with the project headless Chromium harness. The test page adds a deferred replay after the original player script. The exported index and player remain unchanged. Keep this check separate from the 27-project dashboard and from Node simulation. Only a complete browser run can produce the VS67 result file. An absent result leaves rendering unverified.
 
@@ -860,3 +866,75 @@ Studio opens a read-only design panel with Shift+X. Its separate engine samples 
 ## VS116 Track key navigation
 
 Studio derives the panel markers and keyboard stops from the same rational times. The time list includes zero, weighted destinations, local property keys and the shape midpoint. Round half up in milliseconds and clamp to the last available sample before the cycle restarts. Merge coincident times across tracks. The design inspector alone uses this ordering. The scene, Player and web formats are unchanged.
+
+## VS117 Group playback in Vetorim Script
+
+V07 adds playTree(), pauseTree() and resetTree() with group validation during scene linking, including alternate branches and loaded bytecode. Lowercase playtree, pausetree and resettree are dedicated bytecode instructions. Older readers reject them. The VM delegates transport to the host. After hierarchy validation the engine and web player index motion tracks by all enclosing groups, including a moving root itself. Each command visits only its group members and retains their independent periods. Empty groups are valid and have no effect. This provides local playback for copied component hierarchies without linking external files or introducing shared timelines. Ordinary MovieClip operations remain local to one track.
+
+## VS118 One-shot scene frame handlers
+
+V07 stores an optional positive at_frame on a program, mutually exclusive with every_ms. Both are timed listeners, excluded from click dispatch and key bindings. Validation caps the scene at eight total and frame numbers at 180000. Existing scenes omit the field. A frame corresponds to 20 ms elapsed. The engine and JavaScript dispatch in object order after moving the tracks. After 250 periodic ticks in a single advance, jump only to remaining one-shot boundaries within that advance. This costs at most eight extra iterations and preserves each crossing time. Restart reconstructs scene time without an additional fired flag. This is a scene clock independent of per-layer playback.
+
+## VS119 Named frame inspection
+
+An optional frame_label string identifies an at_frame program. Validation rejects duplicate labels across the scene, labels on ordinary listeners and malformed identifiers. The engine exposes labeled absolute times in paint order. Studio sorts by time with a separate stop per label in drawing order and wraps navigation in both directions before the deadline. A jump uses the existing restart and advance semantics including the catch-up cap. Page Up and Page Down keep their design behavior. Dedicated menu actions avoid layer edits outside preview. Both exports preserve labels. No new runtime branch is required.
+
+## VS120 Named scene groups
+
+V06 keeps a single drawing and a shared controller. The linker records ordered SceneGroup fields in optional compiled scene_groups metadata. Each must name a distinct top-level group. Source compilation rejects this metadata so inactive layers cannot change design indices. ActivateScene targets a declared group. Native and web playback cache ownership from the parent chain and gate effective visibility, input and track advancement. Activation preserves local flags, transforms and clocks. Restart selects the first declaration. Shared layers, timers, cues and variables remain global. This model keeps all scenes resident and preserves source paint order.
+
+## VS121 Scripted vector labels
+
+Keep the V06 drawing immutable. Label bindings require text shapes even if unused. The bytecode Label operation indexes a validated literal pool. Linking and playback validate both branches and include distinct target and replacement pairs in the geometry budget. The engine substitutes lettering through the shared shape resolver for rendering and hit testing. Web export stores reusable normalized spans per literal and rebuilds the target path on assignment. Restart restores original shapes. This bounds geometry without requiring a font or allowing arbitrary runtime strings.
+
+## VS122 Reusable CheckBox controls
+
+CheckBox binds a static button shape to a distinct passive mark using bindMark. The linker verifies that the mark is a later direct child and a leaf. The compiler maps checked conditions and writes to local mark visibility. Click handlers control state transitions, including through currentTarget. A checked initial state follows the V06 default for all visible shapes. This representation reuses event routing, restart and enabled state across hosts without adding another runtime state variable or changing the file format.
+
+## VS123 RadioButton groups
+
+The controller uses a self-referencing initial button to name each group. The linker records ordered mark IDs in optional compiled radio_groups metadata with the default first. The scene validator requires disjoint static controls with distinct passive children and rejects direct visibility writes to their marks. SelectChoice updates a whole group before refreshing inherited visibility. Reads use local visibility for consistency with CheckBox. Restart selects the first mark in each group. Source drawings keep all marks editable. Existing V06 scenes omit empty groups.
+
+## VS124 ComboBox selection
+
+Each typed ComboBox pairs a passive child caption with a child list group. The linker verifies ownership and requires both children to paint after the header. It records only the list IDs in optional compiled combo_lists. Both runtimes hide these groups on initialization and restart. Expanded reads and writes use local visibility. A choose call compiles to a validated constant Label assignment followed by hiding the list. Existing visibility inheritance suppresses hit testing and key activation on collapsed rows. V06 preserves authored paint order and permits independently open lists. The controller owns option values and application state.
+
+## VS125 Horizontal sliders
+
+V06 records optional pairs of static track and passive thumb IDs. Validation reserves thumb placement for Slider operations. ReadSlider targets a checked integer destination and SetSlider accepts 0 through 100. Pointer coordinates are mapped back to track space, centered on the thumb and rounded to a percentage of travel. Both hosts update the thumb before dispatching the click program. Native input follows the captured track until release. Web pointer events suppress the subsequent duplicate click. Programmatic writes never dispatch another handler. Restart clears capture, values and offsets.
+
+## VS126 Single-line TextInput
+
+TextInput binds a static rectangle to a passive child caption. Optional compiled text_inputs pairs route focus and Event.SUBMIT. A focused field consumes stage keys, stores up to 12 uppercase ASCII letters, digits or spaces, and supplies a String through ReadInput. Enter dispatches the program after focus release. The web exporter supplies normalized vector glyphs from the native font. The scene budget reserves worst-case drawing samples for twelve glyphs and one focus marker. Empty and focus markers remain separate from the input data. This small keyboard subset keeps V06 deterministic without a system font.
+
+## VS127 Editable Image groups
+
+Studio reads up to 12,342 bytes of 24-bit BMP and normalizes BGR, row padding and vertical orientation. It fits integer cells inside a centered 252-pixel square and coalesces adjacent equal colors horizontally. A single history entry owns the generated group and runs. The linker checks Image structure and leaves the existing scene, input routing, bytecode and V06 renderer unchanged. The trade-off is a shared 512-object limit and possible edge sampling artifacts on transformed rectangles. This path targets small opaque icons.
+
+## VS128 Embedded Audio cues
+
+The optional pcm8 array belongs to a display object and travels with copies, renames and exports. A static group can serve as an invisible sound source. Studio imports canonical 8 kHz mono unsigned 8-bit WAVE files. One second per cue and four seconds per scene cap JSON growth. Audio annotations are checked at link time and start/stop targets are validated again when loading compiled scenes. The VM emits host calls. The engine holds only the last command until drained. The Windows host constructs an in-memory WAVE, retains the allocation through asynchronous playback and stops before replacement or drop. V06 sends equivalent samples to a single Web Audio channel during drawing. Blocking and headless hosts can discard commands without affecting script state. There is no mixer or audio clock in the simulation. One-shot cues can finish during pause.
+
+## VS129 Video frame sequences
+
+An optional video_frame_ms field makes a group a looping, initially stopped video. Studio imports equal-sized BMP frames in argument order. It validates the complete scene before exclusive creation. Frames use the Image rectangle representation. Keeping the 512-object limit bounds data and makes this suitable for small icons. The compiler links Video controls separately from motion tracks. The VM forwards play, pause and reset to the host. Native and V06 hosts keep a local time modulo the clip period and mask other frame groups before inheriting visibility. The active frame changes at the exact boundary. Reset stops at zero. Inactive scenes freeze the video clock. These silent sequences require no codec or external files.
+
+## VS130 Workflow acceptance
+
+The [workflow guide](workflows.md) connects drawing and controller pairs to the same standalone and V06 exports. Run python -B tests/workflows.py for a fresh offline build and replay comparison in a temporary directory. The test uses the explicit source inventory and verifies input preservation. It complements Studio preview tests and Windows pixel sampling. No language or serialization changes are introduced by this check. Node simulates the browser host. VS67 tracks real-browser evidence independently.
+
+## VS131 Ubuntu host verification
+
+A Windows launcher streams the allowlisted source archive through an existing, host-verified SSH connection. The guest runs the native contract in a fresh private directory. The launcher validates the report against the local input fingerprint and replay inventory. Test results remain independent from optional Codex CLI commentary. The CLI operates in a separate empty working directory with a read-only sandbox. No application runtime dependency or new scene field is introduced. See [Ubuntu host instructions](platforms.md#ubuntu-vm-from-windows).
+
+## VS138 Controls input replay
+
+The portable check runs the same 21 mixed input assertions against a freshly generated starter, the saved program and its bundled launcher. It checks global pause isolation separately from script-controlled track pauses. This kit-only scenario leaves the native replay contract unchanged. It checks Player behavior below the window event layer.
+
+## VS137 Portable kit handoff
+
+The read-only Windows panel resolves one explicit approved kit marker in the development summary. It accepts legacy preview names and numbered VS directories with a 32-digit lowercase hexadecimal suffix. The suffix distinguishes builds and does not authenticate their contents. The panel never selects a newer directory by timestamp. The [Mac Controls checklist](author-kit-macos.md#visible-native-input) records visible input separately from offscreen and hidden window checks.
+
+## VS132 Parallel native checks
+
+An optional Apple Silicon SSH target shares the in-memory source snapshot with Ubuntu. Independent sessions verify each native host triple and fingerprint. Verified reports persist independently. The dashboard reports success only when every requested test host passes. Optional Codex analysis remains isolated on Ubuntu.

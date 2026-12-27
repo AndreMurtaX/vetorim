@@ -1,0 +1,31 @@
+name: Vetorim browser checks
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  browsers:
+    if: github.repository == 'AndreMurtaX/vetorim' && github.event.repository.private == false && github.ref == 'refs/heads/main'
+    runs-on: windows-2025
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Fetch locked dependencies
+        run: cargo fetch --locked --target x86_64-pc-windows-msvc
+      - name: Build and verify Chrome and Edge
+        run: python -B -u tests/browser_pair.py
+      - name: Record browser evidence in the job log
+        if: always()
+        shell: pwsh
+        run: |
+          if (Test-Path -LiteralPath target) {
+            Get-ChildItem -LiteralPath target -Filter 'VS67-*.json' -File | ForEach-Object {
+              Get-Content -LiteralPath $_.FullName -Raw
+            }
+          }

@@ -11,7 +11,7 @@ vetorim-compiler = { path = "../../crates/vetorim-compiler" }
 vetorim-engine = { path = "../../crates/vetorim-engine" }
 vetorim-render = { path = "../../crates/vetorim-render" }
 
-[target.'cfg(target_os = "linux")'.dependencies]
+[target.'cfg(any(target_os = "linux", target_os = "macos"))'.dependencies]
 libc = "0.2"
 
 [target.'cfg(windows)'.dev-dependencies]

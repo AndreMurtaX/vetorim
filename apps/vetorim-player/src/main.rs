@@ -14,6 +14,19 @@ fn default_scene() -> Result<Scene, String> {
 
 fn run() -> Result<(), String> {
     let mut args = std::env::args_os().skip(1).peekable();
+    #[cfg(target_os = "macos")]
+    if args.peek().is_some_and(|arg| arg == "--check-appkit") {
+        if args.count() != 1 {
+            return Err("Unexpected window check argument".into());
+        }
+        let mut engine = Engine::new(Scene::parse(include_bytes!(
+            "../../../examples/lake.vplay"
+        ))?)?;
+        let mut paused = false;
+        return vetorim_render::check_appkit(false, |inputs, ms| {
+            update(&mut engine, &mut paused, inputs, ms)
+        });
+    }
     #[cfg(any(windows, target_os = "linux", target_os = "macos"))]
     if args.peek().is_some_and(|s| s == "--bundle") {
         args.next();
@@ -80,8 +93,13 @@ fn run() -> Result<(), String> {
     };
     let mut engine = Engine::new(scene)?;
     let mut paused = false;
+    #[cfg(windows)]
+    let mut audio = vetorim_render::audio::Channel::default();
     vetorim_render::run("Vetorim Player", move |inputs, ms| {
-        update(&mut engine, &mut paused, inputs, ms)
+        let frame = update(&mut engine, &mut paused, inputs, ms);
+        #[cfg(windows)]
+        audio.submit(engine.take_sound());
+        frame
     })
 }
 fn update(engine: &mut Engine, paused: &mut bool, inputs: &[Input], ms: u64) -> Frame {
@@ -89,25 +107,29 @@ fn update(engine: &mut Engine, paused: &mut bool, inputs: &[Input], ms: u64) -> 
     if timed && !*paused {
         engine.advance(ms);
     }
+    let mut transport = false;
     for input in inputs {
         match input {
+            Input::Key(code) | Input::ShiftKey(code) if !*paused && engine.input_key(*code) => {}
+            Input::Arrow(_) if engine.editing_text() => {}
             Input::Down(p) if !*paused => engine.click(*p),
+            Input::Drag(p) if !*paused => engine.drag_slider(*p),
+            Input::Up => engine.release_slider(),
             Input::Arrow(key) if !*paused => engine.press(*key),
             Input::Key(82) => {
+                transport = true;
                 engine.restart();
                 *paused = false;
             }
-            Input::Key(32) if !engine.finished() => *paused = !*paused,
+            Input::Key(32) if !engine.finished() => {
+                transport = true;
+                *paused = !*paused;
+            }
             _ => {}
         }
     }
     // A resume or restart must not charge time from the preceding state.
-    if !timed
-        && !*paused
-        && !inputs
-            .iter()
-            .any(|input| matches!(input, Input::Key(32 | 82)))
-    {
+    if !timed && !*paused && !transport {
         engine.advance(ms)
     }
     Frame {
@@ -141,6 +163,80 @@ fn main() {
     }
 }
 
+#[test]
+fn video_input_boundary() {
+    let mut scene = Scene::parse(include_bytes!("../../../examples/scanline.json")).unwrap();
+    let actions=br##"{"version":1,"background":"#000000","objects":[
+        {"id":"video1","shape":"group","pos":{"x":0,"y":0},"size":{"x":100,"y":50},"color":"#ffffff","key":"right","code":{"op":"playvideo","target":"video1"}},
+        {"id":"hold","shape":"rect","pos":{"x":110,"y":0},"size":{"x":100,"y":50},"color":"#ffffff","key":"left","code":{"op":"pausevideo","target":"video1"}}
+    ]}"##;
+    for control in Scene::parse(actions).unwrap().objects {
+        let o = scene
+            .objects
+            .iter_mut()
+            .find(|o| o.id == control.id)
+            .unwrap();
+        o.key = control.key;
+        o.code = control.code;
+    }
+    let mut engine = Engine::new(scene).unwrap();
+    let mut paused = false;
+    update(
+        &mut engine,
+        &mut paused,
+        &[Input::Arrow("right".parse().unwrap())],
+        200,
+    );
+    assert_eq!(engine.visible("video1Frame1"), Some(true));
+    update(&mut engine, &mut paused, &[], 199);
+    update(
+        &mut engine,
+        &mut paused,
+        &[Input::Arrow("left".parse().unwrap())],
+        1,
+    );
+    update(&mut engine, &mut paused, &[], 200);
+    assert_eq!(engine.visible("video1Frame2"), Some(true));
+}
+#[test]
+fn audio_commands_survive_player_input() {
+    let bytes=br##"{"version":1,"background":"#000000","objects":[
+        {"id":"cue","shape":"rect","pos":{"x":0,"y":0},"size":{"x":100,"y":50},"color":"#ffffff","pcm8":[0,128,255],"code":{"op":"startsound","target":"cue"}},
+        {"id":"end","shape":"rect","pos":{"x":110,"y":0},"size":{"x":100,"y":50},"color":"#ffffff","code":{"op":"stopsound","target":"cue"}}
+    ]}"##;
+    let mut engine = Engine::new(Scene::parse(bytes).unwrap()).unwrap();
+    let mut paused = false;
+    let click = |x| Input::Down(vetorim_format::Point { x, y: 20 });
+    for _ in 0..2 {
+        update(&mut engine, &mut paused, &[click(20)], 10);
+        assert_eq!(engine.take_sound(), Some(&[0, 128, 255][..]));
+    }
+    update(&mut engine, &mut paused, &[click(20), click(120)], 10);
+    assert_eq!(engine.take_sound(), Some(&[][..]));
+    update(&mut engine, &mut paused, &[click(20), Input::Key(82)], 10);
+    assert_eq!(engine.take_sound(), Some(&[][..]));
+}
+#[test]
+fn input_shortcuts_preserve_elapsed_time() {
+    let src=br##"{"version":1,"background":"#000000","text_inputs":[["field","caption"]],"objects":[
+        {"id":"field","shape":"rect","pos":{"x":0,"y":0},"size":{"x":100,"y":50},"color":"#ffffff","code":{"op":"hide","target":"field"}},
+        {"id":"caption","parent":"field","shape":{"text":"-"},"pos":{"x":0,"y":0},"size":{"x":80,"y":40},"color":"#000000"}
+    ]}"##;
+    let mut engine = Engine::new(Scene::parse(src).unwrap()).unwrap();
+    let mut paused = false;
+    update(
+        &mut engine,
+        &mut paused,
+        &[
+            Input::Down(vetorim_format::Point { x: 20, y: 20 }),
+            Input::Key(82),
+        ],
+        100,
+    );
+    update(&mut engine, &mut paused, &[Input::Key(32)], 200);
+    assert!(engine.editing_text() && !paused);
+    assert_eq!(engine.elapsed_ms(), 300);
+}
 #[test]
 fn untimed_transport_does_not_consume_previous_interval() {
     let mut engine =

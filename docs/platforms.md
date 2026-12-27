@@ -1,34 +1,54 @@
 # Desktop verification
 
-Windows is the current product target. The VS114 source passed native command-line testing on Apple Silicon. Intel Mac, Debian and Ubuntu runs remain pending. Studio recipes, the CLI and headless Player provide an earlier smoke test when needed.
+Windows is the current product target. VS132 passed native headless checks on Windows x64 (438 Rust tests), Ubuntu 26.04 x86-64 (402) and macOS 27.3.1 Apple Silicon (401). All three reports matched the same 27 named replays and 268 expected assertions. Intel Mac and Debian runs remain pending.
+
+The 2026-12-26 reports share input fingerprint 5d65070e13bd309f5f1a077d71368ab8a44da97d1e453336f0da6f11cad9e6df. Windows and Ubuntu used Rust 1.99.1. macOS used Rust 1.100.1. The reports record aggregate test counts and per-replay assertion counts. They do not list individual Rust tests or verify graphics, audio output, visible interaction or browsers.
 
 ## Native verification report
 
-From a source checkout with a populated Cargo cache, run `python3 -B tests/native.py target/native-run.json` on Debian, Ubuntu or macOS. Use Python 3.10 or later on Linux. On Windows x64 use `python -B tests/native.py --graphics target/windows-run.json`. Choose a fresh filename every time. The dashboard uses target/native.json for progress. The runner checks the OS architecture and both Rust host triples before running native tests and the 27 desktop replays offline. The N8 runner expects 268 assertions. It builds Starlock and Controls from Studio recipes, uses Studio --project to pair their drawings with typed controllers in temporary .vproj folders in VS41 and reopens them through the CLI. Bytecode and all three web files must match explicit scene and script exports. ControlsInput replays inherited button states separately. File comparison does not demonstrate browser rendering. On Linux, add --graphics only with X11 or XWayland and Vulkan. Omit this flag on macOS.
+From a source checkout with a populated Cargo cache, run `python3 -B tests/native.py target/native-run.json` on Debian, Ubuntu or macOS. Use Python 3.10 or later on Linux. On Windows x64 use `python -B tests/native.py --graphics target/windows-run.json`. Choose a fresh filename every time. The dashboard uses target/native.json for progress. The runner checks the OS architecture and both Rust host triples before running native tests and the 27 desktop replays offline. The N8 runner expects 268 assertions. It builds Starlock and Controls from Studio recipes, uses Studio --project to pair their drawings with typed controllers in temporary .vproj folders in VS41 and reopens them through the CLI. Bytecode and all three web files must match explicit scene and script exports. ControlsInput replays inherited button states separately. File comparison does not demonstrate browser rendering. On Linux, add --graphics only with X11 or XWayland and Vulkan. On macOS, --graphics requires a Metal GPU and access to an active desktop session for hidden AppKit windows.
 
 The report records the OS version, Linux distribution where applicable, Rust release, host, quick test count and exact per-project assertion counts. The input fingerprint hashes the sorted source inventory under apps, crates, examples and tests plus Cargo.toml and Cargo.lock. Each entry contributes its ASCII relative name, a NUL byte and its binary SHA-256 digest. File bytes include line endings. The check compares inputs before and after the run. It excludes documentation, local drafts and build outputs. Compare reports only for matching input fingerprints.
 
 A null graphics field means no graphics evidence. Otherwise inspect each package's device types and backends. CPU rendering can validate pixels without proving hardware acceleration. Visible interaction stays unverified. Reports are local observations, not signed attestations. A failing run can leave a partial file if writing fails. Check the exit code before using a report.
 
-## Evidence recorded on 2026-12-25
+VS135 on 2026-12-26 passed 402 native tests on Apple Silicon and 439 on Windows x64 with identical input fingerprint ddc3eab156bc09f87e780670b6b6c58472bc0da9c5a4990de60b1a24fab1a74e. All 27 replay counts matched (268 assertions). Render, Player and Studio reported integrated Metal on the Mac and discrete Vulkan on Windows. Both hidden AppKit checks passed. That run did not exercise the portable kit or visible input.
+
+VS138 passed 439 Windows and 403 Ubuntu tests with matching native inputs and 268 assertions across 27 replays. Separately, the Mac mini M1 kit verified 20 Metal launchers and two captures. The maintainer confirmed the shorter Controls sequence requested in chat, including clicks, arrows, Space, R and window closure. The [extended checklist](author-kit-macos.md#visible-native-input) also tests input during global pause and pressing Left immediately before R. These two variations remain unverified manually. No VS138 Mac source fingerprint or visible Studio test was supplied.
+
+## Desktop verification evidence
 
 | Platform | Rust target | Workspace check | Native execution | Window |
 | --- | --- | --- | --- | --- |
 | Windows x64 | x86_64-pc-windows-msvc | Passed | Fresh exports passed 14 Fireflies, 10 Balloon, 9 Orbit, 8 Duet, 5 Catch, 4 Signal, 3 Restart, 4 Detour, 6 Tempo, 5 Reroute, 6 Flyby, 8 Launch, 6 Rename, 6 Relay, 9 Compass, 18 Rush, 17 Trio, 14 Crosswind, 13 Tandem, 6 Skiff, 6 Fleet, 6 Beacon, 10 Pace, 10 Rewind, 29 Starlock, 18 Controls and 18 ControlsInput assertions | GPU and GDI pixel and hidden-window tests passed |
-| macOS Apple Silicon | aarch64-apple-darwin | Passed from Windows | VS114 passed, headless | Unavailable |
-| macOS Intel | x86_64-apple-darwin | Passed from Windows | Pending | Unavailable |
+| macOS Apple Silicon | aarch64-apple-darwin | Passed from Windows | VS135 passed 402 tests. VS138 Metal kit passed | Hidden Player and Studio passed. Visible Controls Player confirmed manually on M1 |
+| macOS Intel | x86_64-apple-darwin | Passed from Windows | Pending | Metal and AppKit pending |
 | Debian x86-64 | x86_64-unknown-linux-gnu | Shared GNU target passed from Windows | Pending | Experimental Studio and Player, unverified |
-| Ubuntu x86-64 | x86_64-unknown-linux-gnu | Shared GNU target passed from Windows | Pending | Experimental Studio and Player, unverified |
+| Ubuntu x86-64 | x86_64-unknown-linux-gnu | Shared GNU target passed from Windows | VS138 passed 403 headless tests on 26.04 | Experimental Studio and Player, unverified |
 
 The cross-check command was `cargo check --locked --offline --workspace --all-targets --target TARGET` with Rust 1.99.1. It checks the Rust sources for the chosen target. It does not link, run or exercise the graphical backend. The GNU target is one check shared by both distributions. WebAssembly is separate and unverified.
 
 ## Native Apple Silicon evidence
 
-On 2026-12-26 macOS 27.3.1 with native Rust 1.100.1 passed 374 Rust tests and 268 assertions across 27 Studio, CLI and Player replays using the VS114 source snapshot. The returned report matched every expected replay count and the archive input fingerprint af7bdd0fb5711a67dce8fb37d45fb14fa0b5532b30137141052d6dd30193c7df. An older cached serde failed initial resolution. Populating the cache with `cargo fetch --locked --target aarch64-apple-darwin` enabled the offline run. Later revisions, Metal, interactive windows and the relocatable kit require separate verification.
+On 2026-12-26 macOS 27.3.1 with native Rust 1.100.1 passed 374 Rust tests and 268 assertions across 27 Studio, CLI and Player replays using the VS114 source snapshot. The returned report matched every expected replay count and the archive input fingerprint af7bdd0fb5711a67dce8fb37d45fb14fa0b5532b30137141052d6dd30193c7df. An older cached serde failed initial resolution. Populating the cache with `cargo fetch --locked --target aarch64-apple-darwin` enabled the offline run. Metal, interactive windows and the relocatable kit require separate verification.
+
+The maintainer also reported viewing exported examples on the Mac. This informal observation does not certify browser parity or native window support.
+
+## macOS Metal verification
+
+Run `cargo fetch --locked --target aarch64-apple-darwin` on Apple Silicon or substitute `x86_64-apple-darwin` on Intel. Then run `python3 -B tests/native.py target/metal-run.json --graphics` with a new report path. From Windows with a trusted Apple Silicon SSH alias, use `python -B tests/ubuntu.py --run --fetch --mac-host my-mac --mac-only --metal`. Add --mac-kit to this SSH command to verify the temporary kit after the source tests. The report retains the launcher and capture names. The remote temporary copy is removed on exit. Omit --mac-only to include headless Ubuntu. No Codex CLI invocation is needed.
+
+The renderer selects only Metal through wgpu. The check requires a hardware adapter for the renderer, Player and Studio, stage and cache pixels, rendered project replays, frame captures, RGB export and track pixels. It also runs both application binaries with --check-appkit. Each creates a hidden window on its main thread with a built-in scene, checks the stage image and status, and verifies that the delegate intercepts close. It does not check a visible window or the packaged kit.
+
+## Experimental macOS windows
+
+In a logged-in desktop session build with `cargo build --locked --offline --workspace`. Run `target/debug/vetorim-player examples/fireflies.vplay` and `target/debug/vetorim-studio` separately. Check the 900 by 540 stage, status strip, Player clicks and Space pause. Minimize and restore without advancing the simulation by the hidden time. In Studio, try keyboard tools, drag a shape, then test Command+B on a paused preview for a numbered bitmap. Command+O uses the source browser. S and E use numbered files. With unsaved edits, close should offer Escape to return and Shift+F12 to discard. Test on a disposable draft.
+
+AppKit displays a CPU copy of the Metal output. The fixed-size host omits native menus, dialogs, audio and the Windows toolbar. These steps are a manual checklist. Native presentation and interaction await confirmation.
 
 ## macOS command-line preview
 
-From the source root on macOS, use Python 3 and a native Rust toolchain with a system linker and populated Cargo cache. Match the Python process architecture to the Rust host (arm64 with aarch64-apple-darwin or x86_64 with x86_64-apple-darwin). Run `python3 -B tests/preview.py target/MacKit` with a fresh destination and executable temporary storage. Omit --graphics. The runner checks editable scenes, logical replays and SVG gallery output for Rush, Pace, Skiff, Fleet, Trio, Crosswind and Tandem. Follow the [Terminal walkthrough](author-kit-macos.md). To check relocation and refusal to replace an existing folder, run `cargo build --locked --offline --workspace` and then `python3 -B tests/bundle.py` from the source root. The kit is a local development build. The packaged kit still needs its own native test.
+From the source root on macOS, use Python 3 and a native Rust toolchain with a system linker and populated Cargo cache. Match the Python process architecture to the Rust host (arm64 with aarch64-apple-darwin or x86_64 with x86_64-apple-darwin). Run `python3 -B tests/preview.py target/MacKit` with a fresh destination and executable temporary storage. Add --graphics for all 20 bundled pixel replays (194 pixel comparisons, 229 assertions) and two BMP captures. Each requires a hardware Metal diagnostic. The runner checks editable scenes, logical replays and SVG gallery output for Rush, Pace, Skiff, Fleet, Trio, Crosswind and Tandem. Follow the [Terminal walkthrough](author-kit-macos.md). To check relocation and refusal to replace an existing folder, run `cargo build --locked --offline --workspace` and then `python3 -B tests/bundle.py` from the source root. The kit is a local development build. The packaged kit still needs its own native test.
 
 ## Native graphics runner
 
@@ -38,7 +58,7 @@ Record the reported device name, type and backend. A CPU adapter can pass pixel 
 
 ## Linux offscreen graphics
 
-The GNU/Linux x86-64 cross-check includes the Vulkan renderer and Player pixel assertions. Run these commands from the repository on Debian or Ubuntu with a working Vulkan adapter. Record the reported device type and backend. A software adapter does not establish hardware acceleration. Native execution and Linux window presentation remain unverified.
+The GNU/Linux x86-64 cross-check includes the Vulkan renderer and Player pixel assertions. Run these commands from the repository on Debian or Ubuntu with a working Vulkan adapter. Record the reported device type and backend. A software adapter does not establish hardware acceleration. Native Vulkan rendering and Linux window presentation remain unverified.
 
 ```sh
 cargo build --locked --workspace
@@ -177,3 +197,19 @@ Run Status.cmd on Windows or `python3 -B tests/status.py --watch` on Linux. The 
 Run `cargo test --locked --offline -p vetorim-studio native_template_workflow` for hidden native dispatch, controller reload, interaction, F7 copy, reopen and F11 export. Then run `python -B tests/templates.py` after a debug workspace build for native and Node replays. Manual pointer interaction, menu appearance, browser rendering and accessibility require separate checks.
 
 Run `cargo test --locked --offline -p vetorim-studio native_script_correction` on Windows with the VS54 sources to exercise the F4 dialog for both embedded templates. The test drives controls during dialog initialization. It bypasses active window ownership and does not measure visible layout, focus changes between applications or manual pointer interaction.
+
+## Ubuntu VM from Windows
+
+Set up a trusted OpenSSH alias with noninteractive authentication and a verified host key. The default alias is vetorim-ubuntu. Run the following in PowerShell from the repository root with the VM online.
+
+```powershell
+python -B tests/ubuntu.py --run --fetch --codex
+```
+
+The runner sends the current source inventory, including local changes in listed files, to the selected host. Check that you trust the inputs and destination. It uses a private temporary directory on Ubuntu x86_64, verifies the archive digest, optionally fetches locked Cargo dependencies and runs tests/native.py without graphics. It needs Python 3.10 or newer, Rust, Cargo and a native build toolchain. The current report check expects Ubuntu 26.04. Temporary source and build files are released on normal exit. The VM Cargo dependency cache remains available.
+
+Use `python -B tests/ubuntu.py` for packaging checks only. Use `python -B tests/ubuntu.py --run` for an offline build with cached dependencies and no model call. Add `--host alias` for a different configured host. The runner starts only when invoked. Open Status.cmd to see the Ubuntu and optional Mac checks row. The Windows process checks the native input fingerprint and all expected replay counts before saving a new target/ubuntu-*.json report. A failed or interrupted run does not produce a passing report.
+
+The optional `--codex` flag requests one noninteractive summary using the authenticated CLI in the remote login shell. This uses account allowance. The read-only assistant receives aggregate counts or failing test names, without the project archive or raw logs in its prompt. The summary is advisory and saved separately as a matching .txt file. A missing summary does not invalidate test evidence. SSH and setup errors may prevent analysis entirely. No background daemon or automatic publication is installed.
+
+To check the same source snapshot on a trusted Apple Silicon Mac at the same time, append --mac-host followed by its SSH alias. The Mac must expose python3, cargo and rustc in its SSH shell. Each host gets the same archive and produces an independent report. Only Ubuntu can receive the optional Codex summary request. A failed host fails the overall command and preserves the other host's verified report. Check target/macos-*.json and target/ubuntu-*.json for the paths printed during this run.

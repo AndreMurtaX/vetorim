@@ -1,0 +1,29 @@
+position speedKnob 180 150
+click 450 170
+counter pace 50
+position speedKnob 430 150
+position lightKnob 180 285
+drag 450 170 780 200
+counter pace 100
+position speedKnob 680 150
+drag 200 305 350 320
+counter glow 30
+position lightKnob 330 285
+press left
+drag 700 170 200 170
+click 200 170
+counter pace 100
+position speedKnob 680 150
+press left
+drag 700 170 100 170
+counter pace 0
+position speedKnob 180 150
+press right
+counter pace 25
+position speedKnob 305 150
+counter glow 30
+restart
+position speedKnob 180 150
+position lightKnob 180 285
+counter pace 0
+counter glow 0
