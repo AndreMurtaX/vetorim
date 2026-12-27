@@ -24,6 +24,11 @@ pub fn export(scene: &Scene, out: &Path) -> Result<(), String> {
     write_site(&prepare(scene)?, out)
 }
 
+// Only embedded templates are checkout-dependent. Keep serialized scene data intact.
+fn web_asset(source: &str) -> String {
+    source.replace("\r\n", "\n")
+}
+
 fn prepare(scene: &Scene) -> Result<String, String> {
     let poses = scene.validated_poses()?;
     let data = serde_json::to_string(scene).map_err(|e| e.to_string())?;
@@ -100,7 +105,7 @@ fn prepare(scene: &Scene) -> Result<String, String> {
     // Keep authored data outside the HTML parser. No source code is embedded.
     let js = format!(
         "\"use strict\";\nconst scene = {data};\nconst contours = {contours};\n{}",
-        include_str!("player.js")
+        web_asset(include_str!("player.js"))
     );
     Ok(js)
 }
@@ -109,12 +114,29 @@ fn write_site(js: &str, out: &Path) -> Result<(), String> {
     fs::create_dir(out).map_err(|e| format!("Choose a new web directory: {e}"))?;
     for (name, contents) in [
         ("player.js", js),
-        ("style.css", include_str!("style.css")),
-        ("index.html", include_str!("index.html")),
+        ("style.css", &web_asset(include_str!("style.css"))),
+        ("index.html", &web_asset(include_str!("index.html"))),
     ] {
         File::create_new(out.join(name))
             .and_then(|mut f| f.write_all(contents.as_bytes()))
             .map_err(|e| format!("{name}: {e}"))?;
     }
     Ok(())
+}
+
+#[test]
+fn web_assets_preserve_content_across_checkouts() {
+    for source in [
+        include_str!("index.html"),
+        include_str!("style.css"),
+        include_str!("player.js"),
+    ] {
+        let lf = source.replace("\r\n", "\n");
+        assert_eq!(web_asset(&lf), lf);
+        assert_eq!(web_asset(&lf.replace('\n', "\r\n")), lf);
+    }
+    assert_eq!(web_asset("a\r\n\nb\r\n"), "a\n\nb\n");
+    assert_eq!(web_asset("x\ry\\r\\n"), "x\ry\\r\\n");
+    assert_eq!(web_asset(""), "");
+    assert_ne!(web_asset("a\r\n"), web_asset("a"));
 }

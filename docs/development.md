@@ -1,15 +1,15 @@
 # Vetorim | Development log
 
-Maintainer action — Connect GitHub for remote automation. No terminal commands requested.  
+Maintainer action - None required.  
 Desktop priority — Windows first, then native macOS, Debian and Ubuntu checks. Mobile deferred.  
-Current work — VS140 orchestration approved locally. VS67 remains blocked on browser launch.  
-Next — Verify remote main and source inventory before enabling the public workflow. Review both real browser reports.  
-Last approval — VS140 automated Windows browser checks.  
+Current work - VS141 reproducible web assets approved for publication.  
+Next - Compare fresh hosted Chrome and Edge reports against the original workspace exports.  
+Last approval - VS141 reproducible web assets across checkouts.  
 Workspace Studio — target/debug/vetorim-studio.exe. The portable VS66 copy predates VS68 and later language work.
 Latest approved Windows kit — target/VS138-bf39f62b6ea64e5297aee90592bc394d/START.md.  
-VS140 functional review — APPROVED. Integrity review — APPROVED. VS67 acceptance pending.  
-Latest workspace verification — 439 quick tests and 348 assertions from 23 retrieved workflows, build, formatting, Clippy, package graph and retrieval corpus passed.  
-Public baseline — [d714877](https://github.com/AndreMurtaX/vetorim/commit/d7148771192aef76cb75ddf7a70e81ba20fcc3fb) through VS116. Later changes are local.
+VS141 functional review - APPROVED. Integrity review - APPROVED.  
+Latest workspace verification - All six checks passed, including 348 assertions from 23 retrieved workflows.  
+Previous public baseline - [14544b9](https://github.com/AndreMurtaX/vetorim/commit/14544b9d3940290e90fe819cf9f1c5023f3bc69d) through VS140. See the VS67 acceptance record below.  
 
 ## Protocol
 
@@ -2020,3 +2020,17 @@ The managed shell built the workspace. Chrome failed at Crashpad startup and Edg
 VS140 first reviews both REJECTED. Cargo environment overrides could redirect the build while checks copied old binaries. The pair now sets an explicit target, directory and dev profile, passes that output directory into each fresh run and tests both overrides. The original single-browser path is unchanged.
 
 VS140 functional and integrity re-reviews APPROVED. All six workspace checks and nine web report tests passed. The 440-file source inventory includes the launcher, runner and workflow. A Windows run with both Cargo overrides still built and attempted both browsers. Chrome 159.0.8154.113 failed at Crashpad startup. Edge 159.0.4402.78 timed out at 15 seconds. No report was accepted. Git could not resolve github.com and the GitHub API was unreachable from the shell. No publication or Actions run occurred. The public main workflow still requires remote verification and a successful hosted run. No browser or machine security settings changed.
+
+## VS67 - Hosted Windows acceptance after VS140 publication
+
+Published the 440-file VS140 inventory on main as 14544b9d3940290e90fe819cf9f1c5023f3bc69d with parent d714877. The local publication tree and GitHub tree matched at 9a24b37203664700bd4655a6e9f76cb4a5a60169. All six workspace checks and nine browser report tests passed before publication.
+
+[Actions run 1](https://github.com/AndreMurtaX/vetorim/actions/runs/52038298240/job/160900856248) succeeded on windows-2025. Chrome 159.0.8154.59 and Edge 159.0.4402.55 each passed Components 4, Orbit 4, Starlock 40, edited Starlock 1, Tidepost 42 and edited Tidepost 1. Both reports matched a third fresh export set. The independent functional and integrity reviews both returned APPROVED for this revision. This evidence covers headless Windows runs only.
+
+The initial comparison in the original workspace rejected Components. All six cases differed only in index.html and style.css. The Windows checkout converted both embedded assets from LF to CRLF. Their bytes matched exactly after accounting for that conversion. An isolated Windows checkout of the same Git tree rebuilt with the locked target and dev profile passed the unchanged comparator for both original reports. No report hashes were relaxed. The reports are retained locally under target/VS67-52038298240. Cross-checkout byte reproducibility remains open.
+
+## VS141 - Reproducible web assets across checkouts
+
+VS140 reproduced different index.html and style.css bytes from two Windows checkouts of the same tree. Require identical web and paired exports from LF and CRLF templates, including player.js. Preserve authored strings, native bytes, final newline presence and strict report hashes. Exercise mixed endings, empty input, changed content and the historical VS67 reports. Require both independent reviews before publication and fresh hosted evidence afterward.
+
+VS141 functional and integrity reviews APPROVED. All six workspace checks and ten report tests passed. Separate Windows builds with LF and CRLF templates generated identical Starlock HTML, CSS, JavaScript and project.vplay bytes. Standalone and paired web outputs matched. Both historical VS67 reports were rejected against new exports as expected. Raw SHA-256 comparisons remain strict, including the test harness. The hosted run for this commit will provide the browser evidence.

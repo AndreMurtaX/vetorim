@@ -14,6 +14,16 @@ from unittest.mock import patch
 
 
 class ReportTests(unittest.TestCase):
+    def test_reject_crlf_in_exported_assets(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            site = Path(tmp)
+            names = ("index.html", "style.css", "player.js")
+            for name in names:
+                for file in names:
+                    (site / file).write_bytes(b"<head></head>" + (b"\r\n" if file == name else b"\n"))
+                with self.subTest(name=name), self.assertRaisesRegex(RuntimeError, "Unexpected CRLF"):
+                    templates.check_browser(None, [], site, [], 4, "Components")
+
     def setUp(self):
         self.report = dict(suite="Vetorim web W7", expected=670, passed=670, ok=True, results=[
             dict(name=name, expected=web.page_count(name), ok=True,

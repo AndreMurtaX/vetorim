@@ -105,8 +105,12 @@ def check_browser(browser, results, site, rows, count, label):
                     encoding="utf-8")
     script = web.harness(rows, True) + "\ndocument.body.dataset.agent = navigator.userAgent;\n"
     (site / "check.js").write_text(script, encoding="utf-8")
-    hashes = {file: hashlib.sha256((site / file).read_bytes()).hexdigest()
-              for file in ("index.html", "style.css", "player.js", "check.js")}
+    hashes = {}
+    for file in ("index.html", "style.css", "player.js", "check.js"):
+        data = (site / file).read_bytes()
+        if file != "check.js" and b"\r\n" in data:
+            raise RuntimeError(f"Unexpected CRLF in exported {file}")
+        hashes[file] = hashlib.sha256(data).hexdigest()
     if not browser:
         results.append(dict(case=label, passed=count, sha256=hashes))
         return
