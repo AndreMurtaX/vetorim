@@ -1,5 +1,6 @@
 """Validate W4, W6 and W7 files offline, including malformed and inconsistent reports."""
 import copy
+import hashlib
 import json
 from pathlib import Path
 import subprocess
@@ -14,6 +15,38 @@ from unittest.mock import patch
 
 
 class ReportTests(unittest.TestCase):
+    def test_browser_script_bytes(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            site = Path(tmp)
+            markup = "<head>\n</head>\n"
+            rows = [["flag", "line\r\nbreak", "false"]]
+            for name in ("index.html", "style.css", "player.js"):
+                (site / name).write_bytes(markup.encode())
+            expected = (web.harness(rows, True) +
+                        "\ndocument.body.dataset.agent = navigator.userAgent;\n").encode()
+            results = []
+            templates.check_browser(None, results, site, rows, 4, "Components")
+            self.assertEqual((site / "check.js").read_bytes(), expected)
+            self.assertIn(br"line\r\nbreak", expected)
+            self.assertNotIn(b"\r", expected)
+            self.assertEqual(results[0]["sha256"]["check.js"], hashlib.sha256(expected).hexdigest())
+            self.assertEqual((site / "test.html").read_bytes(),
+                             b'<head>\n<script defer src="check.js"></script></head>\n')
+            self.assertEqual((site / "index.html").read_bytes(), markup.encode())
+            with patch.object(web, "harness", return_value="bad\r\n"), \
+                    self.assertRaisesRegex(RuntimeError, "Unexpected CRLF.*check.js"):
+                templates.check_browser(None, [], site, rows, 4, "Components")
+
+    def test_dashboard_page_preserves_utf8_and_final_newline(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            site = Path(tmp)
+            for ending in ("", "\n"):
+                script = 'const label = "\\r\\n\\u2600";\n// \u2600' + ending
+                page = web.write_test_page(site, "<head></head>" + ending, script)
+                self.assertEqual((site / "check.js").read_bytes(), script.encode())
+                self.assertEqual(page.read_bytes(), ('<head><script defer src="check.js"></script>'
+                                                     '</head>' + ending).encode())
+
     def test_reject_crlf_in_exported_assets(self):
         with tempfile.TemporaryDirectory() as tmp:
             site = Path(tmp)

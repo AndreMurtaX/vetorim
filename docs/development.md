@@ -2,14 +2,14 @@
 
 Maintainer action - None required.  
 Desktop priority — Windows first, then native macOS, Debian and Ubuntu checks. Mobile deferred.  
-Current work - VS141 reproducible web assets approved for publication.  
-Next - Compare fresh hosted Chrome and Edge reports against the original workspace exports.  
-Last approval - VS141 reproducible web assets across checkouts.  
+Current work — VS142 deterministic browser test scripts approved locally.  
+Next — Verify both hosted reports against fresh LF scripts and review browser evidence.  
+Last approval — VS142 deterministic browser test scripts.  
 Workspace Studio — target/debug/vetorim-studio.exe. The portable VS66 copy predates VS68 and later language work.
 Latest approved Windows kit — target/VS138-bf39f62b6ea64e5297aee90592bc394d/START.md.  
-VS141 functional review - APPROVED. Integrity review - APPROVED.  
+VS142 functional review — APPROVED. Integrity review — APPROVED.  
 Latest workspace verification - All six checks passed, including 348 assertions from 23 retrieved workflows.  
-Previous public baseline - [14544b9](https://github.com/AndreMurtaX/vetorim/commit/14544b9d3940290e90fe819cf9f1c5023f3bc69d) through VS140. See the VS67 acceptance record below.  
+Public baseline - [8d2578f](https://github.com/AndreMurtaX/vetorim/commit/8d2578f58bc4739d619bfa7cab0fc71863d0b8d8) through VS141.  
 
 ## Protocol
 
@@ -2034,3 +2034,11 @@ The initial comparison in the original workspace rejected Components. All six ca
 VS140 reproduced different index.html and style.css bytes from two Windows checkouts of the same tree. Require identical web and paired exports from LF and CRLF templates, including player.js. Preserve authored strings, native bytes, final newline presence and strict report hashes. Exercise mixed endings, empty input, changed content and the historical VS67 reports. Require both independent reviews before publication and fresh hosted evidence afterward.
 
 VS141 functional and integrity reviews APPROVED. All six workspace checks and ten report tests passed. Separate Windows builds with LF and CRLF templates generated identical Starlock HTML, CSS, JavaScript and project.vplay bytes. Standalone and paired web outputs matched. Both historical VS67 reports were rejected against new exports as expected. Raw SHA-256 comparisons remain strict, including the test harness. The hosted run for this commit will provide the browser evidence.
+
+[Actions run 2](https://github.com/AndreMurtaX/vetorim/actions/runs/52040664425/job/160908376824) verified 8d2578f on windows-2025. Chrome 159.0.8154.59 and Edge 159.0.4402.55 each passed six cases and 92 assertions. Both reports under target/VS67-52040664425 matched the job log, the pre-publication baseline and fresh original-workspace exports. All 48 digest comparisons passed without checkout conversion or relaxed checks. Hosted functional and integrity reviews APPROVED. No additional browser or operating system coverage is implied.
+
+## VS142 - Reproducible browser test scripts
+
+Before editing, a fresh Windows VS67 check.js contained 104 CRLF sequences. Write the generated VS67 and dashboard scripts and test pages as UTF-8 with LF independently of host text translation. Preserve escaped replay values and exported files. Keep strict hashes and reject old Windows reports that differ only in check.js. Verify both paths, a changed script, the local suite, two reviews and Chrome and Edge on hosted Windows.
+
+VS142 functional and integrity reviews APPROVED. All six workspace checks and 12 report tests passed. All 27 dashboard scripts and 27 test pages were free of carriage returns. An initial comparison used a target-specific CLI built before VS141 and rejected player.js. Rebuilding the explicit Windows target in the dev profile resolved that discrepancy. Against both run 2 reports, all 36 exported asset hashes matched and all 12 check.js hashes differed as expected. The unchanged comparator rejected both historical reports. No non-Windows execution is claimed.

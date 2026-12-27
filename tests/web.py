@@ -158,6 +158,15 @@ def replay_rows(text):
     return [line.partition("#")[0].split() for line in text.split("\n")]
 
 
+def write_test_page(site, markup, script):
+    # Binary writes keep the browser input identical on Windows and Unix.
+    page = site / "test.html"
+    html = markup.replace("</head>", '<script defer src="check.js"></script></head>')
+    (site / "check.js").write_bytes(script.encode("utf-8"))
+    page.write_bytes(html.encode("utf-8"))
+    return page
+
+
 def harness(rows, pixels):
     # Apply settings before inserting user tokens. Never rewrite replay data.
     return HARNESS.replace("CHECK_PIXELS", json.dumps(pixels)).replace("REPLAY", json.dumps(rows))
@@ -1138,10 +1147,7 @@ if (window.parent !== window && window.name === "vetorim-test-{name}") {{
     window.parent.postMessage({{kind:"vetorim-result", name:"{name}", verdict:document.body.dataset.verdict}}, "*");
 }}
 """
-            (dst / "check.js").write_text(test, encoding="utf-8")
-            html = files["index.html"].decode().replace("</head>", '<script defer src="check.js"></script></head>')
-            check = dst / "test.html"
-            check.write_text(html, encoding="utf-8")
+            check = write_test_page(dst, files["index.html"].decode(), test)
             if node:
                 failures = {
                     "eclipse": ["visible missing false", "visible badge True", "visible badge true extra"],

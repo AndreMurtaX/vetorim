@@ -100,15 +100,12 @@ def check_browser(browser, results, site, rows, count, label):
     if not browser and results is None:
         return
     markup = (site / "index.html").read_text(encoding="utf-8")
-    page = site / "test.html"
-    page.write_text(markup.replace("</head>", '<script defer src="check.js"></script></head>'),
-                    encoding="utf-8")
     script = web.harness(rows, True) + "\ndocument.body.dataset.agent = navigator.userAgent;\n"
-    (site / "check.js").write_text(script, encoding="utf-8")
+    page = web.write_test_page(site, markup, script)
     hashes = {}
     for file in ("index.html", "style.css", "player.js", "check.js"):
         data = (site / file).read_bytes()
-        if file != "check.js" and b"\r\n" in data:
+        if b"\r\n" in data:
             raise RuntimeError(f"Unexpected CRLF in exported {file}")
         hashes[file] = hashlib.sha256(data).hexdigest()
     if not browser:

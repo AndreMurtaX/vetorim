@@ -571,6 +571,8 @@ A .vcomp file is a version 1 source scene constrained to one self-contained hier
 
 ### VS67 browser evidence for V06
 
+VS142 shares one binary UTF-8 writer for generated check.js and test.html across the VS67 suite and the offline dashboard. Python source literals and the VS141 export templates supply LF. Writing bytes avoids host newline translation without rewriting escaped values. VS67 rejects CRLF in all four hashed files. Older Windows reports with CRLF scripts remain historical evidence and will fail comparison with a fresh LF script. No report format or runtime behavior changes.
+
 The pair explicitly builds for x86_64-pc-windows-msvc under the workspace target directory. Both collections and the comparison copy the tools from that target's debug directory. This prevents inherited Cargo output settings from silently selecting an older build.
 
 VS141 makes V06 web assets reproducible when Git changes template line endings. Both export paths convert CRLF to LF only in the embedded HTML, CSS and JavaScript templates. The exporter preserves final newline presence, serialized scene data and native output. This adds a temporary string per template but works for source archives and existing workspaces without Git configuration. Previously generated files are left alone. VS67 still compares exact bytes, so older reports with CRLF assets require a fresh browser run for this revision.
