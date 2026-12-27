@@ -2088,3 +2088,7 @@ Require the system Safari WebDriver on the same native Mac as Chrome. Run all si
 Both initial reviews REJECTED malformed Safari agent tokens. The integrity review also reproduced a mismatch in the minor version. Require numeric components, full agent matching and consistent major and minor releases. Add negative tests for these defects.
 
 Corrected functional and integrity reviews APPROVED. All six local checks passed, including 22 report tests. Live Safari evidence requires the hosted Mac job.
+
+[Run 10](https://github.com/AndreMurtaX/vetorim/actions/runs/52095963102) on 2d1416d passed Windows and Ubuntu. Both macos-15 attempts were cancelled in the queue before any steps ran. Move the job to the standard macos-26 ARM64 image and retain all checks.
+
+Functional and integrity reviews of the runner change APPROVED. All six workspace checks passed again.
