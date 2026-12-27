@@ -148,6 +148,19 @@ class ReportTests(unittest.TestCase):
         with patch.object(safari.time, "monotonic", side_effect=[0, 0, 0, 0, 0, 4]), self.assertRaises(RuntimeError):
             safari.verify_original(1, "/session/id", None, record, fresh)
 
+    @patch("builtins.print")
+    @patch.object(safari.time, "sleep")
+    @patch.object(safari, "capture")
+    def test_safari_paint_wait(self, capture, sleep, output):
+        capture.side_effect = [RuntimeError("blank"), ["ff967c"]]
+        self.assertEqual(safari.painted_view(1, "/session/id", [], []), ["ff967c"])
+        self.assertEqual(capture.call_count, 2)
+        capture.reset_mock()
+        capture.side_effect = RuntimeError("blank")
+        with self.assertRaisesRegex(RuntimeError, "blank"):
+            safari.painted_view(1, "/session/id", [], [])
+        self.assertEqual(capture.call_count, 3)
+
     def test_original_safari_capture(self):
         import struct
         for rows, bits in ((2, 24), (-2, 32)):

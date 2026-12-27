@@ -2114,3 +2114,7 @@ Both polling reviews APPROVED. All six workspace checks and 26 report tests pass
 [Run 14](https://github.com/AndreMurtaX/vetorim/actions/runs/52112091591) on 442d527 confirmed all six original pages stayed in Playing after WebDriver element clicks. Exercise the same buttons through DOM activation to isolate listener behavior. Keep every state, hash and screenshot requirement. Pointer delivery remains unverified.
 
 Both DOM activation reviews APPROVED. All six local checks and 26 report tests passed.
+
+[Run 15](https://github.com/AndreMurtaX/vetorim/actions/runs/52115068006) on 7b37ee1 reached Paused on every page. Starlock and Tidepost returned body background 101622 instead of FF967C and FA9B78. Check presentation after bounded delays, finish all controls and diagnose the default context separately if playback fails. Retain the original color and file requirements.
+
+Both diagnostic reviews APPROVED. The local suite passed all six checks and 27 report tests. Both reviewers confirmed simulated blank frames still fail after recording control evidence.

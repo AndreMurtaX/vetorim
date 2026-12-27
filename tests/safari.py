@@ -192,10 +192,39 @@ def capture(port, session, geometry, samples):
         return check_bitmap(bitmap.read_bytes(), geometry, samples)
 
 
+def painted_view(port, session, geometry, samples):
+    # The DOM can reach Paused before the window compositor presents a frame.
+    for delay in (0.25, 1, 3):
+        time.sleep(delay)
+        try:
+            return capture(port, session, geometry, samples)
+        except RuntimeError as error:
+            print("Safari viewport after delay", delay, error, flush=True)
+            if delay == 3:
+                raise
+
+
+def diagnose_surface(port, session):
+    # Run only after failures and outside the original document.
+    request(port, "POST", session + "/url", {"url": "about:blank"})
+    result = request(port, "POST", session + "/execute/sync", {
+        "script": """if (location.href !== "about:blank") throw Error("Expected a blank page");
+            const surface = document.createElement("canvas");
+            surface.width = surface.height = 32;
+            document.body.appendChild(surface);
+            const pen = surface.getContext("2d");
+            pen.fillStyle = "#ff967c";
+            pen.fillRect(0, 0, 32, 32);
+            try { return Array.from(pen.getImageData(8, 8, 1, 1).data); }
+            catch (error) { return error.name + ": " + error.message; }""", "args": []})
+    print("Standalone Safari default Canvas on about:blank", result, flush=True)
+
+
 def verify_original(port, session, page, record, fresh):
     label = record["case"]
     states = []
     colors = []
+    visual_error = None
     with serve(page, fresh["sha256"]) as url:
         request(port, "POST", session + "/url", {"url": url})
         for button, paused in ((None, False), ("pause", True), ("pause", False),
@@ -231,9 +260,16 @@ def verify_original(port, session, page, record, fresh):
             print("Safari control", label, len(states), button, state[-2], flush=True)
             states.append(state[-2])
             if len(states) == 2 and label in SAMPLES:
-                colors = capture(port, session, state[-1], SAMPLES[label])
-    print("Original Safari", json.dumps(dict(case=label, states=states, colors=colors,
-          sha256={name: fresh["sha256"][name] for name in ORIGINAL})), flush=True)
+                try:
+                    colors = painted_view(port, session, state[-1], SAMPLES[label])
+                except RuntimeError as error:
+                    visual_error = error
+    evidence = dict(case=label, states=states, colors=colors,
+                    sha256={name: fresh["sha256"][name] for name in ORIGINAL})
+    if visual_error:
+        print("Safari controls only", json.dumps(evidence), flush=True)
+        raise visual_error
+    print("Original Safari", json.dumps(evidence), flush=True)
 
 
 def verify(target, binary_dir, baseline):
@@ -259,6 +295,7 @@ def verify(target, binary_dir, baseline):
                     print("Original Safari failure", record["case"], error, flush=True)
                     failures.append(record["case"])
             if failures:
+                diagnose_surface(port, session)
                 raise RuntimeError(f"Failed original Safari exports: {failures}")
         print("Safari original exports passed six cases and 18 file comparisons.")
     print("Safari passed six cases and 92 assertions. All 24 digests matched.")
