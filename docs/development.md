@@ -2,14 +2,14 @@
 
 Maintainer action - None required.  
 Desktop priority — Windows first, then native macOS, Debian and Ubuntu checks. Mobile deferred.  
-Current work — VS149 Studio alignment approved locally. VS148 closed by maintainer acceptance of two physical Safari scenes.
-Next — Check hosted results and verify the Windows alignment menu in a visible Studio session.
+Current work — VS150 Windows Studio alignment verification in progress.
+Next — Review Windows delivery and confirm the named test on GitHub Actions.
 Last approval — VS149 stage edge alignment.
 Workspace Studio — target/debug/vetorim-studio.exe. The portable VS66 copy predates VS68 and later language work.
 Latest approved Windows kit — target/VS138-bf39f62b6ea64e5297aee90592bc394d/START.md.  
 VS149 functional review — APPROVED. Integrity review — APPROVED.
 Latest workspace verification - All six checks passed, including 348 assertions from 23 retrieved workflows.  
-Public baseline — [f4fbbbc](https://github.com/AndreMurtaX/vetorim/commit/f4fbbbc20ca887d40e0e582a4ecd524622f47f87) through VS148. Last fully green hosted baseline — c78a614.
+Public baseline — [34717bd](https://github.com/AndreMurtaX/vetorim/commit/34717bd642da94a36966e22ca3c4b6526bff3106) through VS149. Last fully green hosted baseline — c78a614.
 
 ## Protocol
 
@@ -2142,3 +2142,13 @@ Use Ctrl+Shift+arrow, the Windows Edit menu or an align recipe command to place 
 An initial Linux shortcut test patch targeted the Page Up and Page Down loop by mistake. Restore that guard and test alignment in the arrow loop. The first integrity review APPROVED, but functional review REJECTED the composite transform check. A regression reproduced the error with 200 percent and 50 percent ancestor scales. Check local transforms throughout the ancestor chain and preserve the selected leaf, source and history on rejection.
 
 Both corrected VS149 source reviews APPROVED. The opposing-scale regression now passes. All six local workspace checks passed, including the refreshed RAG corpus and 348 assertions from 23 retrieved examples. A Windows CLI check aligned resetButton in ball.json to (800, 500), reopened the result and moved it to (0, 0). Native Player and the Node web host each passed four position, motion and reset checks. Overwrite and malformed alignment attempts preserved the inputs. Physical keyboard and menu delivery remain unverified. The VS148 hosted screenshot limitation remains open.
+
+[Run 17](https://github.com/AndreMurtaX/vetorim/actions/runs/52179126717) on 34717bd first timed out in Windows PowerShell and Node. Windows passed on retry with unchanged limits. Ubuntu passed. After two Mac queue cancellations, native macOS 26.7.3 ARM64 passed 407 tests and 268 assertions across 27 replays. Five instrumented reports in target/VS67-52179126717 passed 460 assertions and matched 120 digests against both the VS142 baseline and fresh local exports. Original Safari records and failures matched VS148 exactly. The workflow remains failed on the same two hosted screenshots. Both final reviewers APPROVED VS149 alignment independently. Physical shortcut and menu interaction remain unverified.
+
+## VS150 - Windows Studio alignment delivery
+
+Require a visible Windows Studio workspace, all four Ctrl+Shift+arrow shortcuts and all four enabled Edit commands. Check exact delivery, repeat suppression, nested world and local coordinates, selection, undo, redo and restoration without writing a project. Exercise native Windows messages on the test window only. Keep physical input and hosted Safari limitations explicit.
+
+The first desktop launch did not provide an inspectable session. Use the test workspace and its actual Win32 message loop. An early local filter matched zero tests before the test was added. The workflow now requires both success and the exact named passing result. The visible test passed locally, including a repeat with the workflow's explicit MSVC target. All 33 steps checked the delivered event, full scene, nested coordinates, selection, history, selected rectangle color in the GDI back buffer and successful stage transfer. This does not verify physical input, popup hit testing, desktop composition or GPU output.
+
+Functional source review APPROVED. Integrity source review APPROVED. All six workspace checks passed, including 348 assertions from 23 retrieved workflows. Keep the VS148 hosted Safari limitation visible and check this revision on Actions.

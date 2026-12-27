@@ -210,7 +210,7 @@ mod rename;
 #[cfg(windows)]
 mod script_editor;
 #[cfg(all(windows, feature = "menu-test"))]
-pub use desktop::dispatch_file_item;
+pub use desktop::{WorkspaceStep, dispatch_file_item, exercise_workspace};
 #[cfg(windows)]
 pub use desktop::{
     choose_bmp, choose_color, choose_component, choose_controller, choose_layer_id,

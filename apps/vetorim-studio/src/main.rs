@@ -5906,6 +5906,83 @@ mod tests {
         std::fs::remove_file(binary).unwrap();
         std::fs::remove_dir(dir).unwrap();
     }
+    #[cfg(windows)]
+    #[test]
+    #[ignore = "shows a non-activating Windows Studio workspace"]
+    fn windows_alignment_delivery() {
+        use vetorim_render::WorkspaceStep::{Edit, Key};
+        let mut source = Scene::parse(include_bytes!("../../../examples/ball.json")).unwrap();
+        source.objects[1].parent = Some("ball".into());
+        source.objects[1].pos = Point { x: 220, y: 190 };
+        let mut studio = Studio::new(source.clone()).unwrap();
+        let origin = Point { x: 400, y: 410 };
+        let key = |code, ctrl, shift| Key { code, ctrl, shift };
+        let mut script = vec![(key(9, false, false), Input::Key(9), origin)];
+        for (code, direction, label, x, y) in [
+            (
+                37,
+                Arrow::Left,
+                "Align to stage left\tCtrl+Shift+Left",
+                0,
+                410,
+            ),
+            (38, Arrow::Up, "Align to stage top\tCtrl+Shift+Up", 400, 0),
+            (
+                39,
+                Arrow::Right,
+                "Align to stage right\tCtrl+Shift+Right",
+                800,
+                410,
+            ),
+            (
+                40,
+                Arrow::Down,
+                "Align to stage bottom\tCtrl+Shift+Down",
+                400,
+                500,
+            ),
+        ] {
+            let target = Point { x, y };
+            let align = Input::AlignStage(direction);
+            let undo = key(90, true, false);
+            let redo = key(89, true, false);
+            script.extend([
+                (key(code, true, true), align, target),
+                (undo, Input::Undo, origin),
+                (redo, Input::Redo, target),
+                (undo, Input::Undo, origin),
+                (Edit(label), align, target),
+                (Edit("Undo\tCtrl+Z"), Input::Undo, origin),
+                (Edit("Redo\tCtrl+Y"), Input::Redo, target),
+                (Edit("Undo\tCtrl+Z"), Input::Undo, origin),
+            ]);
+        }
+        let steps = script.iter().map(|row| row.0).collect();
+        let mut expected = script.into_iter();
+        vetorim_render::exercise_workspace(menus::STUDIO, steps, |inputs| {
+            let (_, event, world) = expected.next().unwrap();
+            assert_eq!(inputs, &[event]);
+            let frame = studio.update(inputs, 0);
+            let mut scene = source.clone();
+            scene.objects[1].pos = Point {
+                x: world.x - 180,
+                y: world.y - 220,
+            };
+            assert!(studio.source == scene);
+            assert_eq!(studio.engine.world_pos(1), Some(world));
+            assert_eq!(frame.selected, Some(1));
+            assert_eq!(frame.figures[1].pos, world);
+            assert_eq!(frame.figures[1].rgb, 0xff9467);
+            assert_eq!(studio.selected, Some(1));
+            assert_eq!(studio.undo.len(), usize::from(world != origin));
+            assert_eq!(studio.redo.len(), usize::from(event == Input::Undo));
+            (frame, studio.preview_timeline(), menus::workspace(&studio))
+        })
+        .unwrap();
+        assert!(expected.next().is_none());
+        assert!(studio.source == source);
+    }
+
     #[test]
     fn align_stage_history_and_preview() {
         let mut source = Scene::parse(include_bytes!("../../../examples/ball.json")).unwrap();

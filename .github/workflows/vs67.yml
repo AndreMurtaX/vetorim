@@ -20,6 +20,16 @@ jobs:
           persist-credentials: false
       - name: Fetch locked dependencies
         run: cargo fetch --locked --target x86_64-pc-windows-msvc
+      - name: Verify Windows Studio alignment shortcuts and Edit menu
+        shell: pwsh
+        timeout-minutes: 12
+        run: |
+          $result = cargo test --locked --offline --target x86_64-pc-windows-msvc -p vetorim-studio --bin vetorim-studio tests::windows_alignment_delivery -- --exact --ignored --test-threads=1 --color never
+          $exitCode = $LASTEXITCODE
+          $result
+          if ($exitCode -ne 0 -or $result -cnotcontains 'test tests::windows_alignment_delivery ... ok') {
+            throw 'Windows Studio alignment test did not pass'
+          }
       - name: Build and verify Chrome and Edge
         id: pair
         run: python -B -u tests/browser_pair.py --send-reports

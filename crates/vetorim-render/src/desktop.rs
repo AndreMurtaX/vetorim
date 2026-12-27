@@ -347,7 +347,7 @@ fn open_dialog() {
 }
 #[test]
 fn output_dialog() {
-    let path = r"C:\Art work\Moon 🌙";
+    let path = r"C:\Art work\Moon ðŸŒ™";
     let result = file_with(false, "json", |p| {
         assert_ne!(p.Flags & OFN_NOCHANGEDIR, 0);
         assert_ne!(p.Flags & OFN_NOTESTFILECREATE, 0);
@@ -1052,7 +1052,99 @@ fn arrow_shortcuts() {
     }
 }
 
+#[cfg(feature = "menu-test")]
+#[derive(Clone, Copy)]
+pub enum WorkspaceStep {
+    Key {
+        code: usize,
+        ctrl: bool,
+        shift: bool,
+    },
+    Edit(&'static str),
+}
+
+/// Run on an isolated test thread. Only its input queue receives synthetic keys.
+#[cfg(feature = "menu-test")]
+pub fn exercise_workspace(
+    menus: Menus,
+    steps: Vec<WorkspaceStep>,
+    mut update: impl FnMut(&[Input]) -> (Frame, Option<PreviewTimeline>, CommandBar),
+) -> Result<(), String> {
+    workspace_loop(
+        "Vetorim Studio - alignment test",
+        menus,
+        |inputs, _| {
+            let (frame, rail, bar) = update(inputs);
+            (frame, rail, Some(bar))
+        },
+        WindowMode::Exercise(steps.into_iter()),
+        &mut None,
+        toolbar::SIZE,
+    )
+}
+
+#[cfg(feature = "menu-test")]
+struct ThreadKeys([u8; 256]);
+
+#[cfg(feature = "menu-test")]
+impl Drop for ThreadKeys {
+    fn drop(&mut self) {
+        use windows_sys::Win32::UI::Input::KeyboardAndMouse::SetKeyboardState;
+        // SAFETY: restore the current thread's original 256-key table.
+        unsafe { assert_ne!(SetKeyboardState(self.0.as_ptr()), 0) }
+    }
+}
+
+#[cfg(feature = "menu-test")]
+unsafe fn exercise_step(hwnd: HWND, step: WorkspaceStep) -> Option<ThreadKeys> {
+    use windows_sys::Win32::UI::Input::KeyboardAndMouse::{GetKeyboardState, SetKeyboardState};
+    // SAFETY: the workspace loop owns this live window and its menus.
+    unsafe {
+        match step {
+            WorkspaceStep::Key { code, ctrl, shift } => {
+                let mut original = [0; 256];
+                assert_ne!(GetKeyboardState(original.as_mut_ptr()), 0);
+                let saved = ThreadKeys(original);
+                let mut state = [0; 256];
+                state[VK_CONTROL as usize] = u8::from(ctrl) << 7;
+                state[VK_SHIFT as usize] = u8::from(shift) << 7;
+                assert_ne!(SetKeyboardState(state.as_ptr()), 0);
+                assert_ne!(PostMessageW(hwnd, WM_KEYDOWN, code, 1), 0);
+                if shift && ctrl {
+                    assert_ne!(PostMessageW(hwnd, WM_KEYDOWN, code, (1 << 30) | 1), 0);
+                }
+                Some(saved)
+            }
+            WorkspaceStep::Edit(label) => {
+                let find = |menu, name: &str| {
+                    let mut matches = (0..GetMenuItemCount(menu)).filter(|&i| {
+                        let mut text = [0u16; 256];
+                        let n =
+                            GetMenuStringW(menu, i as u32, text.as_mut_ptr(), 256, MF_BYPOSITION);
+                        n > 0 && String::from_utf16_lossy(&text[..n as usize]) == name
+                    });
+                    let i = matches.next().expect("missing menu entry");
+                    assert!(matches.next().is_none(), "duplicate {name}");
+                    assert_eq!(
+                        GetMenuState(menu, i as u32, MF_BYPOSITION) & (MF_DISABLED | MF_GRAYED),
+                        0
+                    );
+                    i
+                };
+                let root = GetMenu(hwnd);
+                let edit = GetSubMenu(root, find(root, "&Edit"));
+                let id = GetMenuItemID(edit, find(edit, label));
+                assert!((1..=65535).contains(&id));
+                SendMessageW(hwnd, WM_COMMAND, id as usize, 0);
+                None
+            }
+        }
+    }
+}
+
 enum WindowMode {
+    #[cfg(feature = "menu-test")]
+    Exercise(std::vec::IntoIter<WorkspaceStep>),
     Visible,
     #[cfg(test)]
     Smoke,
@@ -1258,6 +1350,13 @@ fn workspace_loop(
         if !smoke {
             ShowWindow(hwnd, SW_SHOW);
         }
+        #[cfg(feature = "menu-test")]
+        let mut mode = mode;
+        #[cfg(feature = "menu-test")]
+        if matches!(mode, WindowMode::Exercise(_)) {
+            ShowWindow(hwnd, SW_SHOWNOACTIVATE);
+            assert_ne!(IsWindowVisible(hwnd), 0);
+        }
         let mut clock = FrameClock::new(Instant::now());
         #[cfg(test)]
         if smoke {
@@ -1276,6 +1375,22 @@ fn workspace_loop(
         let mut pending_button: Option<(usize, CommandBar)> = None;
         let mut secondary_release = None;
         'frames: loop {
+            #[cfg(feature = "menu-test")]
+            let keys = if let WindowMode::Exercise(steps) = &mut mode {
+                let Some(step) = steps.next() else {
+                    assert_ne!(DestroyWindow(hwnd), 0);
+                    let mut quit = MSG::default();
+                    assert_ne!(
+                        PeekMessageW(&mut quit, null_mut(), WM_QUIT, WM_QUIT, PM_REMOVE),
+                        0
+                    );
+                    assert_eq!(quit.message, WM_QUIT);
+                    break;
+                };
+                exercise_step(hwnd, step)
+            } else {
+                None
+            };
             #[cfg(test)]
             if matches!(mode, WindowMode::Toolbar) {
                 let post = |msg, flags, x: i32, y: i32| {
@@ -1644,6 +1759,13 @@ fn workspace_loop(
                 TranslateMessage(&msg);
                 DispatchMessageW(&msg);
             }
+            #[cfg(feature = "menu-test")]
+            {
+                drop(keys);
+                if matches!(mode, WindowMode::Exercise(_)) {
+                    assert!(!CLOSING.get() && IsIconic(hwnd) == 0);
+                }
+            }
             let now = Instant::now();
             let iconic = IsIconic(hwnd) != 0;
             let ms = elapsed_ms(&mut clock, now, iconic);
@@ -1702,6 +1824,8 @@ fn workspace_loop(
             };
             #[cfg(not(test))]
             let close = true;
+            #[cfg(feature = "menu-test")]
+            let close = close && !matches!(mode, WindowMode::Exercise(_));
             if smoke && close {
                 SendMessageW(hwnd, WM_SYSCOMMAND, SC_CLOSE as usize, 0);
             }
@@ -1773,7 +1897,21 @@ fn workspace_loop(
                     );
                     BitBlt(dst, 0, 0, WIDTH, header, dc, 0, HEIGHT + BAR, SRCCOPY);
                 }
-                BitBlt(dst, 0, header, WIDTH, HEIGHT + BAR, dc, 0, 0, SRCCOPY);
+                let _presented = BitBlt(dst, 0, header, WIDTH, HEIGHT + BAR, dc, 0, 0, SRCCOPY);
+                #[cfg(feature = "menu-test")]
+                if matches!(mode, WindowMode::Exercise(_)) {
+                    assert_ne!(_presented, 0);
+                    let rect = &frame.figures[frame.selected.unwrap()];
+                    assert_eq!(
+                        GetPixel(
+                            dc,
+                            rect.pos.x + rect.size.x / 2,
+                            rect.pos.y + rect.size.y / 2
+                        ),
+                        color(rect.rgb)
+                    );
+                    assert_ne!(IsWindowVisible(hwnd), 0);
+                }
                 ReleaseDC(hwnd, dst);
             }
             std::thread::sleep(Duration::from_millis(16).saturating_sub(now.elapsed()));
