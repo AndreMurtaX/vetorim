@@ -2,14 +2,14 @@
 
 Maintainer action - None required.  
 Desktop priority — Windows first, then native macOS, Debian and Ubuntu checks. Mobile deferred.  
-Current work — VS145 native Linux Chromium playback approved locally.  
-Next — Check the hosted Linux browser verdicts and all three reports.  
-Last approval — VS145 native Linux Chromium playback.  
+Current work — VS146 Apple Silicon automation approved locally.  
+Next — Verify all three hosted jobs, native Mac evidence and four browser reports.  
+Last approval — VS146 hosted Apple Silicon verification.  
 Workspace Studio — target/debug/vetorim-studio.exe. The portable VS66 copy predates VS68 and later language work.
 Latest approved Windows kit — target/VS138-bf39f62b6ea64e5297aee90592bc394d/START.md.  
-VS145 functional review — APPROVED. Integrity review — APPROVED.  
+VS146 functional review — APPROVED. Integrity review — APPROVED.  
 Latest workspace verification - All six checks passed, including 348 assertions from 23 retrieved workflows.  
-Public baseline — [3fbac73](https://github.com/AndreMurtaX/vetorim/commit/3fbac73f7cd04079aa2a2a325924ab706dce8551) through VS144.  
+Public baseline — [fc1f578](https://github.com/AndreMurtaX/vetorim/commit/fc1f578a699108d5aa4272af1f0275dc08d79693) through VS145.  
 
 ## Protocol
 
@@ -2070,3 +2070,11 @@ VS145 functional and integrity reviews APPROVED. All six local checks passed, in
 [Run 6](https://github.com/AndreMurtaX/vetorim/actions/runs/52044488268) on e3f2cc8 passed Windows and the Ubuntu comparison. The preinstalled Chromium 158.0.8127.0 snapshot failed before the first case with "No usable sandbox". The revised job uses the stable Ubuntu Chromium snap through its standard launcher. Retain browser security and the original checks, verify the packaged ELF and accept the optional snap version label. Require both reviews again.
 
 Both snap reviews APPROVED. [Run 7](https://github.com/AndreMurtaX/vetorim/actions/runs/52045287794) passed all six cases in Chromium 159.0.8154.112 but rejected the agent after playback. The check assumed a specific X11 token layout and did not log the observed string. Query navigator.platform directly in a separate profile, record both fields and require Linux x86_64 plus an identical Linux agent across all cases. Preserve executable identity, product version, counts and digest checks.
+
+Both corrected source reviews APPROVED. The local suite passed all six checks including 16 report tests. [Run 8](https://github.com/AndreMurtaX/vetorim/actions/runs/52045989275) verified fc1f578. The Windows job passed Chrome 159.0.8154.59 and Edge 159.0.4402.55. Ubuntu 24.04 passed confined Chromium 159.0.8154.112 with navigator.platform Linux x86_64 and an additional Ubuntu token in the agent. Each browser passed six cases and 92 assertions. The three records in target/VS67-52045989275 matched the hosted logs and all 72 digest comparisons against fresh local exports. Hosted functional and integrity reviews APPROVED. Coverage is headless only.
+
+## VS146 - Hosted Apple Silicon verification
+
+Run a standard macOS ARM64 job after Windows and alongside Ubuntu. Require a native Rust host, no Rosetta, the native headless suite and 27 replays, both Windows reports from this commit and run, 48 matching digests and six fresh headless Chrome cases with 92 assertions and 24 matching digests. Force Chrome's arm64 slice and verify product, version and macOS agent. Keep Canvas pixel checks. Separate hosted verification from native Metal and AppKit checks. Preserve Windows and Ubuntu requirements and default Player pixel replays. Reject mismatched hosts, stale evidence and incomplete playback. Require independent functional and integrity reviews before publication and on hosted results.
+
+VS146 functional and integrity reviews APPROVED. All six workspace checks and 19 report tests passed. The hosted Mac template mode tested locally on Windows matched all 72 digest entries from VS145. The Mac host and browser still require direct hosted validation.

@@ -56,3 +56,22 @@ jobs:
         env:
           VS67_REPORTS: ${{ needs.browsers.outputs.reports }}
         run: python3 -B -u tests/browser_pair.py --verify-ubuntu
+
+  macos:
+    needs: browsers
+    runs-on: macos-15
+    timeout-minutes: 25
+    env:
+      CARGO_INCREMENTAL: "0"
+      CARGO_PROFILE_DEV_DEBUG: "0"
+      CARGO_TARGET_DIR: ${{ github.workspace }}/target
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Fetch locked Apple Silicon dependencies
+        run: cargo fetch --locked --target aarch64-apple-darwin
+      - name: Verify native tools, compare Windows reports and run ARM64 Chrome
+        env:
+          VS67_REPORTS: ${{ needs.browsers.outputs.reports }}
+        run: python3 -B -u tests/browser_pair.py --verify-macos

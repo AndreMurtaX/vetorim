@@ -1,4 +1,4 @@
-"""Collect the Windows VS67 pair, compare exports and run Chromium on native Ubuntu."""
+"""Collect the Windows VS67 pair and verify playback on Ubuntu and Apple Silicon."""
 import json
 import os
 from pathlib import Path
@@ -17,6 +17,9 @@ import web
 HOST = "x86_64-pc-windows-msvc"
 TARGET = ROOT / "target"
 LINUX = "x86_64-unknown-linux-gnu"
+MAC = "aarch64-apple-darwin"
+MAC_CHROME = Path("/Applications/Google Chrome.app/Contents/MacOS/Google Chrome")
+MAC_COMMAND = ("/usr/bin/arch", "-arm64", MAC_CHROME)
 CHROMIUM = Path("/snap/bin/chromium")
 CHROMIUM_ELF = Path("/snap/chromium/current/usr/lib/chromium-browser/chrome")
 
@@ -123,13 +126,13 @@ def chromium_identity():
     return binary, info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, version
 
 
-def probe_chromium(folder):
+def probe_browser(folder, command):
     page = folder / "platform.html"
     page.write_bytes(b'<!doctype html><body><script>'
                      b'document.body.dataset.platform = navigator.platform;'
                      b'document.body.dataset.agent = navigator.userAgent;'
                      b'</script></body>')
-    dom = web.run(CHROMIUM, "--headless", "--no-first-run", "--no-default-browser-check",
+    dom = web.run(*command, "--headless", "--no-first-run", "--no-default-browser-check",
                   "--window-size=1250,950", f"--user-data-dir={folder / 'identity-profile'}",
                   "--dump-dom", page.as_uri())
     records = re.findall(r'<body data-platform="([^"]*)" data-agent="([^"]+)">', dom)
@@ -137,6 +140,11 @@ def probe_chromium(folder):
         raise RuntimeError("Missing or ambiguous Chromium platform")
     system, agent = records[0]
     print("Chromium platform and agent", repr(system), repr(agent), flush=True)
+    return system, agent
+
+
+def probe_chromium(folder):
+    system, agent = probe_browser(folder, (CHROMIUM,))
     if (system != "Linux x86_64" or not re.search(r"\bLinux\b", agent)
             or re.search(r"\b(?:Windows|Android|Macintosh|Edg/|aarch64|arm64)\b", agent, re.I)):
         raise RuntimeError("Expected Linux x86-64 Chromium")
@@ -164,6 +172,67 @@ def run_chromium(baseline):
     print("Linux Chromium passed six cases and 92 assertions. All 24 digests matched.")
 
 
+def mac_chrome_identity():
+    binary = MAC_CHROME.resolve(strict=True)
+    info = binary.stat()
+    product = subprocess.check_output([*MAC_COMMAND, "--version"], text=True, timeout=15).strip()
+    if not product.startswith("Google Chrome "):
+        raise RuntimeError("Expected Google Chrome on macOS")
+    version = templates.validate_version(product.removeprefix("Google Chrome "))
+    return binary, info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, version
+
+
+def run_mac_chrome(baseline):
+    identity = mac_chrome_identity()
+    version = identity[-1]
+    print("Testing macOS Chrome", version, "via /usr/bin/arch -arm64", identity[0], flush=True)
+    with tempfile.TemporaryDirectory(dir=TARGET) as folder:
+        system, agent = probe_browser(Path(folder), MAC_COMMAND)
+    # MacIntel is a web compatibility token. Architecture is enforced by arch, not the agent.
+    if (system != "MacIntel" or "Macintosh" not in agent or "Mac OS X" not in agent
+            or re.search(r"Windows|Android|Linux|Edg/|CriOS/", agent, re.I)):
+        raise RuntimeError("Expected desktop macOS Chrome")
+    with tempfile.TemporaryDirectory(dir=TARGET) as folder:
+        results = templates.check(Path(folder), MAC_COMMAND, binary_dir=TARGET / MAC / "debug",
+                                  hosted_mac=True)
+    if mac_chrome_identity() != identity:
+        raise RuntimeError("Mac Chrome changed during the suite")
+    templates.validate_results(results, version)
+    if agent != results[0]["agent"]:
+        raise RuntimeError("Mac Chrome user agent changed during the suite")
+    with tempfile.TemporaryDirectory(dir=TARGET) as folder:
+        path = templates.write_report(Path(folder), MAC_CHROME, results, version)
+        templates.compare_report(path, baseline)
+        print(path.read_text(encoding="utf-8"))
+    print("macOS Chrome passed six cases and 92 assertions. All 24 digests matched.")
+
+
+def verify_macos():
+    import native
+    payload = os.environ.pop("VS67_REPORTS")
+    identity = workflow_identity()
+    if platform.system() != "Darwin" or native.architecture("Darwin") != "arm64":
+        raise RuntimeError("Expected native Apple Silicon")
+    host = native.native_host("Darwin", "arm64", native.run("rustc", "-vV"), native.run("cargo", "-Vv"))
+    if host != MAC or Path(os.environ["CARGO_TARGET_DIR"]).resolve() != TARGET:
+        raise RuntimeError("Unexpected Apple Silicon toolchain or build directory")
+    print("macOS", platform.mac_ver()[0], host, identity, flush=True)
+    subprocess.run(["cargo", "build", "--locked", "--offline", "--workspace",
+                    "--target", host, "--target-dir", str(TARGET), "--profile", "dev"],
+                   cwd=ROOT, check=True, timeout=600)
+    report = native.verify(TARGET / "macos-headless.json", False, print)
+    if report["host"] != MAC or report["replays"] != native.EXPECTED:
+        raise RuntimeError("Unexpected native Mac evidence")
+    print("Native Mac report", json.dumps(report, sort_keys=True), flush=True)
+    print("Headless Player logic and browser Canvas checks only. Metal and AppKit are separate.")
+    with tempfile.TemporaryDirectory(dir=TARGET) as folder:
+        baseline = templates.check(Path(folder), compare=True, binary_dir=TARGET / host / "debug",
+                                   hosted_mac=True)
+    compare_pair(payload, identity, baseline)
+    print("macOS matched all 48 Windows browser digests.")
+    run_mac_chrome(baseline)
+
+
 def verify_ubuntu():
     import native
     payload = os.environ.pop("VS67_REPORTS")
@@ -188,6 +257,9 @@ def verify_ubuntu():
 if __name__ == "__main__":
     if not __debug__:
         sys.exit("Use Python without optimization.")
+    if sys.argv[1:] == ["--verify-macos"]:
+        verify_macos()
+        sys.exit(0)
     if sys.argv[1:] == ["--verify-ubuntu"]:
         verify_ubuntu()
         sys.exit(0)

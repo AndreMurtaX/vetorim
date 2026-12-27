@@ -111,7 +111,8 @@ def check_browser(browser, results, site, rows, count, label):
     if not browser:
         results.append(dict(case=label, passed=count, sha256=hashes))
         return
-    dom = web.run(browser, "--headless", "--no-first-run", "--no-default-browser-check",
+    command = browser if isinstance(browser, tuple) else (browser,)
+    dom = web.run(*command, "--headless", "--no-first-run", "--no-default-browser-check",
                   "--window-size=1250,950", f"--user-data-dir={site.parent / 'profile'}",
                   "--dump-dom", page.as_uri())
     verdicts = re.findall(r'<body data-verdict="([^"]*)" data-agent="([^"]+)">', dom)
@@ -121,7 +122,14 @@ def check_browser(browser, results, site, rows, count, label):
     print(f"{label}: {count} real browser assertions passed", flush=True)
 
 
-def check(work, browser=None, compare=False, binary_dir=ROOT / "target/debug"):
+def player_replays(source, hosted_mac):
+    # Hosted Mac checks exercise all Canvas pixels without requiring a Metal adapter.
+    yield source.with_suffix(".replay")
+    if not hosted_mac:
+        yield source.with_name(source.name + "-pixels.replay")
+
+
+def check(work, browser=None, compare=False, binary_dir=ROOT / "target/debug", *, hosted_mac=False):
     results = [] if browser or compare else None
     suffix = ".exe" if os.name == "nt" else ""
     studio, cli, player = [
@@ -1044,7 +1052,7 @@ if (!world(byId.get("video1Frame2")).visible) throw Error("Wrong pause boundary"
             for file in ("project.vplay", "Web/index.html", "Web/player.js", "Web/style.css"):
                 assert (output / file).read_bytes() == (baseline / file).read_bytes()
             print("Direct movement formulas matched all four original files")
-        for replay in (source.with_suffix(".replay"), source.with_name(name + "-pixels.replay")):
+        for replay in player_replays(source, hosted_mac):
             print(execute(work, player, "--replay", output / "project.vplay", replay))
         rows = web.replay_rows(source.with_suffix(".replay").read_text(encoding="utf-8"))
         web.check_node(Path(node), output / "Web", web.page_replay(name, rows), web.page_count(name), pixels=True)
@@ -1060,7 +1068,7 @@ if (!world(byId.get("video1Frame2")).visible) throw Error("Wrong pause boundary"
             execute(work, cli, "export", copy, release)
             for file in ("project.vplay", "Web/index.html", "Web/player.js", "Web/style.css"):
                 assert (release / file).read_bytes() == (baseline / file).read_bytes()
-            for replay in (source.with_suffix(".replay"), source.with_name(name + "-pixels.replay")):
+            for replay in player_replays(source, hosted_mac):
                 print(execute(work, player, "--replay", release / "project.vplay", replay))
             web.check_node(Path(node), release / "Web", web.page_replay(name, rows),
                            web.page_count(name), pixels=True)

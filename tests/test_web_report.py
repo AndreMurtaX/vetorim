@@ -295,6 +295,73 @@ class ReportTests(unittest.TestCase):
             self.assertNotIn("Linux Chromium passed", str(output.call_args_list))
             self.assertFalse(list(Path(folder).iterdir()))
 
+    @patch("builtins.print")
+    def test_mac_browser_command_and_replays(self, _output):
+        command = ("/usr/bin/arch", "-arm64", Path("/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"))
+        self.assertEqual(browser_pair.MAC_COMMAND, command)
+        source = Path("starlock")
+        self.assertEqual(list(templates.player_replays(source, False)),
+                         [Path("starlock.replay"), Path("starlock-pixels.replay")])
+        self.assertEqual(list(templates.player_replays(source, True)), [Path("starlock.replay")])
+        with tempfile.TemporaryDirectory() as tmp, patch.object(web, "run") as run:
+            site = Path(tmp)
+            for name in ("index.html", "style.css", "player.js"):
+                (site / name).write_bytes(b"<head></head>")
+            run.return_value = '<body data-verdict="pass-4" data-agent="HeadlessChrome/159.0.0.0">'
+            templates.check_browser(command, [], site, [], 4, "Components")
+            self.assertEqual(run.call_args.args[:4], (*command, "--headless"))
+            self.assertNotIn("--no-sandbox", run.call_args.args)
+
+    @patch("builtins.print")
+    def test_mac_browser_evidence(self, output):
+        baseline = [dict(case=name, passed=count, sha256={key: "c" * 64 for key in
+                    ("index.html", "style.css", "player.js", "check.js")})
+                    for name, count in templates.EXPECTED]
+        agent = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) HeadlessChrome/159.0.0.0"
+        results = [dict(row, agent=agent) for row in baseline]
+        identity = (Path("Google Chrome"), 1, 2, 3, 4, "159.0.1234.0")
+        with tempfile.TemporaryDirectory() as tmp, patch.object(browser_pair, "TARGET", Path(tmp)), \
+                patch.object(browser_pair, "mac_chrome_identity", return_value=identity) as product, \
+                patch.object(browser_pair, "probe_browser", return_value=("MacIntel", agent)) as probe, \
+                patch.object(templates, "check", return_value=results) as check:
+            browser_pair.run_mac_chrome(baseline)
+            self.assertEqual(probe.call_args.args[1], browser_pair.MAC_COMMAND)
+            self.assertEqual(check.call_args.args[1], browser_pair.MAC_COMMAND)
+            self.assertEqual(check.call_args.kwargs["binary_dir"], Path(tmp) / browser_pair.MAC / "debug")
+            self.assertTrue(check.call_args.kwargs["hosted_mac"])
+            self.assertEqual(json.loads(output.call_args_list[-2].args[0])["passed"], 92)
+            output.reset_mock()
+            for bad in (("Linux x86_64", agent), ("MacIntel", agent + " Edg/159.0"),
+                        ("MacIntel", agent.replace("159", "158"))):
+                probe.return_value = bad
+                with self.assertRaises(RuntimeError):
+                    browser_pair.run_mac_chrome(baseline)
+            probe.return_value = ("MacIntel", agent)
+            for bad in (results[:-1], results[:-1] + [dict(results[-1], sha256={})]):
+                check.return_value = bad
+                with self.assertRaises(RuntimeError):
+                    browser_pair.run_mac_chrome(baseline)
+            check.return_value = results
+            product.side_effect = [identity, (*identity[:-1], "159.0.1234.1")]
+            with self.assertRaisesRegex(RuntimeError, "changed"):
+                browser_pair.run_mac_chrome(baseline)
+            self.assertNotIn("macOS Chrome passed", str(output.call_args_list))
+
+    def test_reject_intel_mac_host_and_translation(self):
+        import native
+        import os
+        with patch.dict(os.environ, {"VS67_REPORTS": "fixture"}), \
+                patch.object(browser_pair, "workflow_identity", return_value={}), \
+                patch.object(browser_pair.platform, "system", return_value="Darwin"), \
+                patch.object(browser_pair.platform, "machine", return_value="x86_64"), \
+                patch.object(native, "run", return_value="0") as command:
+            with self.assertRaisesRegex(RuntimeError, "Apple Silicon"):
+                browser_pair.verify_macos()
+            os.environ["VS67_REPORTS"] = "fixture"
+            command.return_value = "1"
+            with self.assertRaisesRegex(RuntimeError, "Rosetta"):
+                browser_pair.verify_macos()
+
     def test_legacy_and_mixed(self):
         legacy = dict(suite="Vetorim web", expected=383, passed=383, ok=True, results=[
             dict(name=name, expected=count, ok=True, verdict=f"pass-{count}")
