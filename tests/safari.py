@@ -72,10 +72,18 @@ def navigate(port, session, page):
         request(port, "POST", session + "/url", {"url": url})
         result = request(port, "POST", session + "/execute/sync", {
             "script": """return [location.href, navigator.platform, navigator.userAgent,
-                         document.body.dataset.agent, document.body.dataset.verdict];""",
+                         document.body.dataset.agent, document.body.dataset.verdict,
+                         document.querySelector("canvas").dataset.readback];""",
             "args": []})
         print("Safari page", result[1:], flush=True)
-        if (len(result) != 5 or result[:2] != [url, "MacIntel"] or not result[2]
+        if len(result) == 6 and str(result[4]).startswith("failed"):
+            print("Safari stage readback", request(port, "POST", session + "/execute/sync", {
+                "script": """try {
+                    return Array.from(document.querySelector("canvas").getContext("2d")
+                        .getImageData(100, 100, 1, 1).data);
+                } catch (e) { return e.name + ": " + e.message; }""", "args": []}), flush=True)
+        if (len(result) != 6 or result[:2] != [url, "MacIntel"] or not result[2]
+                or not result[5] or not (result[5] == "default" or result[5].startswith("InvalidStateError:"))
                 or result[2] != result[3]):
             raise RuntimeError("Unexpected Safari page or agent")
         return result[4], result[3]

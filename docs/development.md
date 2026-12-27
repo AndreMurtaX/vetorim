@@ -2092,3 +2092,7 @@ Corrected functional and integrity reviews APPROVED. All six local checks passed
 [Run 10](https://github.com/AndreMurtaX/vetorim/actions/runs/52095963102) on 2d1416d passed Windows and Ubuntu. Both macos-15 attempts were cancelled in the queue before any steps ran. Move the job to the standard macos-26 ARM64 image and retain all checks.
 
 Functional and integrity reviews of the runner change APPROVED. All six workspace checks passed again.
+
+[Run 11](https://github.com/AndreMurtaX/vetorim/actions/runs/52099863968) on 4f0f529 passed native Mac checks and Chrome. Safari 27.2 opened Components but reported an invalid state. Test the Canvas readback hypothesis with an independent probe before playback, a readback hint only after InvalidStateError and a stage diagnostic on failure. Require all original verdicts, pixels and digests.
+
+Both diagnostic source reviews APPROVED. All six local checks passed, including 23 report tests. A run requiring the hint covers the instrumented test page only.

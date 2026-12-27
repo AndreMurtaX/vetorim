@@ -105,12 +105,34 @@ def write_report(folder, browser, results, version):
     return Path(out.name)
 
 
+# The VS67 page can run on a VM without a usable accelerated Canvas surface.
+# Probe a separate surface before the deferred player acquires its own context.
+CANVAS_PROBE = """<script>
+(() => {
+    const probe = document.createElement("canvas");
+    const stage = document.querySelector("canvas");
+    probe.width = stage.width;
+    probe.height = stage.height;
+    try {
+        const c = probe.getContext("2d");
+        c.fillRect(0, 0, 1, 1);
+        c.getImageData(0, 0, 1, 1);
+        stage.dataset.readback = "default";
+    } catch (error) {
+        stage.dataset.readback = error.name + ": " + error.message;
+        if (error.name === "InvalidStateError")
+            stage.getContext("2d", {willReadFrequently: true});
+    }
+})();
+</script>"""
+
+
 def check_browser(browser, results, site, rows, count, label):
     if not browser and results is None:
         return
     markup = (site / "index.html").read_text(encoding="utf-8")
     script = web.harness(rows, True) + "\ndocument.body.dataset.agent = navigator.userAgent;\n"
-    page = web.write_test_page(site, markup, script)
+    page = web.write_test_page(site, markup.replace("</body>", CANVAS_PROBE + "</body>"), script)
     hashes = {}
     for file in ("index.html", "style.css", "player.js", "check.js"):
         data = (site / file).read_bytes()

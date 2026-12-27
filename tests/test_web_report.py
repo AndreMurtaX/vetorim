@@ -55,17 +55,36 @@ class ReportTests(unittest.TestCase):
             with self.assertRaises(RuntimeError):
                 safari.version_of(dict(caps, **change))
         url = "http://127.0.0.1/test.html"
-        record = [url, "MacIntel", self.SAFARI, self.SAFARI, "pass-4"]
+        record = [url, "MacIntel", self.SAFARI, self.SAFARI, "pass-4", "default"]
         with patch.object(safari, "serve") as serve, patch.object(safari, "request") as request:
             serve.return_value.__enter__.return_value = url
             request.side_effect = [None, record]
             self.assertEqual(safari.navigate(1, "/session/id", None), ("pass-4", self.SAFARI))
-            for index in range(4):
+            request.side_effect = [None, record[:4] + ["failed readback", "InvalidStateError: probe"], "error"]
+            self.assertEqual(safari.navigate(1, "/session/id", None)[0], "failed readback")
+            for index in (0, 1, 2, 3, 5):
                 bad = record.copy()
                 bad[index] = "unexpected"
                 request.side_effect = [None, bad]
                 with self.assertRaises(RuntimeError):
                     safari.navigate(1, "/session/id", None)
+
+    def test_canvas_readback_probe(self):
+        script = templates.CANVAS_PROBE.removeprefix("<script>").removesuffix("</script>")
+        for failure, expected in (("", 0), ("InvalidStateError", 1), ("SecurityError", 0)):
+            code = """
+                let calls = 0;
+                const stage = {dataset:{}, getContext(kind, options) {
+                    if (kind !== "2d" || options.willReadFrequently !== true) throw Error();
+                    calls++;
+                }};
+                const probe = {getContext() { return {
+                    fillRect(){}, getImageData(){ if (failure) throw {name:failure}; }
+                }; }};
+                const document = {querySelector:()=>stage, createElement:()=>probe};
+            """
+            subprocess.run(["node", "-e", f"const failure = '{failure}';" + code + script +
+                            f"if (calls !== {expected}) throw Error();"], check=True, timeout=10)
 
     def test_safari_resources(self):
         from http.client import HTTPConnection
