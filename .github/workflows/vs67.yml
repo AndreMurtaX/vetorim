@@ -44,8 +44,14 @@ jobs:
       - name: Prepare offscreen Vulkan and locked Linux dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends libvulkan1 mesa-vulkan-drivers
+          sudo apt-get install -y --no-install-recommends libvulkan1 mesa-vulkan-drivers snapd
           cargo fetch --locked --target x86_64-unknown-linux-gnu
+      - name: Install confined stable Chromium
+        run: |
+          sudo snap wait system seed.loaded
+          sudo snap install chromium --channel=latest/stable
+          snap list chromium
+          /snap/bin/chromium --version
       - name: Compare Windows reports and run native Linux Chromium
         env:
           VS67_REPORTS: ${{ needs.browsers.outputs.reports }}

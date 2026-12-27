@@ -232,22 +232,25 @@ class ReportTests(unittest.TestCase):
         output.assert_not_called()
 
     def test_linux_chromium_identity(self):
-        with tempfile.TemporaryDirectory() as tmp, patch.object(subprocess, "check_output") as version:
-            browser = Path(tmp) / "chromium"
+        with tempfile.TemporaryDirectory() as tmp, patch.object(subprocess, "check_output") as version, \
+                patch.object(browser_pair, "CHROMIUM_ELF", Path(tmp) / "chrome"):
+            browser = Path(tmp) / "chrome"
             with self.assertRaises(FileNotFoundError):
-                browser_pair.chromium_identity(browser)
+                browser_pair.chromium_identity()
             for bad in (b"", b"MZ", b"\x7fELF\x02\x01" + bytes(12) + b"\xb7\x00"):
                 browser.write_bytes(bad)
                 with self.assertRaisesRegex(RuntimeError, "native x86-64"):
-                    browser_pair.chromium_identity(browser)
+                    browser_pair.chromium_identity()
             version.assert_not_called()
             browser.write_bytes(b"\x7fELF\x02\x01" + bytes(12) + b"\x3e\x00")
             for bad in ("Google Chrome 159.0.1234.0", "Chromium 159.0.0.0", "Chromium 159"):
                 version.return_value = bad
                 with self.assertRaises((ValueError, RuntimeError)):
-                    browser_pair.chromium_identity(browser)
-            version.return_value = "Chromium 159.0.1234.0\n"
-            self.assertEqual(browser_pair.chromium_identity(browser)[-1], "159.0.1234.0")
+                    browser_pair.chromium_identity()
+            for suffix in ("", " snap"):
+                version.return_value = "Chromium 159.0.1234.0" + suffix + "\n"
+                self.assertEqual(browser_pair.chromium_identity()[-1], "159.0.1234.0")
+                self.assertEqual(version.call_args.args[0], [Path("/snap/bin/chromium"), "--version"])
 
     @patch("builtins.print")
     def test_linux_chromium_evidence(self, output):
@@ -261,7 +264,7 @@ class ReportTests(unittest.TestCase):
                 patch.object(browser_pair, "chromium_identity", return_value=identity) as probe, \
                 patch.object(templates, "check", return_value=results) as check:
             browser_pair.run_chromium(baseline)
-            self.assertEqual(check.call_args.args[1], Path("/usr/bin/chromium"))
+            self.assertEqual(check.call_args.args[1], Path("/snap/bin/chromium"))
             self.assertEqual(check.call_args.kwargs["binary_dir"], Path(folder) / browser_pair.LINUX / "debug")
             self.assertEqual(json.loads(output.call_args_list[-2].args[0])["passed"], 92)
             output.reset_mock()
