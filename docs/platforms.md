@@ -26,6 +26,10 @@ VS148 additionally checks all six original index pages on loopback HTTP. Look fo
 
 The original-page control checks use DOM button activation through SafariDriver. Pointer delivery and physical input require separate desktop testing.
 
+The maintainer confirmed that Starlock and Tidepost worked as expected in Safari on a physical Mac mini. The distributed VS148 kit contains the same 18 original export files checked in [run 16](https://github.com/AndreMurtaX/vetorim/actions/runs/52121067327/job/161342788325). This manual observation covers those two scenes only. The hosted Safari 27.2 session passed the controls but returned the page background at the first sampled location in each scene. A separate default Canvas on a blank page also failed readback. Keep the screenshot checks mandatory and record the physical and hosted results separately.
+
+The maintainer accepted the two physical scenes for VS148 closure. The GitHub Actions limitation remains open. A failed hosted screenshot still fails the job and requires investigation on a runner with a working default Canvas.
+
 The Ubuntu 24.04 job follows the Windows browser job. It verifies the checkout and Rust host, builds the native Linux tools, and runs the template suite with Player, Node and offscreen Vulkan. Mesa provides a software rendering option for pixel replays. The VS144 comparison requires both Windows reports and 48 matching file digests. VS145 then launches the stable Chromium snap through /snap/bin/chromium on a fresh set of exports. Look for six real browser verdicts, the Linux JSON report and 24 matching file digests. The 92 assertions include synthetic DOM events and Canvas pixel reads. Neither headless playback nor software rendering establishes visible window support or hardware acceleration.
 
 | Platform | Rust target | Workspace check | Native execution | Window |

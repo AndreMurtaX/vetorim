@@ -92,6 +92,7 @@ pub enum Input {
     Key(u32),
     Arrow(vetorim_core::Arrow),
     Resize(vetorim_core::Arrow),
+    AlignStage(vetorim_core::Arrow),
     ShiftKey(u32),
     SeekTenth(u8),
     SeekPermille(u16),

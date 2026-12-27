@@ -2,14 +2,14 @@
 
 Maintainer action - None required.  
 Desktop priority — Windows first, then native macOS, Debian and Ubuntu checks. Mobile deferred.  
-Current work — VS148 original Safari exports approved locally.
-Next — Verify original controls and viewport colors on Apple Silicon and review hosted evidence.
-Last approval — VS148 original export automation source.
+Current work — VS149 Studio alignment approved locally. VS148 closed by maintainer acceptance of two physical Safari scenes.
+Next — Check hosted results and verify the Windows alignment menu in a visible Studio session.
+Last approval — VS149 stage edge alignment.
 Workspace Studio — target/debug/vetorim-studio.exe. The portable VS66 copy predates VS68 and later language work.
 Latest approved Windows kit — target/VS138-bf39f62b6ea64e5297aee90592bc394d/START.md.  
-VS148 functional source review — APPROVED. Integrity source review — APPROVED.
+VS149 functional review — APPROVED. Integrity review — APPROVED.
 Latest workspace verification - All six checks passed, including 348 assertions from 23 retrieved workflows.  
-Public baseline — [c78a614](https://github.com/AndreMurtaX/vetorim/commit/c78a61428822f3086aaa852d9ad62bf37b5df844) through VS147.
+Public baseline — [f4fbbbc](https://github.com/AndreMurtaX/vetorim/commit/f4fbbbc20ca887d40e0e582a4ecd524622f47f87) through VS148. Last fully green hosted baseline — c78a614.
 
 ## Protocol
 
@@ -2118,3 +2118,27 @@ Both DOM activation reviews APPROVED. All six local checks and 26 report tests p
 [Run 15](https://github.com/AndreMurtaX/vetorim/actions/runs/52115068006) on 7b37ee1 reached Paused on every page. Starlock and Tidepost returned body background 101622 instead of FF967C and FA9B78. Check presentation after bounded delays, finish all controls and diagnose the default context separately if playback fails. Retain the original color and file requirements.
 
 Both diagnostic reviews APPROVED. The local suite passed all six checks and 27 report tests. Both reviewers confirmed simulated blank frames still fail after recording control evidence.
+
+Shutdown checkpoint for [run 16](https://github.com/AndreMurtaX/vetorim/actions/runs/52121067327) on f4fbbbc20ca887d40e0e582a4ecd524622f47f87. Windows and Ubuntu passed. Three Mac attempts were cancelled before startup. Job 161185004988 was queued at the last check. No local test was running. Both judges approved the diagnostic source. Hosted acceptance remains pending.
+
+[Run 16, attempt 8](https://github.com/AndreMurtaX/vetorim/actions/runs/52121067327/job/161342788325) ran f4fbbbc on macOS 26.7.3 ARM64 after seven queue cancellations. Safari 27.2 loaded the six original pages. All 18 hashes and 30 DOM states matched. Starlock and Tidepost returned body background 101622 at their first sample after all three delays. The standalone 32 by 32 default Canvas in about:blank raised InvalidStateError without the player. This suggests a host or browser issue but does not establish its cause. Both independent visual reviews REJECTED. The five instrumented reports passed 460 assertions and matched 120 digests. Native tests passed 403 checks and 268 replay assertions. Evidence is in target/VS67-52121067327 including diagnostic.json. SSH to the physical Mac was blocked before authentication. The local visual kit in target/VS148-original-f4fbbbc contains the 18 unchanged export files and a separate START.html launcher. A manual file URL check is supplementary to hosted HTTP acceptance.
+
+### VS148 physical Mac follow-up
+
+The maintainer reported that Starlock and Tidepost both worked as expected in Safari on the Mac mini. The supplied Vetorim-VS148-Safari.zip (SHA-256 41af1acc3d4857b5340cba0a0f12fea3cd4cfb8ef68adbc5004520024e429f43) contains a separate START.html and six original three-file exports. All 18 file digests match the original-page records for f4fbbbc in run 16. The exports contain neither the readback hint nor check.js. The archive hash identifies the supplied package, not a measurement on the Mac.
+
+Record manual playback for those two scenes only. There are no physical-machine pixel measurements, exact browser version or independent observations of the other four pages. The physical result does not supersede the failed hosted screenshots. Retain all six required color samples and the existing failure behavior. No product or workflow changes.
+
+Independent functional and integrity reviews both APPROVED the two-scene manual result and REJECTED full VS148 acceptance. All six local workspace checks passed again, including 27 report tests and 348 assertions across 23 retrieved examples. The SSH connection to the physical Mac was denied before authentication. Keep VS147 as the last fully verified baseline. Recheck the original screenshots on a runner with a functioning default Canvas before closing VS148.
+
+The maintainer subsequently accepted the manual Starlock and Tidepost result on Mac mini Safari as sufficient to close VS148. This supersedes the requirement to wait for hosted screenshots to close this increment. Run 16 remains failed. Keep its diagnostics and all automatic checks. No claim of a hosted visual pass or coverage of additional physical scenes.
+
+Both functional and integrity reviewers APPROVED closure under the revised criterion. The GitHub Actions screenshot limitation remains open.
+
+## VS149 - Align a layer to a stage edge
+
+Use Ctrl+Shift+arrow, the Windows Edit menu or an align recipe command to place a selected layer flush with the left, right, top or bottom stage edge. Preserve the other coordinate, size, relative motion, hierarchy and selection. Require undo and redo, no history for unchanged placement, preview isolation, rejection of transformed or out-of-range edits and unchanged arrow, nudge and resize behavior.
+
+An initial Linux shortcut test patch targeted the Page Up and Page Down loop by mistake. Restore that guard and test alignment in the arrow loop. The first integrity review APPROVED, but functional review REJECTED the composite transform check. A regression reproduced the error with 200 percent and 50 percent ancestor scales. Check local transforms throughout the ancestor chain and preserve the selected leaf, source and history on rejection.
+
+Both corrected VS149 source reviews APPROVED. The opposing-scale regression now passes. All six local workspace checks passed, including the refreshed RAG corpus and 348 assertions from 23 retrieved examples. A Windows CLI check aligned resetButton in ball.json to (800, 500), reopened the result and moved it to (0, 0). Native Player and the Node web host each passed four position, motion and reset checks. Overwrite and malformed alignment attempts preserved the inputs. Physical keyboard and menu delivery remain unverified. The VS148 hosted screenshot limitation remains open.

@@ -1602,6 +1602,27 @@ impl Studio {
                     self.source.background
                 );
             }
+            Input::AlignStage(edge) => {
+                let i = self.selected.ok_or("Select a layer first")?;
+                // Opposing local transforms may cancel in a composed world matrix.
+                let parents = self.source.parent_indices()?;
+                if std::iter::successors(Some(i), |&index| parents[index])
+                    .any(|index| self.source.objects[index].has_transform())
+                {
+                    return Err(
+                        "Reset layer and ancestor rotation and scale before alignment".into(),
+                    );
+                }
+                let size = self.source.objects[i].size;
+                let mut pos = self.engine.world_pos(i).ok_or("Invalid selection")?;
+                match edge {
+                    Arrow::Left => pos.x = 0,
+                    Arrow::Right => pos.x = 900 - size.x,
+                    Arrow::Up => pos.y = 0,
+                    Arrow::Down => pos.y = 540 - size.y,
+                }
+                return self.place_selected(pos);
+            }
             Input::Key(36) => {
                 let i = self.selected.ok_or("Select a layer first")?;
                 self.require_flat(i)?;
@@ -5884,6 +5905,66 @@ mod tests {
         std::fs::remove_file(json).unwrap();
         std::fs::remove_file(binary).unwrap();
         std::fs::remove_dir(dir).unwrap();
+    }
+    #[test]
+    fn align_stage_history_and_preview() {
+        let mut source = Scene::parse(include_bytes!("../../../examples/ball.json")).unwrap();
+        source.objects[1].parent = Some("ball".into());
+        let mut s = Studio::new(source.clone()).unwrap();
+        let right = Input::AlignStage(Arrow::Right);
+        assert!(s.handle(&right).is_err());
+        s.update(&[Input::Key(9), right], 0);
+        assert_eq!(s.engine.world_pos(1), Some(Point { x: 800, y: 630 }));
+        assert_eq!(s.source.objects[1].pos, Point { x: 620, y: 410 });
+        assert_eq!(s.selected, Some(1));
+        let edited = s.source.clone();
+        s.update(&[right, Input::Undo], 0);
+        assert!(s.source == source);
+        s.update(&[Input::Key(32), right, Input::Key(32)], 0);
+        assert!(s.source == source && !s.preview);
+        s.handle(&Input::Redo).unwrap();
+        assert!(s.source == edited);
+        s.update(&[Input::Key(9), Input::AlignStage(Arrow::Up)], 0);
+        assert_eq!(s.engine.world_pos(1), Some(Point { x: 800, y: 410 }));
+        assert!(s.source.objects[0].motion == source.objects[0].motion);
+    }
+    #[test]
+    fn align_stage_rejects_cancelled_ancestor_scales() {
+        let mut scene = Scene::parse(include_bytes!("../../../examples/ball.json")).unwrap();
+        let mut leaf = scene.objects[1].clone();
+        leaf.id = "leaf".into();
+        leaf.parent = Some("resetButton".into());
+        scene.objects.push(leaf);
+        scene.objects[1].parent = Some("ball".into());
+        for (object, scale) in scene.objects.iter_mut().zip([200, 50]) {
+            object.scale_x_percent = scale;
+            object.scale_y_percent = scale;
+        }
+        let mut s = Studio::new(scene.clone()).unwrap();
+        s.update(&[Input::Key(9), Input::Key(68), Input::Undo], 0);
+        assert_eq!(s.selected, Some(2));
+        assert!(s.handle(&Input::AlignStage(Arrow::Left)).is_err());
+        assert!(s.source == scene && s.undo.is_empty() && s.redo.len() == 1);
+        assert_eq!(s.selected, Some(2));
+    }
+    #[test]
+    fn align_stage_rejects_unsafe_placement() {
+        let mut source = Scene::parse(include_bytes!("../../../examples/ball.json")).unwrap();
+        source.objects[0].pos.x = -10000;
+        source.objects[1].parent = Some("ball".into());
+        let mut s = Studio::new(source.clone()).unwrap();
+        s.update(
+            &[Input::Key(9), Input::AlignStage(Arrow::Up), Input::Undo],
+            0,
+        );
+        assert!(s.handle(&Input::AlignStage(Arrow::Right)).is_err());
+        assert!(s.source == source && s.undo.is_empty());
+        s.handle(&Input::Redo).unwrap();
+        assert_eq!(s.engine.world_pos(1).unwrap().y, 0);
+        s.set_transform(45, 100, 100).unwrap();
+        let before = s.source.clone();
+        assert!(s.handle(&Input::AlignStage(Arrow::Down)).is_err());
+        assert!(s.source == before);
     }
     #[test]
     fn center_and_nudge_offstage() {

@@ -1,6 +1,6 @@
 use vetorim_format::Arrow;
 use vetorim_render::{
-    Input::{AllTargets, Capture, Key, New, Open, Redo, Resize, ShiftKey, Undo},
+    Input::{AlignStage, AllTargets, Capture, Key, New, Open, Redo, Resize, ShiftKey, Undo},
     Menus,
 };
 
@@ -83,6 +83,19 @@ pub const STUDIO: Menus = &[
             ("Select frontmost child\tShift+C", ShiftKey(67)),
             ("Select next sibling\tShift+N", ShiftKey(78)),
             ("Center on stage\tHome", Key(36)),
+            (
+                "Align to stage left\tCtrl+Shift+Left",
+                AlignStage(Arrow::Left),
+            ),
+            (
+                "Align to stage right\tCtrl+Shift+Right",
+                AlignStage(Arrow::Right),
+            ),
+            ("Align to stage top\tCtrl+Shift+Up", AlignStage(Arrow::Up)),
+            (
+                "Align to stage bottom\tCtrl+Shift+Down",
+                AlignStage(Arrow::Down),
+            ),
             ("Move left one pixel\tShift+Left", ShiftKey(37)),
             ("Move up one pixel\tShift+Up", ShiftKey(38)),
             ("Move right one pixel\tShift+Right", ShiftKey(39)),
@@ -395,6 +408,10 @@ fn menu_authoring() {
     #[cfg(windows)]
     assert_eq!(item("Rename layer..."), Key(113));
     assert_eq!(item("Duplicate hierarchy"), ShiftKey(68));
+    assert_eq!(item("Align to stage left"), AlignStage(Arrow::Left));
+    assert_eq!(item("Align to stage right"), AlignStage(Arrow::Right));
+    assert_eq!(item("Align to stage top"), AlignStage(Arrow::Up));
+    assert_eq!(item("Align to stage bottom"), AlignStage(Arrow::Down));
     assert_eq!(item("Bring hierarchy to front"), ShiftKey(33));
     assert_eq!(item("Send hierarchy to back"), ShiftKey(34));
     assert_eq!(item("Select parent"), ShiftKey(80));

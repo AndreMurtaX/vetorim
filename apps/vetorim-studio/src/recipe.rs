@@ -1,5 +1,5 @@
 //! Replay a small, closed set of Studio edits without a native window.
-use super::{Easing, Input, Point, Scene, StopEdit, Studio};
+use super::{Arrow, Easing, Input, Point, Scene, StopEdit, Studio};
 use std::{io::Read, path::Path};
 
 pub fn run(source: &Path, recipe: &Path, output: &Path) -> Result<(), String> {
@@ -246,6 +246,13 @@ fn edit(s: &mut Studio, fields: &[&str]) -> Result<(), String> {
                 }
                 ["place", x, y] => s.place_selected(point(x, y)?),
                 ["center"] => s.handle(&Input::Key(36)),
+                ["align", edge] => s.handle(&Input::AlignStage(match *edge {
+                    "left" => Arrow::Left,
+                    "right" => Arrow::Right,
+                    "top" => Arrow::Up,
+                    "bottom" => Arrow::Down,
+                    _ => return Err("Expected align left, right, top or bottom".into()),
+                })),
                 ["opacity", value] => {
                     let n = value
                         .parse::<u8>()
@@ -323,6 +330,34 @@ fn edit(s: &mut Studio, fields: &[&str]) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn align_stage_recipe() {
+        let scene = Scene::parse(include_bytes!("../../../examples/ball.json")).unwrap();
+        for (edge, x, y) in [
+            ("left", 0, 410),
+            ("right", 800, 410),
+            ("top", 400, 0),
+            ("bottom", 400, 500),
+        ] {
+            let s = apply(
+                scene.clone(),
+                &format!("select-id resetButton\nalign {edge}"),
+            )
+            .unwrap();
+            let mut expected = scene.clone();
+            expected.objects[1].pos = Point { x, y };
+            assert!(s.source == expected);
+        }
+        for cmd in ["align", "align up", "align Left", "align top bottom"] {
+            assert!(apply(scene.clone(), &format!("select-id resetButton\n{cmd}")).is_err());
+        }
+        let s = apply(
+            scene,
+            "select-id ball\nsize 1001 541\nalign right\nalign bottom",
+        )
+        .unwrap();
+        assert_eq!(s.source.objects[0].pos, Point { x: -101, y: -1 });
+    }
     #[test]
     fn select_next_recipe() {
         let scene = Scene::parse(include_bytes!("../../../examples/balloon.json")).unwrap();

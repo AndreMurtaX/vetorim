@@ -845,7 +845,7 @@ mod tests {
             assert_eq!(key(&mut held, code, sym), None);
             assert_eq!(shortcut(sym, false, false), Some(Input::Arrow(arrow)));
             assert_eq!(shortcut(sym, false, true), Some(Input::Resize(arrow)));
-            assert_eq!(shortcut(sym, true, true), None);
+            assert_eq!(shortcut(sym, true, true), Some(Input::AlignStage(arrow)));
         }
     }
 }

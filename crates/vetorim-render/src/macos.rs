@@ -48,6 +48,11 @@ fn mac_keys_and_stage_edges() {
     assert_eq!(command('b', true, false, true), Some(Input::Capture));
     assert_eq!(command('b', false, false, true), None);
     assert_eq!(command('b', true, true, true), None);
+    assert_eq!(
+        command('\u{f702}', true, true, true),
+        Some(Input::AlignStage(Arrow::Left))
+    );
+    assert_eq!(command('\u{f702}', false, true, true), None);
     assert_eq!(command('\u{7f}', true, false, false), Some(Input::Key(8)));
     for digit in '4'..='9' {
         assert_eq!(

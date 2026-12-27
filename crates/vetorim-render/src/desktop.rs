@@ -900,8 +900,9 @@ fn key_input(code: usize, control: bool, shift: bool, repeated: bool) -> Option<
         (_, 219 | 221) if control || shift => return None,
         (true, 90) => Input::Undo,
         (true, 89) => Input::Redo,
-        (true, 37..=40) if !shift => Input::Resize([Left, Up, Right, Down][code - 37]),
-        (true, 8 | 13 | 27 | 32 | 33 | 34 | 37..=40 | 67..=77 | 80 | 81 | 83..=88) => {
+        (true, 37..=40) if shift => Input::AlignStage([Left, Up, Right, Down][code - 37]),
+        (true, 37..=40) => Input::Resize([Left, Up, Right, Down][code - 37]),
+        (true, 8 | 13 | 27 | 32 | 33 | 34 | 67..=77 | 80 | 81 | 83..=88) => {
             return None;
         }
         (false, key @ (8 | 9 | 33 | 34 | 37..=40 | 52..=57 | 65..=90 | 188 | 190)) if shift => {
@@ -1039,7 +1040,11 @@ fn arrow_shortcuts() {
             key_input(code, true, false, false),
             Some(Input::Resize(key))
         );
-        assert_eq!(key_input(code, true, true, false), None);
+        assert_eq!(
+            key_input(code, true, true, false),
+            Some(Input::AlignStage(key))
+        );
+        assert_eq!(key_input(code, true, true, true), None);
         assert_eq!(
             key_input(code, false, true, false),
             Some(Input::ShiftKey(code as u32))

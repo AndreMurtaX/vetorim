@@ -2,6 +2,10 @@
 
 Vetorim is a Rust environment for authoring 2D games and interactive vector animations. A creator should be able to distribute a project to a standalone player without including the editor or compiler.
 
+## VS149 - Stage edge alignment
+
+Studio maps Ctrl+Shift+arrow, Windows Edit commands and recipe alignment to the same placement operation. Use the selected layer's declared box at rest in stage coordinates. Right and bottom subtract the layer size from 900 and 540, so oversized layers can extend past the opposite edge. A group uses its stored box. Descendants move with their parent and do not expand that box. Reject rotation or scaling on the layer and each ancestor, including transforms that cancel in world space. The existing placement path converts back to parent coordinates and checks the local range before changing history. No change to scene serialization, playback or browser exports.
+
 [Overview](../vetorim.md) · [Developer instructions](../AGENTS.md) · [Development log](development.md) · [Scene reference](rag/guide.md)
 
 ## VS33 integer field operands

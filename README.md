@@ -265,6 +265,7 @@ Use the number row for keyboard shortcuts. Select a shape before changing its pr
 | Shift+P, Shift+C, Shift+N | Select the parent, frontmost direct child or next sibling in Tab order. Top-level layers are siblings. |
 | Tab, Shift+Tab | Cycle through all layers, including covered and offstage shapes. Tab starts at the front and moves toward the back. Shift+Tab reverses the order. |
 | Home | Center the selected shape on stage, including covered or offstage layers. |
+| Ctrl+Shift+arrow | Align the selected layer's box to the corresponding stage edge. The other coordinate stays fixed. Windows also offers these commands under Edit. |
 | Shift+arrow | Move the selected layer by one pixel. Unmodified Left and Right still adjust timing. |
 | X, V | Add a diamond or a five-point star. |
 | 1, 2, 3 | Add a rectangle, ellipse or triangle. |

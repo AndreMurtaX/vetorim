@@ -89,9 +89,14 @@ pub(super) fn shortcut(sym: u32, shift: bool, ctrl: bool) -> Option<Input> {
     };
     if ctrl {
         return match k {
-            37..=40 if !shift => {
+            37..=40 => {
                 use vetorim_core::Arrow::*;
-                Some(Input::Resize([Left, Up, Right, Down][(k - 37) as usize]))
+                let edge = [Left, Up, Right, Down][(k - 37) as usize];
+                Some(if shift {
+                    Input::AlignStage(edge)
+                } else {
+                    Input::Resize(edge)
+                })
             }
             48..=57 if !shift => Some(Input::SeekTenth((k - 48) as u8)),
             66 if !shift => Some(Input::Capture),
