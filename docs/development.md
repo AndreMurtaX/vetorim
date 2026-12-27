@@ -2,14 +2,14 @@
 
 Maintainer action - None required.  
 Desktop priority — Windows first, then native macOS, Debian and Ubuntu checks. Mobile deferred.  
-Current work — VS150 Windows Studio alignment verification in progress.
-Next — Review Windows delivery and confirm the named test on GitHub Actions.
-Last approval — VS149 stage edge alignment.
+Current work — VS150 Windows Studio alignment verified and published. Hosted Safari screenshot failure unchanged from VS148.
+Next — Extend Windows alignment checks to preview isolation and rejected edits on transformed parents.
+Last approval — VS150 Windows alignment delivery.
 Workspace Studio — target/debug/vetorim-studio.exe. The portable VS66 copy predates VS68 and later language work.
 Latest approved Windows kit — target/VS138-bf39f62b6ea64e5297aee90592bc394d/START.md.  
-VS149 functional review — APPROVED. Integrity review — APPROVED.
+VS150 functional review — APPROVED. Integrity review — APPROVED.
 Latest workspace verification - All six checks passed, including 348 assertions from 23 retrieved workflows.  
-Public baseline — [34717bd](https://github.com/AndreMurtaX/vetorim/commit/34717bd642da94a36966e22ca3c4b6526bff3106) through VS149. Last fully green hosted baseline — c78a614.
+Public baseline — [594b9b3](https://github.com/AndreMurtaX/vetorim/commit/594b9b3b68e23038f009fcc969b7c4fc3a00bd18) through VS150. Last fully green hosted baseline — c78a614.
 
 ## Protocol
 
@@ -2152,3 +2152,5 @@ Require a visible Windows Studio workspace, all four Ctrl+Shift+arrow shortcuts 
 The first desktop launch did not provide an inspectable session. Use the test workspace and its actual Win32 message loop. An early local filter matched zero tests before the test was added. The workflow now requires both success and the exact named passing result. The visible test passed locally, including a repeat with the workflow's explicit MSVC target. All 33 steps checked the delivered event, full scene, nested coordinates, selection, history, selected rectangle color in the GDI back buffer and successful stage transfer. This does not verify physical input, popup hit testing, desktop composition or GPU output.
 
 Functional source review APPROVED. Integrity source review APPROVED. All six workspace checks passed, including 348 assertions from 23 retrieved workflows. Keep the VS148 hosted Safari limitation visible and check this revision on Actions.
+
+[Run 18](https://github.com/AndreMurtaX/vetorim/actions/runs/52188593850) on 594b9b3 passed Windows and Ubuntu. The Windows Studio test passed once in 0.56 seconds with zero ignored. A local negative control using an absent test name failed the workflow guard as expected. Apple Silicon passed 407 native tests and 268 assertions across 27 replays. Five instrumented reports in target/VS67-52188593850 matched 460 assertions and 120 digests against the VS142 baseline and fresh exports. All original Safari records and failures matched VS149 exactly. The workflow remains failed on the original Starlock and Tidepost screenshots. Both final reviewers APPROVED the VS150 Windows scope. No maintainer action required.
