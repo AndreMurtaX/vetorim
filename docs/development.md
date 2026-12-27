@@ -2,14 +2,14 @@
 
 Maintainer action - None required.  
 Desktop priority — Windows first, then native macOS, Debian and Ubuntu checks. Mobile deferred.  
-Current work — VS142 deterministic browser test scripts approved locally.  
-Next — Verify both hosted reports against fresh LF scripts and review browser evidence.  
-Last approval — VS142 deterministic browser test scripts.  
+Current work — VS143 checkout runtime update approved locally.  
+Next — Inspect the hosted checkout and cleanup logs and compare both browser reports with VS142.  
+Last approval — VS143 Node 24 checkout action.  
 Workspace Studio — target/debug/vetorim-studio.exe. The portable VS66 copy predates VS68 and later language work.
 Latest approved Windows kit — target/VS138-bf39f62b6ea64e5297aee90592bc394d/START.md.  
-VS142 functional review — APPROVED. Integrity review — APPROVED.  
+VS143 functional review — APPROVED. Integrity review — APPROVED.  
 Latest workspace verification - All six checks passed, including 348 assertions from 23 retrieved workflows.  
-Public baseline - [8d2578f](https://github.com/AndreMurtaX/vetorim/commit/8d2578f58bc4739d619bfa7cab0fc71863d0b8d8) through VS141.  
+Public baseline — [3078e7e](https://github.com/AndreMurtaX/vetorim/commit/3078e7ea2b363060e4414a724d0240155a01b3f3) through VS142.  
 
 ## Protocol
 
@@ -2042,3 +2042,11 @@ VS141 functional and integrity reviews APPROVED. All six workspace checks and te
 Before editing, a fresh Windows VS67 check.js contained 104 CRLF sequences. Write the generated VS67 and dashboard scripts and test pages as UTF-8 with LF independently of host text translation. Preserve escaped replay values and exported files. Keep strict hashes and reject old Windows reports that differ only in check.js. Verify both paths, a changed script, the local suite, two reviews and Chrome and Edge on hosted Windows.
 
 VS142 functional and integrity reviews APPROVED. All six workspace checks and 12 report tests passed. All 27 dashboard scripts and 27 test pages were free of carriage returns. An initial comparison used a target-specific CLI built before VS141 and rejected player.js. Rebuilding the explicit Windows target in the dev profile resolved that discrepancy. Against both run 2 reports, all 36 exported asset hashes matched and all 12 check.js hashes differed as expected. The unchanged comparator rejected both historical reports. No non-Windows execution is claimed.
+
+[Actions run 3](https://github.com/AndreMurtaX/vetorim/actions/runs/52041552981/job/160911201681) verified 3078e7e on windows-2025. Headless Chrome 159.0.8154.59 and Edge 159.0.4402.55 each passed six cases with 92 assertions. All 48 hashes in target/VS67-52041552981 matched the pre-publication baseline and fresh local exports. LF and CRLF source copies produced identical test pages and scripts on Windows. Hosted functional and integrity verdicts APPROVED. The job warned that actions/checkout@v4 targets Node 20 and ran under Node 24.
+
+## VS143 - Native Node 24 checkout action
+
+Run 3 identified checkout v4 as the only source of the Node 20 deprecation warning. Require an upstream release declaring node24, a full commit pin and an otherwise identical workflow. Reject runtime overrides, permission changes, skipped browser checks and persistent credentials. Verify the local suite and both independent reviews before publication. Require a successful hosted push run, the expected checkout revision, no Node 20 warning, both reports and all 48 digests matching VS142.
+
+VS143 functional and integrity reviews APPROVED. The v7.0.1 release resolves to 3d3c42e5aac5ba805825da76410c181273ba90b1. Its action.yml declares node24. Byte comparison against 3078e7e confirmed that only the checkout reference changed in the workflow. All six local checks passed, including 12 report tests and 348 assertions from 23 retrieved workflows. The hosted run is required to verify the runner warning and browser results.

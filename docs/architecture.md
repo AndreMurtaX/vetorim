@@ -571,6 +571,8 @@ A .vcomp file is a version 1 source scene constrained to one self-contained hier
 
 ### VS67 browser evidence for V06
 
+VS143 pins [actions/checkout v7.0.1](https://github.com/actions/checkout/releases/tag/v7.0.1) by full commit ID. Its action manifest declares Node 24 for checkout and cleanup. This removes reliance on the runner overriding the Node 20 runtime requested by v4. Updating the action now requires reviewing a new pin. The runner's Node executable for export tests is independent of the action runtime. Repository access remains read-only and checkout does not persist credentials.
+
 VS142 shares one binary UTF-8 writer for generated check.js and test.html across the VS67 suite and the offline dashboard. Python source literals and the VS141 export templates supply LF. Writing bytes avoids host newline translation without rewriting escaped values. VS67 rejects CRLF in all four hashed files. Older Windows reports with CRLF scripts remain historical evidence and will fail comparison with a fresh LF script. No report format or runtime behavior changes.
 
 The pair explicitly builds for x86_64-pc-windows-msvc under the workspace target directory. Both collections and the comparison copy the tools from that target's debug directory. This prevents inherited Cargo output settings from silently selecting an older build.
