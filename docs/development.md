@@ -2106,3 +2106,7 @@ The fourth [Mac attempt](https://github.com/AndreMurtaX/vetorim/actions/runs/521
 Open all six original index pages in a separate system Safari session. Serve only the original HTML, CSS and JavaScript, matched to the native Mac export baseline. Require working player controls on each page and verify visible colors in Starlock and Tidepost through independent WebDriver screenshots. Reject altered inputs, test pages, stale navigation, failed controls and blank captures. No Canvas configuration, injected player code or simulated clock on this path. Preserve the VS147 suite and require two independent source and hosted reviews.
 
 Functional and integrity source reviews APPROVED. All six workspace checks passed, including 26 report tests. Restart must resume playback from pause. This sequence does not prove a full scene reset. Hosted controls and viewport colors still require direct Safari evidence.
+
+[Run 13](https://github.com/AndreMurtaX/vetorim/actions/runs/52109401802) on ba3fc7a passed the instrumented suite. The original Components page reported Playing immediately after a pause click. Poll the previous state for up to three seconds without repeating input. Add delayed and stuck control tests and log each step across all cases.
+
+Both polling reviews APPROVED. All six workspace checks and 26 report tests passed. An in-flight WebDriver request has its own timeout.

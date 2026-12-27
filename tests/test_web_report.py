@@ -138,8 +138,12 @@ class ReportTests(unittest.TestCase):
             request.side_effect = [None, bad]
             with self.assertRaises(RuntimeError):
                 safari.verify_original(1, "/session/id", None, record, fresh)
+        request.reset_mock()
+        request.side_effect = responses[:-1] + [paused, playing]
+        safari.verify_original(1, "/session/id", None, record, fresh)
+        self.assertEqual(sum(c.args[2].endswith("/click") for c in request.call_args_list), 4)
         request.side_effect = responses[:-1] + [paused]
-        with self.assertRaises(RuntimeError):
+        with patch.object(safari.time, "monotonic", side_effect=[0, 0, 0, 0, 0, 4]), self.assertRaises(RuntimeError):
             safari.verify_original(1, "/session/id", None, record, fresh)
 
     def test_original_safari_capture(self):

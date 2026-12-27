@@ -205,7 +205,7 @@ def verify_original(port, session, page, record, fresh):
                                   {"using": "css selector", "value": "#" + button})
                 key = element["element-6066-11e4-a52e-4f735466cecf"]
                 request(port, "POST", session + "/element/" + key + "/click", {})
-            state = request(port, "POST", session + "/execute/sync", {
+            read = {
                 "script": """const canvas = document.querySelector("canvas");
                     const r = canvas.getBoundingClientRect();
                     return [location.href, navigator.platform, navigator.userAgent,
@@ -213,11 +213,23 @@ def verify_original(port, session, page, record, fresh):
                         canvas.width, canvas.height, canvas.hasAttribute("data-readback"),
                         document.querySelector("#pause").textContent,
                         document.querySelector("#status").textContent.split(" ")[0],
-                        [innerWidth, innerHeight, r.left, r.top, r.width, r.height]];""", "args": []})
+                        [innerWidth, innerHeight, r.left, r.top, r.width, r.height]];""", "args": []}
             expected = [url, "MacIntel", record["agent"], ["player.js"], 900, 540, False,
                         "Resume" if paused else "Pause", "Paused" if paused else "Playing"]
-            if state[:-1] != expected or min(state[-1][-2:]) <= 0:
-                raise RuntimeError(f"Unexpected original Safari state for {label} after {button}: {state}")
+            # A successful element click can return before Safari dispatches the event.
+            # Poll only the previous state and never retry the click.
+            previous = (["Pause", "Playing"] if paused else ["Resume", "Paused"])
+            deadline = time.monotonic() + 3
+            while True:
+                state = request(port, "POST", session + "/execute/sync", read)
+                if state[:-1] == expected and min(state[-1][-2:]) > 0:
+                    break
+                if (not button or state[:-1] != expected[:7] + previous
+                        or time.monotonic() >= deadline):
+                    raise RuntimeError(f"Unexpected original Safari state for {label} step {len(states)} "
+                                       f"after {button}: {state}")
+                time.sleep(0.1)
+            print("Safari control", label, len(states), button, state[-2], flush=True)
             states.append(state[-2])
             if len(states) == 2 and label in SAMPLES:
                 colors = capture(port, session, state[-1], SAMPLES[label])
@@ -240,7 +252,14 @@ def verify(target, binary_dir, baseline):
         with driver() as (release, port, session):
             if release != version or len(pages) != len(templates.EXPECTED):
                 raise RuntimeError("Unexpected Safari release or page count")
+            failures = []
             for page, record, fresh in zip(pages, results, baseline, strict=True):
-                verify_original(port, session, page, record, fresh)
+                try:
+                    verify_original(port, session, page, record, fresh)
+                except RuntimeError as error:
+                    print("Original Safari failure", record["case"], error, flush=True)
+                    failures.append(record["case"])
+            if failures:
+                raise RuntimeError(f"Failed original Safari exports: {failures}")
         print("Safari original exports passed six cases and 18 file comparisons.")
     print("Safari passed six cases and 92 assertions. All 24 digests matched.")
