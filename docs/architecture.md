@@ -2,6 +2,10 @@
 
 Vetorim is a Rust environment for authoring 2D games and interactive vector animations. A creator should be able to distribute a project to a standalone player without including the editor or compiler.
 
+## VS155 - Timed preview reload
+
+For playing timed scenes, Studio advances the accepted engine before processing F5 or its Playback menu equivalent. A rejected reload preserves that advanced state. A paused preview consumes no time, and a leading restart discards the interval. A valid replacement begins at zero. The Windows regression checks Daybreak frame cues and periodic listeners against an independent engine, then switches to SunClock. A separate in-memory test supplies a collectible through a controller and checks that the deadline takes precedence over callbacks at the same instant. This fixture does not establish editor support for opening a visual source that requires a controller to validate. No changes to timing, VM or serialization.
+
 ## VS154 - Controller reload during active preview
 
 The Windows regression for VS5 uses a private temporary script and an untimed Flight scene. Keyboard F5 and the Playback menu exercise rejection while playing and paused. Earlier pause changes take effect. Failed reload leaves the accepted program, script field, elapsed time, frame and editor history intact. Both failure and success discard later restart and exit commands in the batch. The test calls the old handler while the file is invalid, then loads a different valid program and checks its behavior. Timed scenes that advance before input are outside this test. No production or format change.

@@ -6365,6 +6365,203 @@ mod tests {
         }
     }
 
+    struct ScratchController(std::path::PathBuf);
+    impl Drop for ScratchController {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_file(self.0.join("controller.vts"));
+            let _ = std::fs::remove_dir(&self.0);
+        }
+    }
+
+    fn check_daybreak(engine: &Engine, ms: u64, changes: i32, ticks: i32) {
+        use vetorim_engine::ScriptValue;
+        assert_eq!(engine.elapsed_ms(), ms);
+        for (name, value) in [
+            ("changes", changes),
+            ("seen", i32::from(changes > 0)),
+            ("ticks", ticks),
+        ] {
+            assert!(
+                engine
+                    .script_fields()
+                    .any(|field| field == (name, ScriptValue::Int(value))),
+                "{name} at {ms} ms"
+            );
+        }
+        assert_eq!(
+            engine.active_position("sun"),
+            Some(Point {
+                x: if changes == 0 { 675 } else { 575 },
+                y: if changes < 2 { 45 } else { 135 },
+            })
+        );
+    }
+
+    #[test]
+    fn timed_reload_at_deadline() {
+        // Only the linked controller supplies a collectible. Build the timed
+        // preview in memory as in the frame label tests.
+        let dir = ScratchController(capture_dir());
+        let path = dir.0.join("controller.vts");
+        let text = include_str!("../../../examples/daybreak.vts")
+            .replace("public var sun:Sprite;", "public var sun:Sprite; public var peak1:Sprite;")
+            .replace("sun.addEventListener", "peak1.addEventListener(MouseEvent.CLICK, take); sun.addEventListener")
+            .replace("private function rise", "private function take(event:MouseEvent):void { peak1.collect(); } private function rise");
+        std::fs::write(&path, &text).unwrap();
+        let mut studio = flight().with_controller(&path).unwrap();
+        studio.source.time_limit_ms = Some(1000);
+        studio.update(&[Input::Key(32)], 0);
+        assert!(studio.preview && studio.engine.advance_before_input());
+        studio.update(&[], 999);
+        assert_eq!(studio.engine.remaining_ms(), Some(1));
+        std::fs::write(&path, "invalid script").unwrap();
+        for ms in [1, 5000] {
+            studio.message.clear();
+            let frame = studio.update(&[Input::Key(116), Input::Key(82), Input::Key(32)], ms);
+            assert!(
+                frame.status.contains("Reload failed: 1:1"),
+                "{}",
+                frame.status
+            );
+            assert!(studio.preview && studio.engine.timed_out());
+            assert_eq!(studio.engine.remaining_ms(), Some(0));
+            // The deadline wins over callbacks scheduled at the same instant.
+            check_daybreak(&studio.engine, 1000, 0, 0);
+            assert_eq!(studio.controller.as_deref(), Some(text.as_str()));
+        }
+        std::fs::write(&path, &text).unwrap();
+        studio.update(&[Input::Key(116)], 100);
+        assert!(studio.preview && !studio.paused && !studio.engine.finished());
+        assert_eq!(studio.engine.remaining_ms(), Some(1000));
+        check_daybreak(&studio.engine, 0, 0, 0);
+    }
+
+    #[cfg(windows)]
+    #[test]
+    #[ignore = "shows non-activating Windows Studio workspaces"]
+    fn windows_timed_reload() {
+        use vetorim_render::WorkspaceStep::{Key, Playback};
+        let dir = ScratchController(capture_dir());
+        let path = dir.0.join("controller.vts");
+        let old = include_str!("../../../examples/daybreak.vts");
+        let new = include_str!("../../../examples/sun-clock.vts");
+        let broken = old.replace("badge", "missingBadge");
+        let key = |code| Key {
+            code,
+            ctrl: false,
+            shift: false,
+        };
+        let pause = (Playback("Pause or resume preview\tF"), Input::Key(70));
+        let restart = (key(82), Input::Key(82));
+        let leave = (Playback("Preview or edit\tSpace"), Input::Key(32));
+        for reload in [key(116), Playback("Reload controller and play\tF5")] {
+            std::fs::write(&path, old).unwrap();
+            let mut studio = flight().with_controller(&path).unwrap();
+            studio.selected = Some(0);
+            studio.update(
+                &[Input::Key(67), Input::Key(67), Input::Undo, Input::Key(32)],
+                0,
+            );
+            assert!(studio.preview && studio.engine.advance_before_input());
+            let source = studio.source.clone();
+            let saved = studio.saved.clone();
+            let undo = studio.undo.clone();
+            let redo = studio.redo.clone();
+            let attachment = studio.controller_path.clone();
+            assert_eq!((undo.len(), redo.len()), (1, 1));
+            let accepted = studio.compile_for_playback().unwrap();
+            let mut reference = Engine::new(accepted.clone()).unwrap();
+            // Leading command, interval, expected clock, pause, cue count, timer count.
+            let cases = [
+                (None, 999, 999, false, 0, 0),
+                (Some(pause), 1, 1000, true, 1, 1),
+                (None, 5000, 1000, true, 1, 1),
+                (Some(pause), 5000, 1000, false, 1, 1),
+                (None, 1000, 2000, false, 1, 2),
+                (None, 4000, 6000, false, 2, 6),
+                (Some(restart), 5000, 0, false, 0, 0),
+            ];
+            let mut batches: Vec<_> = cases
+                .iter()
+                .map(|row| {
+                    let mut batch = Vec::new();
+                    if let Some(first) = row.0 {
+                        batch.push(first.0);
+                    }
+                    batch.extend([reload, restart.0, leave.0]);
+                    batch
+                })
+                .collect();
+            batches.push(vec![reload, leave.0]);
+            let mut delivered = 0;
+            vetorim_render::exercise_workspace(menus::STUDIO, batches, |inputs| {
+                let case = cases.get(delivered);
+                delivered += 1;
+                studio.message.clear();
+                let frame = if let Some(&(first, interval, ms, paused, changes, ticks)) = case {
+                    let mut events = Vec::new();
+                    if let Some((_, event)) = first {
+                        events.push(event);
+                    }
+                    events.extend([Input::Key(116), restart.1, leave.1]);
+                    assert_eq!(inputs, events);
+                    let (text, error) = if delivered % 2 == 1 {
+                        ("invalid script", "1:1")
+                    } else {
+                        (broken.as_str(), "unknown scene object missingBadge")
+                    };
+                    std::fs::write(&path, text).unwrap();
+                    let frame = studio.update(inputs, interval);
+                    assert!(
+                        studio.message.starts_with("Reload failed:")
+                            && studio.message.contains(error),
+                        "{}",
+                        studio.message
+                    );
+                    assert!(frame.status.contains(&studio.message));
+                    assert_eq!(studio.paused, paused);
+                    assert_eq!(studio.controller.as_deref(), Some(old));
+                    assert_eq!(std::fs::read_to_string(&path).unwrap(), text);
+                    assert!(studio.compile_for_playback().unwrap() == accepted);
+                    check_daybreak(&studio.engine, ms, changes, ticks);
+                    // Keep the control below the per-update timer catch-up cap.
+                    if ms < reference.elapsed_ms() {
+                        reference.restart();
+                    }
+                    reference.advance(ms - reference.elapsed_ms());
+                    check_daybreak(&reference, ms, changes, ticks);
+                    assert!(frame.figures == reference.frame());
+                    frame
+                } else {
+                    assert_eq!(inputs, &[Input::Key(116), leave.1]);
+                    std::fs::write(&path, new).unwrap();
+                    let frame = studio.update(inputs, 1000);
+                    assert!(studio.message.is_empty() && !studio.paused);
+                    assert_eq!(studio.controller.as_deref(), Some(new));
+                    assert_eq!(studio.engine.elapsed_ms(), 0);
+                    assert!(studio.compile_for_playback().unwrap() != accepted);
+                    frame
+                };
+                assert!(studio.preview && frame.dirty && frame.selected.is_none());
+                assert_eq!(studio.selected, Some(0));
+                assert_eq!(studio.controller_path, attachment);
+                assert!(studio.source == source && studio.saved == saved);
+                assert!(studio.undo == undo && studio.redo == redo);
+                (frame, studio.preview_timeline(), menus::workspace(&studio))
+            })
+            .unwrap();
+            assert_eq!(delivered, cases.len() + 1);
+            studio.update(&[], 60);
+            assert_eq!(
+                studio.engine.active_position("sun"),
+                Some(Point { x: 672, y: 45 })
+            );
+        }
+        let scratch = dir.0.clone();
+        drop(dir);
+        assert!(!scratch.exists());
+    }
+
     #[cfg(windows)]
     #[test]
     #[ignore = "shows non-activating Windows Studio workspaces"]
@@ -6372,14 +6569,7 @@ mod tests {
         use vetorim_engine::ScriptValue;
         use vetorim_render::WorkspaceStep::{Key, Playback};
 
-        struct Scratch(std::path::PathBuf);
-        impl Drop for Scratch {
-            fn drop(&mut self) {
-                let _ = std::fs::remove_file(self.0.join("controller.vts"));
-                let _ = std::fs::remove_dir(&self.0);
-            }
-        }
-        let dir = Scratch(capture_dir());
+        let dir = ScratchController(capture_dir());
         let path = dir.0.join("controller.vts");
         let old = include_str!("../../../examples/clearance.vts");
         let new = include_str!("../../../examples/flight.vts");

@@ -2,14 +2,14 @@
 
 Maintainer action - None required.  
 Desktop priority — Windows first, then native macOS, Debian and Ubuntu checks. Mobile deferred.  
-Current work — VS154 Windows active preview reload checks passed locally. Hosted Safari limitation remains open.
-Next — Test failed controller reload in a timed preview that advances before input.
-Last approval — VS154 Windows active preview reload.
+Current work — VS155 timed preview reload checks passed locally. Hosted Safari limitation remains open.
+Next — Test timed preview reload with a long interval that reaches the periodic callback limit.
+Last approval — VS155 timed preview reload.
 Workspace Studio — target/debug/vetorim-studio.exe. The portable VS66 copy predates VS68 and later language work.
 Latest approved Windows kit — target/VS138-bf39f62b6ea64e5297aee90592bc394d/START.md.  
-VS154 functional review — APPROVED. Integrity review — APPROVED.
+VS155 functional review — APPROVED. Integrity review — APPROVED.
 Latest workspace verification - All six checks passed, including 348 assertions from 23 retrieved workflows.  
-Public baseline — [6a56eff](https://github.com/AndreMurtaX/vetorim/commit/6a56eff990c81288370e047a5c5b16fd13d08250) through VS153. Last fully green hosted baseline — c78a614.
+Public baseline — [1034ed8](https://github.com/AndreMurtaX/vetorim/commit/1034ed8c68d9a87d1ff4fd1451ce54fbfdf1703f) through VS154. Last fully green hosted baseline — c78a614.
 
 ## Protocol
 
@@ -2186,3 +2186,11 @@ VS153 hosted follow-up: [Run 52316677277](https://github.com/AndreMurtaX/vetorim
 Exercise F5 and Playback reload in a running and paused Windows preview. Reject syntax, binding and size errors without replacing the accepted script, live state or editor history. Respect prior pause commands and discard trailing inputs. Confirm the old handler still works, then load a different valid script from the same temporary path and verify a fresh running preview at zero.
 
 Both independent source reviews APPROVED. Twelve rejected reloads preserved the accepted controller and live Boolean, elapsed time, visible figures, selection, saved and working scenes and both history stacks. Four valid replacements started at zero. Simulated clicks distinguished the old and new handlers. Each test used a private controller copy and verified cleanup. The five named tests passed three consecutive local runs. Omitting the new test failed the workflow guard. All six workspace checks passed, including 348 assertions across 23 retrieved workflows. No production fix was needed. Physical input, popup hit testing and timed scenes remain unverified. See the [Actions history](https://github.com/AndreMurtaX/vetorim/actions/workflows/vs67.yml) for hosted results.
+
+VS154 hosted follow-up: [Run 52325318852](https://github.com/AndreMurtaX/vetorim/actions/runs/52325318852) passed five named Windows tests and Ubuntu. Apple Silicon passed 407 tests and 268 assertions across 27 replays on retry. Five reports matched 460 assertions and 120 digests. The workflow failed on the same two original Safari screenshots as VS151. Both final Windows reviews APPROVED.
+
+## VS155 - Invalid controller reload in timed previews
+
+Exercise keyboard F5 and Playback reload around one-shot frame cues and periodic timers. Check elapsed time, listener ordering, live state, prior pause and restart commands, discarded trailing input, source and history. Require the accepted program to continue until a valid replacement starts at zero. Separately test a deadline coincident with a cue. Preserve existing gates and confine writes to temporary copies.
+
+Both independent source reviews APPROVED. Fourteen Windows reload failures exercised playing, paused, resumed and restarted previews. The deadline test rejected two reloads and verified that callbacks at expiry did not run. All three valid retries started at zero. The seven named tests passed three consecutive local runs. Omitting either new test failed the workflow guard. All six workspace checks passed, including 348 assertions across 23 retrieved workflows. No production fix was needed. The deadline test uses an in-memory fixture. Physical input and popup hit testing remain unverified. See the [Actions history](https://github.com/AndreMurtaX/vetorim/actions/workflows/vs67.yml) for hosted results.
