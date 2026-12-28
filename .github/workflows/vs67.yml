@@ -24,12 +24,13 @@ jobs:
         shell: pwsh
         timeout-minutes: 12
         run: |
-          $result = cargo test --locked --offline --target x86_64-pc-windows-msvc -p vetorim-studio --bin vetorim-studio -- tests::windows_alignment_delivery tests::windows_alignment_guards --exact --ignored --test-threads=1 --color never
+          $result = cargo test --locked --offline --target x86_64-pc-windows-msvc -p vetorim-studio --bin vetorim-studio -- tests::windows_alignment_delivery tests::windows_alignment_guards tests::windows_alignment_transitions --exact --ignored --test-threads=1 --color never
           $exitCode = $LASTEXITCODE
           $result
           if ($exitCode -ne 0 -or
               $result -cnotcontains 'test tests::windows_alignment_delivery ... ok' -or
-              $result -cnotcontains 'test tests::windows_alignment_guards ... ok') {
+              $result -cnotcontains 'test tests::windows_alignment_guards ... ok' -or
+              $result -cnotcontains 'test tests::windows_alignment_transitions ... ok') {
             throw 'Windows Studio alignment test did not pass'
           }
       - name: Build and verify Chrome and Edge

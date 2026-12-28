@@ -2,6 +2,10 @@
 
 Vetorim is a Rust environment for authoring 2D games and interactive vector animations. A creator should be able to distribute a project to a standalone player without including the editor or compiler.
 
+## VS152 - Commands at Studio mode boundaries
+
+The Windows harness queues keyboard messages and native Edit and Playback commands before draining the queue once per batch. A test-only FIFO pairs each keydown and repeat with its own modifier state. Each batch reaches Studio in one update. The mode at each command determines whether it can edit the scene, including when entry and exit occur in the same batch. Tests freeze playback time to isolate ordering from parent motion. VS151 separately checks motion with advancing time. This tests queued delivery, not physical simultaneity. Production dispatch and runtime semantics are unchanged.
+
 ## VS151 - Alignment during playback and under transforms
 
 The Windows test compares running and paused Studio frames with an independent instance receiving only transport events at the same time steps. Editing under rotation or scale must report a rejection for each command, including when only a grandparent rotates or two horizontal scales cancel. Both paths preserve selection, source and populated history. The test window samples the front rectangle at its transformed center even when preview hides selection. Synthetic modifier state is scoped to decoding each queued test key on the window thread. Production input mapping and scene semantics are unchanged.

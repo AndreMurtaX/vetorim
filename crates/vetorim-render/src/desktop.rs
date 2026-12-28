@@ -1061,13 +1061,14 @@ pub enum WorkspaceStep {
         shift: bool,
     },
     Edit(&'static str),
+    Playback(&'static str),
 }
 
 /// Run on an isolated test thread. Only its input queue receives synthetic keys.
 #[cfg(feature = "menu-test")]
 pub fn exercise_workspace(
     menus: Menus,
-    steps: Vec<WorkspaceStep>,
+    steps: Vec<Vec<WorkspaceStep>>,
     mut update: impl FnMut(&[Input]) -> (Frame, Option<PreviewTimeline>, CommandBar),
 ) -> Result<(), String> {
     workspace_loop(
@@ -1116,18 +1117,39 @@ fn test_modifiers(ctrl: bool, shift: bool) -> ThreadKeys {
 }
 
 #[cfg(feature = "menu-test")]
-unsafe fn exercise_step(hwnd: HWND, step: WorkspaceStep) -> Option<(bool, bool)> {
+struct QueuedKey {
+    code: usize,
+    repeated: bool,
+    ctrl: bool,
+    shift: bool,
+}
+
+#[cfg(feature = "menu-test")]
+unsafe fn exercise_step(
+    hwnd: HWND,
+    step: WorkspaceStep,
+    keys: &mut std::collections::VecDeque<QueuedKey>,
+) {
     // SAFETY: the workspace loop owns this live window and its menus.
     unsafe {
         match step {
             WorkspaceStep::Key { code, ctrl, shift } => {
-                assert_ne!(PostMessageW(hwnd, WM_KEYDOWN, code, 1), 0);
+                let mut post = |repeated: bool| {
+                    let flags = if repeated { (1 << 30) | 1 } else { 1 };
+                    assert_ne!(PostMessageW(hwnd, WM_KEYDOWN, code, flags), 0);
+                    keys.push_back(QueuedKey {
+                        code,
+                        repeated,
+                        ctrl,
+                        shift,
+                    });
+                };
+                post(false);
                 if shift && ctrl {
-                    assert_ne!(PostMessageW(hwnd, WM_KEYDOWN, code, (1 << 30) | 1), 0);
+                    post(true);
                 }
-                Some((ctrl, shift))
             }
-            WorkspaceStep::Edit(label) => {
+            WorkspaceStep::Edit(label) | WorkspaceStep::Playback(label) => {
                 let find = |menu, name: &str| {
                     let mut matches = (0..GetMenuItemCount(menu)).filter(|&i| {
                         let mut text = [0u16; 256];
@@ -1144,11 +1166,15 @@ unsafe fn exercise_step(hwnd: HWND, step: WorkspaceStep) -> Option<(bool, bool)>
                     i
                 };
                 let root = GetMenu(hwnd);
-                let edit = GetSubMenu(root, find(root, "&Edit"));
-                let id = GetMenuItemID(edit, find(edit, label));
+                let title = if matches!(step, WorkspaceStep::Edit(_)) {
+                    "&Edit"
+                } else {
+                    "&Playback"
+                };
+                let menu = GetSubMenu(root, find(root, title));
+                let id = GetMenuItemID(menu, find(menu, label));
                 assert!((1..=65535).contains(&id));
                 SendMessageW(hwnd, WM_COMMAND, id as usize, 0);
-                None
             }
         }
     }
@@ -1156,7 +1182,7 @@ unsafe fn exercise_step(hwnd: HWND, step: WorkspaceStep) -> Option<(bool, bool)>
 
 enum WindowMode {
     #[cfg(feature = "menu-test")]
-    Exercise(std::vec::IntoIter<WorkspaceStep>),
+    Exercise(std::vec::IntoIter<Vec<WorkspaceStep>>),
     Visible,
     #[cfg(test)]
     Smoke,
@@ -1388,8 +1414,8 @@ fn workspace_loop(
         let mut secondary_release = None;
         'frames: loop {
             #[cfg(feature = "menu-test")]
-            let keys = if let WindowMode::Exercise(steps) = &mut mode {
-                let Some(step) = steps.next() else {
+            let mut keys = if let WindowMode::Exercise(steps) = &mut mode {
+                let Some(batch) = steps.next() else {
                     assert_ne!(DestroyWindow(hwnd), 0);
                     let mut quit = MSG::default();
                     assert_ne!(
@@ -1399,7 +1425,11 @@ fn workspace_loop(
                     assert_eq!(quit.message, WM_QUIT);
                     break;
                 };
-                exercise_step(hwnd, step)
+                let mut pending = std::collections::VecDeque::new();
+                for step in batch {
+                    exercise_step(hwnd, step, &mut pending);
+                }
+                Some(pending)
             } else {
                 None
             };
@@ -1765,7 +1795,13 @@ fn workspace_loop(
                         // Dequeuing messages can refresh keyboard state. Scope the
                         // synthetic modifiers to the actual dispatch of this key.
                         #[cfg(feature = "menu-test")]
-                        let _saved = keys.map(|(ctrl, shift)| test_modifiers(ctrl, shift));
+                        let _saved = keys.as_mut().map(|queue| {
+                            let key = queue.pop_front().expect("unexpected key");
+                            assert_eq!(msg.hwnd, hwnd);
+                            assert_eq!(msg.wParam, key.code);
+                            assert_eq!(msg.lParam & (1 << 30) != 0, key.repeated);
+                            test_modifiers(key.ctrl, key.shift)
+                        });
                         inputs.extend(window_key_input(
                             msg.wParam,
                             msg.lParam & (1 << 30) != 0,
@@ -1778,7 +1814,8 @@ fn workspace_loop(
                 DispatchMessageW(&msg);
             }
             #[cfg(feature = "menu-test")]
-            if matches!(mode, WindowMode::Exercise(_)) {
+            if let Some(queue) = keys {
+                assert!(queue.is_empty(), "undelivered test key");
                 assert!(!CLOSING.get() && IsIconic(hwnd) == 0);
             }
             let now = Instant::now();

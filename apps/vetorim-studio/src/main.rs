@@ -6004,7 +6004,7 @@ mod tests {
             } else {
                 script.extend_from_slice(&attempts);
             }
-            let steps = script.iter().map(|row| row.0).collect();
+            let steps = script.iter().map(|row| vec![row.0]).collect();
             let pause_step = attempts.len() + 1;
             let exit_step = 2 * pause_step;
             let mut expected = script.into_iter().enumerate();
@@ -6077,7 +6077,7 @@ mod tests {
                 (Edit("Undo\tCtrl+Z"), Input::Undo, origin),
             ]);
         }
-        let steps = script.iter().map(|row| row.0).collect();
+        let steps = script.iter().map(|row| vec![row.0]).collect();
         let mut expected = script.into_iter();
         vetorim_render::exercise_workspace(menus::STUDIO, steps, |inputs| {
             let (_, event, world) = expected.next().unwrap();
@@ -6101,6 +6101,138 @@ mod tests {
         .unwrap();
         assert!(expected.next().is_none());
         assert!(studio.source == source);
+    }
+
+    #[cfg(windows)]
+    #[test]
+    #[ignore = "shows non-activating Windows Studio workspaces"]
+    fn windows_alignment_transitions() {
+        use vetorim_render::WorkspaceStep::{Edit, Key, Playback};
+        let mut source = Scene::parse(include_bytes!("../../../examples/ball.json")).unwrap();
+        source.objects[1].parent = Some("ball".into());
+        source.objects[1].pos = Point { x: 220, y: 190 };
+        let origin = Point { x: 400, y: 410 };
+        let key = |code, ctrl, shift| Key { code, ctrl, shift };
+        let space = (key(32, false, false), Input::Key(32));
+        let toggle = (Playback("Preview or edit\tSpace"), Input::Key(32));
+        let pause = (Playback("Pause or resume preview\tF"), Input::Key(70));
+        let undo = (key(90, true, false), Input::Undo);
+        let redo = (key(89, true, false), Input::Redo);
+        let menu_undo = (Edit("Undo\tCtrl+Z"), Input::Undo);
+        let menu_redo = (Edit("Redo\tCtrl+Y"), Input::Redo);
+        for (i, &(code, dir, label, x, y)) in ALIGNMENTS.iter().enumerate() {
+            let (other, opposite, other_label, bx, by) = ALIGNMENTS[(i + 2) % 4];
+            let a = Point { x, y };
+            let b = Point { x: bx, y: by };
+            let key_a = (key(code, true, true), Input::AlignStage(dir));
+            let key_b = (key(other, true, true), Input::AlignStage(opposite));
+            let menu_a = (Edit(label), Input::AlignStage(dir));
+            let menu_b = (Edit(other_label), Input::AlignStage(opposite));
+            let mut studio = Studio::new(source.clone()).unwrap();
+            studio.update(&[Input::Key(9)], 0);
+            // Each row is one message pump drain and one update. History is oldest first.
+            let editing = (false, false);
+            let playing = (true, false);
+            let paused = (true, true);
+            let (cross_code, cross, _, _, _) = ALIGNMENTS[(i + 1) % 4];
+            let cross_key = (key(cross_code, true, true), Input::AlignStage(cross));
+            let script = [
+                (vec![key_a, toggle, key_b], playing, a, vec![origin], vec![]),
+                (
+                    vec![menu_b, undo, pause, key_b],
+                    paused,
+                    a,
+                    vec![origin],
+                    vec![],
+                ),
+                (
+                    vec![menu_b, space, menu_undo],
+                    editing,
+                    origin,
+                    vec![],
+                    vec![a],
+                ),
+                (vec![space, menu_b, redo], playing, origin, vec![], vec![a]),
+                (vec![key_b, toggle, redo], editing, a, vec![origin], vec![]),
+                (
+                    vec![undo, menu_b, space, menu_a],
+                    playing,
+                    b,
+                    vec![origin],
+                    vec![],
+                ),
+                (
+                    vec![pause, cross_key, toggle, key_a],
+                    editing,
+                    a,
+                    vec![origin, b],
+                    vec![],
+                ),
+                (vec![menu_undo, undo], editing, origin, vec![], vec![a, b]),
+                (vec![redo, menu_redo], editing, a, vec![origin, b], vec![]),
+                (
+                    vec![undo, toggle, menu_a, space, menu_undo],
+                    editing,
+                    origin,
+                    vec![],
+                    vec![a, b],
+                ),
+                (
+                    vec![toggle, key_b, pause],
+                    paused,
+                    origin,
+                    vec![],
+                    vec![a, b],
+                ),
+                (
+                    vec![menu_b, space, menu_a],
+                    editing,
+                    a,
+                    vec![origin],
+                    vec![],
+                ),
+                (
+                    vec![menu_undo, space, menu_a, toggle],
+                    editing,
+                    origin,
+                    vec![],
+                    vec![a],
+                ),
+            ];
+            let batches = script
+                .iter()
+                .map(|row| row.0.iter().map(|p| p.0).collect())
+                .collect();
+            let snapshot = |world: Point| {
+                let mut scene = source.clone();
+                scene.objects[1].pos = Point {
+                    x: world.x - 180,
+                    y: world.y - 220,
+                };
+                (scene, Some(1))
+            };
+            let mut expected = script.into_iter().enumerate();
+            vetorim_render::exercise_workspace(menus::STUDIO, batches, |inputs| {
+                let (index, (events, (preview, paused), world, back, forward)) =
+                    expected.next().unwrap();
+                let events: Vec<_> = events.iter().map(|p| p.1).collect();
+                assert_eq!(inputs, events, "direction {i} batch {index}");
+                // Freeze time to distinguish edits from motion of the parent.
+                let frame = studio.update(inputs, 0);
+                assert_eq!((studio.preview, studio.paused), (preview, paused));
+                assert_eq!(studio.selected, Some(1));
+                assert_eq!(frame.selected, (!preview).then_some(1));
+                assert_eq!(frame.dirty, world != origin);
+                assert!(studio.source == snapshot(world).0);
+                assert_eq!(studio.engine.world_pos(1), Some(world));
+                assert_eq!(frame.figures[1].pos, world);
+                assert!(studio.undo == back.into_iter().map(snapshot).collect::<Vec<_>>());
+                assert!(studio.redo == forward.into_iter().map(snapshot).collect::<Vec<_>>());
+                (frame, studio.preview_timeline(), menus::workspace(&studio))
+            })
+            .unwrap();
+            assert!(expected.next().is_none());
+        }
     }
 
     #[test]

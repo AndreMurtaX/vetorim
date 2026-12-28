@@ -2,14 +2,14 @@
 
 Maintainer action - None required.  
 Desktop priority — Windows first, then native macOS, Debian and Ubuntu checks. Mobile deferred.  
-Current work — VS151 Windows preview and transformed ancestor checks passed locally. Hosted Safari limitation remains open.
-Next — Check alignment during preview transitions and mixed input batches.
-Last approval — VS151 Windows preview and ancestor checks.
+Current work — VS152 Windows keyboard and menu transition checks passed locally. Hosted Safari limitation remains open.
+Next — Check mixed Studio commands when a scripted preview fails to start.
+Last approval — VS152 Windows keyboard and menu transitions.
 Workspace Studio — target/debug/vetorim-studio.exe. The portable VS66 copy predates VS68 and later language work.
 Latest approved Windows kit — target/VS138-bf39f62b6ea64e5297aee90592bc394d/START.md.  
-VS151 functional review — APPROVED. Integrity review — APPROVED.
+VS152 functional review — APPROVED. Integrity review — APPROVED.
 Latest workspace verification - All six checks passed, including 348 assertions from 23 retrieved workflows.  
-Public baseline — [5da39a4](https://github.com/AndreMurtaX/vetorim/commit/5da39a4751302ae04374fdba8b35c25bf19df331) through VS150. Last fully green hosted baseline — c78a614.
+Public baseline — [9772673](https://github.com/AndreMurtaX/vetorim/commit/97726732aca06855c8be5992bdf8f156f21a7d20) through VS151. Last fully green hosted baseline — c78a614.
 
 ## Protocol
 
@@ -2162,3 +2162,11 @@ Deliver all four Windows alignment shortcuts and all four native Edit commands d
 Cargo rejected the second test filter before the argument separator. Pass both exact names to the test harness. The first preview run delivered Resize(Up) instead of AlignStage(Up). Apply synthetic generic and left-side modifiers after dequeuing each key and restore them immediately after decoding it. Preserve production key mappings. Check the front rectangle's transformed center in GDI even with selection hidden in preview.
 
 Both independent source reviews APPROVED. The two named tests passed five consecutive local MSVC runs. The 33 positive steps remain, plus 48 attempts across playing, paused, rotated parent, scaled parent, rotated grandparent and cancelling scales. Omitting either named test failed the CI guard locally. All six workspace checks passed, including 348 assertions across 23 retrieved examples. Physical input, popup hit testing, desktop composition and GPU presentation remain unverified. See the [Actions history](https://github.com/AndreMurtaX/vetorim/actions/workflows/vs67.yml) for hosted results.
+
+VS151 hosted follow-up: [Run 52301150430](https://github.com/AndreMurtaX/vetorim/actions/runs/52301150430) passed both named Windows tests and Ubuntu. Five reports matched 460 assertions and 120 digests. All six original Safari records matched VS150, including the two hosted screenshot failures. Both final Windows reviews APPROVED.
+
+## VS152 - Keyboard and menu commands in one Studio update
+
+Queue native keyboard and menu commands in both orders before one frame. Verify exact message order and repeat suppression. Require edits before entry and after exit only, with running and paused preview isolation, nested placement, selection, dirty state and complete undo and redo stacks. Keep earlier named checks mandatory.
+
+Both independent source reviews APPROVED. The Windows test exercises 13 batches in each of four directions. It checks nested scene and frame position, running and paused state, selection, dirty state and both full history stacks. Each queued key and repeat must match its intended window, code and repeat flag. All three named tests passed locally. Omitting each test in turn failed the workflow guard even when the other two passed. All six workspace checks passed, including 348 assertions from 23 retrieved workflows. The tests use synthetic messages with frozen time. Physical input, popup hit testing and live scheduling remain unverified. See the [Actions history](https://github.com/AndreMurtaX/vetorim/actions/workflows/vs67.yml) for hosted results.
