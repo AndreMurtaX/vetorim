@@ -3291,7 +3291,7 @@ mod tests {
             (
                 "sun-clock",
                 include_str!("../../../examples/sun-clock.replay"),
-                30,
+                51,
             ),
         ] {
             flight_replay(name, replay, count, true);
@@ -6391,10 +6391,107 @@ mod tests {
         assert_eq!(
             engine.active_position("sun"),
             Some(Point {
-                x: if changes == 0 { 675 } else { 575 },
+                x: match changes {
+                    0 => 675,
+                    1 | 2 => 575,
+                    3 => 525,
+                    _ => panic!("unexpected cue count"),
+                },
                 y: if changes < 2 { 45 } else { 135 },
             })
         );
+    }
+
+    #[cfg(windows)]
+    #[test]
+    #[ignore = "shows non-activating Windows Studio workspaces"]
+    fn windows_long_reload() {
+        use vetorim_render::WorkspaceStep::{Key, Playback};
+        let dir = ScratchController(capture_dir());
+        let path = dir.0.join("controller.vts");
+        let old = include_str!("../../../examples/daybreak.vts");
+        let new = include_str!("../../../examples/sun-clock.vts");
+        let key = |code| Key {
+            code,
+            ctrl: false,
+            shift: false,
+        };
+        let leave = Playback("Preview or edit\tSpace");
+        for reload in [key(116), Playback("Reload controller and play\tF5")] {
+            std::fs::write(&path, old).unwrap();
+            let mut studio = flight().with_controller(&path).unwrap();
+            studio.selected = Some(0);
+            studio.update(
+                &[Input::Key(67), Input::Key(67), Input::Undo, Input::Key(32)],
+                0,
+            );
+            let original = studio.source.clone();
+            let saved = studio.saved.clone();
+            let undo = studio.undo.clone();
+            let redo = studio.redo.clone();
+            assert_eq!((undo.len(), redo.len()), (1, 1));
+            assert!(studio.preview && studio.engine.advance_before_input());
+            let mut control = Engine::new(studio.compile_for_playback().unwrap()).unwrap();
+            studio.update(&[], 19);
+            control.advance(19);
+            std::fs::write(&path, "invalid script").unwrap();
+            // At 6000 ms the periodic tick is dropped but the dip cue still fires.
+            // The 6200 ms cue follows in the same update. No tick is owed later.
+            let cases = [
+                (6481, 6500, 5),
+                (499, 6999, 5),
+                (1, 7000, 6),
+                (6000, 13000, 11),
+                (1000, 14000, 12),
+            ];
+            let mut delivered = 0;
+            let batches = vec![vec![reload, key(82), leave]; cases.len() + 1];
+            vetorim_render::exercise_workspace(menus::STUDIO, batches, |inputs| {
+                assert_eq!(inputs, &[Input::Key(116), Input::Key(82), Input::Key(32)]);
+                studio.message.clear();
+                let frame = if let Some(&(interval, ms, ticks)) = cases.get(delivered) {
+                    let frame = studio.update(inputs, interval);
+                    assert!(
+                        frame.status.contains("Reload failed: 1:1"),
+                        "{}",
+                        frame.status
+                    );
+                    assert_eq!(studio.controller.as_deref(), Some(old));
+                    check_daybreak(&studio.engine, ms, 3, ticks);
+                    // An uncapped sequence reaches identical motion and cue positions,
+                    // but has one timer event for every full second.
+                    for offset in (0..interval).step_by(1000) {
+                        control.advance((interval - offset).min(1000));
+                    }
+                    check_daybreak(&control, ms, 3, (ms / 1000) as i32);
+                    assert!(frame.figures == control.frame());
+                    frame
+                } else {
+                    std::fs::write(&path, new).unwrap();
+                    let frame = studio.update(inputs, 6500);
+                    assert_eq!(studio.controller.as_deref(), Some(new));
+                    assert!(studio.message.is_empty());
+                    assert_eq!(studio.engine.elapsed_ms(), 0);
+                    frame
+                };
+                delivered += 1;
+                assert!(studio.preview && !studio.paused && frame.dirty);
+                assert_eq!(studio.selected, Some(0));
+                assert!(studio.source == original && studio.saved == saved);
+                assert!(studio.undo == undo && studio.redo == redo);
+                (frame, studio.preview_timeline(), menus::workspace(&studio))
+            })
+            .unwrap();
+            assert_eq!(delivered, cases.len() + 1);
+            studio.update(&[], 60);
+            assert_eq!(
+                studio.engine.active_position("sun"),
+                Some(Point { x: 672, y: 45 })
+            );
+        }
+        let scratch = dir.0.clone();
+        drop(dir);
+        assert!(!scratch.exists());
     }
 
     #[test]

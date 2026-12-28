@@ -2,6 +2,10 @@
 
 Vetorim is a Rust environment for authoring 2D games and interactive vector animations. A creator should be able to distribute a project to a standalone player without including the editor or compiler.
 
+## VS156 - Long updates at the periodic event limit
+
+The 250-boundary limit applies independently to each advance, including one starting partway through a 20 ms frame. SunClock checks the last included boundary, skipped periodic callbacks, retained timer phase and the effect of splitting an interval in Studio, Player and the exported web host. A separate Windows test rejects a controller reload after a long advance. Daybreak still runs the 6000 and 6200 ms cues even though the periodic callback due at 6000 ms is skipped. A control engine advances in short steps and must reach the same visible state with a higher timer count. No scheduling policy or file format changed.
+
 ## VS155 - Timed preview reload
 
 For playing timed scenes, Studio advances the accepted engine before processing F5 or its Playback menu equivalent. A rejected reload preserves that advanced state. A paused preview consumes no time, and a leading restart discards the interval. A valid replacement begins at zero. The Windows regression checks Daybreak frame cues and periodic listeners against an independent engine, then switches to SunClock. A separate in-memory test supplies a collectible through a controller and checks that the deadline takes precedence over callbacks at the same instant. This fixture does not establish editor support for opening a visual source that requires a controller to validate. No changes to timing, VM or serialization.

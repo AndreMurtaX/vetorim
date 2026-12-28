@@ -48,3 +48,39 @@ advance 20
 counter frames 251
 counter pulses 84
 counter sampled 251
+restart
+advance 19
+advance 4980
+counter frames 249
+counter pulses 83
+counter sampled 249
+position sun 426 45
+restart
+advance 19
+advance 4981
+counter frames 250
+counter pulses 83
+position sun 425 45
+restart
+advance 19
+advance 5021
+counter frames 250
+counter pulses 83
+counter sampled 249
+position sun 425 45
+advance 59
+counter frames 252
+counter pulses 83
+advance 1
+counter frames 253
+counter pulses 84
+counter sampled 253
+position sun 422 45
+restart
+advance 19
+advance 4981
+advance 40
+counter frames 252
+counter pulses 84
+counter sampled 252
+position sun 423 45

@@ -265,7 +265,7 @@ The left operand must be a Number field or an element of a fixed Number array ad
 
 ## VS81 | Fixed-step frames and timers
 
-Run [SunClock](../examples/sun-clock.vts) on Flight. In Studio preview, watch the sun move left. Right toggles the scripted movement. The 60 ms timer keeps counting. F pauses the preview clock, R restarts. Check [30 replay assertions](../examples/sun-clock.replay).
+Run [SunClock](../examples/sun-clock.vts) on Flight. In Studio preview, watch the sun move left. Right toggles the scripted movement. The 60 ms timer keeps counting. F pauses the preview clock, R restarts. Check [51 replay assertions](../examples/sun-clock.replay). A single update spanning 252 frame boundaries runs periodic listeners at the first 250. Splitting the same interval into 250 boundaries and two more lets all 252 run.
 
 ```actionscript
 sun.addEventListener(Event.ENTER_FRAME, animate);

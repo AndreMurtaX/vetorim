@@ -548,7 +548,7 @@ Build with target/debug/vetorim-cli build examples/flight.json --script examples
 
 Run target/debug/vetorim-studio examples/flight.json --script examples/sun-clock.vts in the VS81 workspace. Press Space to preview. Right freezes the moving sun while the timer keeps counting. Press F to pause all simulation and R to restart. Use sun.addEventListener(Event.ENTER_FRAME, animate); with an Event parameter for 20 ms frames. Use badge.addEventListener(TimerEvent.TIMER, sample, 60); with a TimerEvent parameter. One listener per object. The sun runs before the badge in scene order. Only click listeners can bind keys.
 
-Build with target/debug/vetorim-cli build examples/flight.json --script examples/sun-clock.vts sun-clock.vplay in a fresh location. Run target/debug/vetorim-player --replay sun-clock.vplay examples/sun-clock.replay for 30 assertions.
+Build with target/debug/vetorim-cli build examples/flight.json --script examples/sun-clock.vts sun-clock.vplay in a fresh location. Run target/debug/vetorim-player --replay sun-clock.vplay examples/sun-clock.replay for 51 assertions. A long advance processes periodic events at the first 250 boundaries of 20 ms each. It skips later periodic events without replaying them on the next update. Motion and the scene clock advance through the full interval. One-shot cues still run unless the scene has ended.
 
 ## fractional-condition | shuttle.vts with Number comparisons
 

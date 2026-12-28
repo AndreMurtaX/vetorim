@@ -2,14 +2,14 @@
 
 Maintainer action - None required.  
 Desktop priority — Windows first, then native macOS, Debian and Ubuntu checks. Mobile deferred.  
-Current work — VS155 timed preview reload checks passed locally. Hosted Safari limitation remains open.
-Next — Test timed preview reload with a long interval that reaches the periodic callback limit.
-Last approval — VS155 timed preview reload.
+Current work — VS156 long-interval checks passed locally. Hosted Safari limitation remains open.
+Next — Test deadline precedence beyond the periodic event limit with simultaneous one-shot cues.
+Last approval — VS156 long-interval event processing.
 Workspace Studio — target/debug/vetorim-studio.exe. The portable VS66 copy predates VS68 and later language work.
 Latest approved Windows kit — target/VS138-bf39f62b6ea64e5297aee90592bc394d/START.md.  
-VS155 functional review — APPROVED. Integrity review — APPROVED.
+VS156 functional review — APPROVED. Integrity review — APPROVED.
 Latest workspace verification - All six checks passed, including 348 assertions from 23 retrieved workflows.  
-Public baseline — [1034ed8](https://github.com/AndreMurtaX/vetorim/commit/1034ed8c68d9a87d1ff4fd1451ce54fbfdf1703f) through VS154. Last fully green hosted baseline — c78a614.
+Public baseline — [a305995](https://github.com/AndreMurtaX/vetorim/commit/a305995fe9442f18b6da885043c23a7e310b22c7) through VS155. Last fully green hosted baseline — c78a614.
 
 ## Protocol
 
@@ -2194,3 +2194,11 @@ VS154 hosted follow-up: [Run 52325318852](https://github.com/AndreMurtaX/vetorim
 Exercise keyboard F5 and Playback reload around one-shot frame cues and periodic timers. Check elapsed time, listener ordering, live state, prior pause and restart commands, discarded trailing input, source and history. Require the accepted program to continue until a valid replacement starts at zero. Separately test a deadline coincident with a cue. Preserve existing gates and confine writes to temporary copies.
 
 Both independent source reviews APPROVED. Fourteen Windows reload failures exercised playing, paused, resumed and restarted previews. The deadline test rejected two reloads and verified that callbacks at expiry did not run. All three valid retries started at zero. The seven named tests passed three consecutive local runs. Omitting either new test failed the workflow guard. All six workspace checks passed, including 348 assertions across 23 retrieved workflows. No production fix was needed. The deadline test uses an in-memory fixture. Physical input and popup hit testing remain unverified. See the [Actions history](https://github.com/AndreMurtaX/vetorim/actions/workflows/vs67.yml) for hosted results.
+
+VS155 hosted follow-up: [Run 52333242223](https://github.com/AndreMurtaX/vetorim/actions/runs/52333242223) passed seven Windows tests and Ubuntu. Three reports matched 276 assertions and 72 digests. Two macOS jobs were cancelled before testing. Both final Windows reviews APPROVED.
+
+## VS156 - Long intervals and periodic event limits
+
+Verify the first 250 frame boundaries per update from a partial frame, dropped periodic callbacks without backlog, full motion time, timer phase and the different outcome of split updates. Check one-shot cues after the limit, failed keyboard and menu reload, and recovery. Require the shared replay to pass Studio, native Player and the exported web host.
+
+Both independent source reviews APPROVED. The expanded SunClock replay passed 51 assertions in Studio, native Player and the Node web host. Two Windows routes rejected ten reloads without losing motion, history or later one-shot cues. The control reached the same visible frames with more periodic ticks. Both valid replacements restarted successfully. All nine named tests passed, and omitting either newly required name failed the workflow guard. The CLI checked both controllers on Flight. All six local checks passed, including the updated corpus and 348 assertions from 23 retrieved workflows. Simulated intervals do not establish physical suspension behavior. Production behavior was unchanged. See the [Actions history](https://github.com/AndreMurtaX/vetorim/actions/workflows/vs67.yml) for hosted results.

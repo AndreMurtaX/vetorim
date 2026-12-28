@@ -716,7 +716,7 @@ if (!world(byId.get("video1Frame2")).visible) throw Error("Wrong pause boundary"
     colors = web.replay_rows("pixel 550 150 2828F0\npixel 450 250 7828F0\npixel 140 250 900000\n")
     web.check_node(Path(node), edited_release / "Web", colors, 3, pixels=True)
     print("Prism gradients and edited export passed, including three edited Canvas samples")
-    for script, count in [("inventory", 9), ("fractional", 8), ("carousel", 16), ("odometer", 13), ("steps", 12), ("vector-step", 11), ("stride", 20), ("palette-steps", 17), ("trail", 28), ("undo-steps", 27), ("acceleration", 27), ("speed-limit", 22), ("daybreak", 22), ("sun-clock", 30), ("shuttle", 20), ("launch-state", 19), ("local-steps", 20), ("scaled-steps", 19), ("path-sum", 19), ("local-position", 19), ("fade", 14), ("pivot", 22), ("twin-drift", 23), ("flight-crew", 20)]:
+    for script, count in [("inventory", 9), ("fractional", 8), ("carousel", 16), ("odometer", 13), ("steps", 12), ("vector-step", 11), ("stride", 20), ("palette-steps", 17), ("trail", 28), ("undo-steps", 27), ("acceleration", 27), ("speed-limit", 22), ("daybreak", 22), ("sun-clock", 51), ("shuttle", 20), ("launch-state", 19), ("local-steps", 20), ("scaled-steps", 19), ("path-sum", 19), ("local-position", 19), ("fade", 14), ("pivot", 22), ("twin-drift", 23), ("flight-crew", 20)]:
         original = (ROOT / "examples/flight.json").read_bytes()
         project = work / (script + ".vproj")
         source = ROOT / "examples" / (script + ".vts")
