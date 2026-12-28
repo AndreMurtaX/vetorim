@@ -6235,6 +6235,136 @@ mod tests {
         }
     }
 
+    #[cfg(windows)]
+    #[test]
+    #[ignore = "shows non-activating Windows Studio workspaces"]
+    fn windows_script_start_failure() {
+        use vetorim_render::WorkspaceStep::{Edit, Key, Playback};
+        let key = |code, ctrl, shift| Key { code, ctrl, shift };
+        let space = (key(32, false, false), Input::Key(32));
+        let left = (key(37, true, true), Input::AlignStage(Arrow::Left));
+        let right = (Edit(ALIGNMENTS[2].2), Input::AlignStage(Arrow::Right));
+        let tab = (key(9, false, false), Input::Key(9));
+        let undo = (key(90, true, false), Input::Undo);
+        let redo = (key(89, true, false), Input::Redo);
+        let menu_undo = (Edit("Undo\tCtrl+Z"), Input::Undo);
+        let menu_redo = (Edit("Redo\tCtrl+Y"), Input::Redo);
+        let path = std::path::Path::new("../../examples/flight.vts");
+        for start in [
+            space,
+            (Playback("Preview or edit\tSpace"), Input::Key(32)),
+            (key(66, false, true), Input::ShiftKey(66)),
+            (
+                Playback("Inspect selected destination\tShift+B"),
+                Input::ShiftKey(66),
+            ),
+            (key(116, false, false), Input::Key(116)),
+            (Playback("Reload controller and play\tF5"), Input::Key(116)),
+        ] {
+            let mut studio = flight().with_controller(path).unwrap();
+            let controller = studio.controller.clone();
+            let controller_path = studio.controller_path.clone();
+            let original = studio.source.clone();
+            let layer = original
+                .objects
+                .iter()
+                .position(|o| o.id == "envelope")
+                .unwrap();
+            let selected = Some(layer);
+            studio.selected = selected;
+            studio.rename_selected("renamedEnvelope").unwrap();
+            let broken = studio.source.clone();
+            let mut aligned = broken.clone();
+            aligned.objects[layer].pos.x = 0;
+            let inspect = start.1 == Input::ShiftKey(66);
+            let script = [
+                vec![left, start, right, tab],
+                vec![menu_undo, start, redo, right],
+                vec![start, menu_redo, undo, tab],
+                // Repair the binding before retrying in the same update.
+                vec![undo, start],
+                vec![space, menu_redo],
+                vec![menu_undo, space],
+            ];
+            let batches = script
+                .iter()
+                .map(|row| row.iter().map(|p| p.0).collect())
+                .collect();
+            let mut expected = script.into_iter().enumerate();
+            vetorim_render::exercise_workspace(menus::STUDIO, batches, |inputs| {
+                let (index, row) = expected.next().unwrap();
+                let events: Vec<_> = row.iter().map(|p| p.1).collect();
+                assert_eq!(inputs, events, "start {:?}, batch {index}", start.1);
+                // A stale message must not satisfy a second failure.
+                studio.message.clear();
+                let frame = studio.update(inputs, if index <= 2 { 800 } else { 0 });
+                let preview = matches!(index, 3 | 5);
+                let inspecting = inspect && index == 3;
+                assert_eq!((studio.preview, studio.paused), (preview, inspecting));
+                assert_eq!(studio.inspected_stop, inspecting.then_some(0));
+                assert_eq!(studio.selected, selected);
+                assert_eq!(frame.selected, if preview { None } else { selected });
+                assert_eq!(frame.dirty, !preview);
+                assert!(studio.saved == original);
+                assert_eq!(studio.controller, controller);
+                assert_eq!(studio.controller_path, controller_path);
+                let (scene, back, forward) = match index {
+                    0 => (&aligned, vec![&original, &broken], vec![]),
+                    1 | 2 | 4 => (&broken, vec![&original], vec![&aligned]),
+                    3 | 5 => (&original, vec![], vec![&aligned, &broken]),
+                    _ => unreachable!(),
+                };
+                let snapshots = |stack: Vec<&Scene>| {
+                    stack
+                        .into_iter()
+                        .map(|s| (s.clone(), selected))
+                        .collect::<Vec<_>>()
+                };
+                assert!(studio.source == *scene);
+                assert!(studio.undo == snapshots(back));
+                assert!(studio.redo == snapshots(forward));
+                if index <= 2 {
+                    assert!(
+                        studio.message.contains("unknown scene object envelope"),
+                        "{}",
+                        studio.message
+                    );
+                    assert_eq!(
+                        studio.message.starts_with("Reload failed:"),
+                        start.1 == Input::Key(116)
+                    );
+                    assert!(frame.status.contains(&studio.message));
+                } else if preview {
+                    assert!(studio.message.is_empty());
+                    assert!(frame.status.contains("VTS"));
+                }
+                let mut reference = load(scene).unwrap();
+                if inspecting {
+                    reference.advance(4100);
+                }
+                assert!(frame.figures == reference.frame());
+                (frame, studio.preview_timeline(), menus::workspace(&studio))
+            })
+            .unwrap();
+            assert!(expected.next().is_none());
+
+            // The recovered Flight click handler stops the envelope, not the basket.
+            let click = Input::Down(Point { x: 185, y: 173 });
+            studio.update(&[click, Input::Up], 800);
+            assert_eq!(
+                studio.engine.active_position("envelope"),
+                Some(Point { x: 100, y: 82 })
+            );
+            assert_eq!(
+                studio.engine.active_position("badge"),
+                Some(Point { x: 174, y: 304 })
+            );
+            studio.update(&[click, Input::Up], 800);
+            assert!(studio.engine.active_position("envelope").unwrap().x > 100);
+            assert!(studio.source == original && studio.saved == original);
+        }
+    }
+
     #[test]
     fn align_stage_history_and_preview() {
         let mut source = Scene::parse(include_bytes!("../../../examples/ball.json")).unwrap();

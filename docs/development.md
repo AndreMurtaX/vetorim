@@ -2,14 +2,14 @@
 
 Maintainer action - None required.  
 Desktop priority — Windows first, then native macOS, Debian and Ubuntu checks. Mobile deferred.  
-Current work — VS152 Windows keyboard and menu transition checks passed locally. Hosted Safari limitation remains open.
-Next — Check mixed Studio commands when a scripted preview fails to start.
-Last approval — VS152 Windows keyboard and menu transitions.
+Current work — VS153 Windows scripted preview failure and recovery checks passed locally. Hosted Safari limitation remains open.
+Next — Check mixed commands when reloading an invalid controller during an active preview.
+Last approval — VS153 Windows scripted preview failure and recovery.
 Workspace Studio — target/debug/vetorim-studio.exe. The portable VS66 copy predates VS68 and later language work.
 Latest approved Windows kit — target/VS138-bf39f62b6ea64e5297aee90592bc394d/START.md.  
-VS152 functional review — APPROVED. Integrity review — APPROVED.
+VS153 functional review — APPROVED. Integrity review — APPROVED.
 Latest workspace verification - All six checks passed, including 348 assertions from 23 retrieved workflows.  
-Public baseline — [9772673](https://github.com/AndreMurtaX/vetorim/commit/97726732aca06855c8be5992bdf8f156f21a7d20) through VS151. Last fully green hosted baseline — c78a614.
+Public baseline — [d21a91c](https://github.com/AndreMurtaX/vetorim/commit/d21a91cd38e39eddde79161f45b7c30cf15bc8a1) through VS152. Last fully green hosted baseline — c78a614.
 
 ## Protocol
 
@@ -2170,3 +2170,11 @@ VS151 hosted follow-up: [Run 52301150430](https://github.com/AndreMurtaX/vetorim
 Queue native keyboard and menu commands in both orders before one frame. Verify exact message order and repeat suppression. Require edits before entry and after exit only, with running and paused preview isolation, nested placement, selection, dirty state and complete undo and redo stacks. Keep earlier named checks mandatory.
 
 Both independent source reviews APPROVED. The Windows test exercises 13 batches in each of four directions. It checks nested scene and frame position, running and paused state, selection, dirty state and both full history stacks. Each queued key and repeat must match its intended window, code and repeat flag. All three named tests passed locally. Omitting each test in turn failed the workflow guard even when the other two passed. All six workspace checks passed, including 348 assertions from 23 retrieved workflows. The tests use synthetic messages with frozen time. Physical input, popup hit testing and live scheduling remain unverified. See the [Actions history](https://github.com/AndreMurtaX/vetorim/actions/workflows/vs67.yml) for hosted results.
+
+VS152 hosted follow-up: [Run 52306736093](https://github.com/AndreMurtaX/vetorim/actions/runs/52306736093) passed all three Windows checks and Ubuntu. Chrome, Edge and Chromium matched 276 assertions and 72 digests. Three macOS jobs were cancelled without a runner or test steps. Both final reviewers APPROVED the Windows scope.
+
+## VS153 - Mixed commands after scripted preview startup failure
+
+Break a linked Flight scene in memory. Exercise Space, Shift+B and F5 through native keyboard and Playback menu delivery. Require preceding edits to survive, trailing commands to be discarded, an actionable link diagnostic, unchanged controller and consistent edit state including undo and redo. Restore the binding through undo and retry the same command successfully. Preserve all earlier Windows gates.
+
+Both independent source reviews APPROVED. Six paths through 36 native Windows batches exercised 18 expected link failures. Each path verified preceding alignment, discarded trailing commands, saved and working scenes, controller attachment, diagnostics, selection, complete history and successful retry. Simulated clicks stopped and restarted the recovered envelope while the basket continued moving. No production fix was needed. The four named tests passed three consecutive local runs. Omitting any one failed the workflow guard. All six workspace checks passed, including 348 assertions across 23 retrieved examples. Physical input and popup hit testing remain unverified. See the [Actions history](https://github.com/AndreMurtaX/vetorim/actions/workflows/vs67.yml) for hosted results.

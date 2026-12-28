@@ -2,6 +2,10 @@
 
 Vetorim is a Rust environment for authoring 2D games and interactive vector animations. A creator should be able to distribute a project to a standalone player without including the editor or compiler.
 
+## VS153 - Scripted preview startup failures
+
+A failed start with an attached controller ends processing of the current input batch. Earlier edits remain committed. Subsequent commands in that batch cannot change the scene, history, selection or failure message. A new batch may repair the binding and start playback. The Windows regression renames the animated Flight envelope in memory after attaching its script. It exercises Space, destination inspection and controller reload through both keyboard and Playback menu commands. Recovery uses undo, then verifies the running controller with simulated clicks. No change to production dispatch, compiler, VM or persistence.
+
 ## VS152 - Commands at Studio mode boundaries
 
 The Windows harness queues keyboard messages and native Edit and Playback commands before draining the queue once per batch. A test-only FIFO pairs each keydown and repeat with its own modifier state. Each batch reaches Studio in one update. The mode at each command determines whether it can edit the scene, including when entry and exit occur in the same batch. Tests freeze playback time to isolate ordering from parent motion. VS151 separately checks motion with advancing time. This tests queued delivery, not physical simultaneity. Production dispatch and runtime semantics are unchanged.
