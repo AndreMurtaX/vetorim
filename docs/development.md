@@ -2,14 +2,14 @@
 
 Maintainer action - None required.  
 Desktop priority — Windows first, then native macOS, Debian and Ubuntu checks. Mobile deferred.  
-Current work — VS150 Windows Studio alignment verified and published. Hosted Safari screenshot failure unchanged from VS148.
-Next — Extend Windows alignment checks to preview isolation and rejected edits on transformed parents.
-Last approval — VS150 Windows alignment delivery.
+Current work — VS151 Windows preview and transformed ancestor checks passed locally. Hosted Safari limitation remains open.
+Next — Check alignment during preview transitions and mixed input batches.
+Last approval — VS151 Windows preview and ancestor checks.
 Workspace Studio — target/debug/vetorim-studio.exe. The portable VS66 copy predates VS68 and later language work.
 Latest approved Windows kit — target/VS138-bf39f62b6ea64e5297aee90592bc394d/START.md.  
-VS150 functional review — APPROVED. Integrity review — APPROVED.
+VS151 functional review — APPROVED. Integrity review — APPROVED.
 Latest workspace verification - All six checks passed, including 348 assertions from 23 retrieved workflows.  
-Public baseline — [594b9b3](https://github.com/AndreMurtaX/vetorim/commit/594b9b3b68e23038f009fcc969b7c4fc3a00bd18) through VS150. Last fully green hosted baseline — c78a614.
+Public baseline — [5da39a4](https://github.com/AndreMurtaX/vetorim/commit/5da39a4751302ae04374fdba8b35c25bf19df331) through VS150. Last fully green hosted baseline — c78a614.
 
 ## Protocol
 
@@ -2154,3 +2154,11 @@ The first desktop launch did not provide an inspectable session. Use the test wo
 Functional source review APPROVED. Integrity source review APPROVED. All six workspace checks passed, including 348 assertions from 23 retrieved workflows. Keep the VS148 hosted Safari limitation visible and check this revision on Actions.
 
 [Run 18](https://github.com/AndreMurtaX/vetorim/actions/runs/52188593850) on 594b9b3 passed Windows and Ubuntu. The Windows Studio test passed once in 0.56 seconds with zero ignored. A local negative control using an absent test name failed the workflow guard as expected. Apple Silicon passed 407 native tests and 268 assertions across 27 replays. Five instrumented reports in target/VS67-52188593850 matched 460 assertions and 120 digests against the VS142 baseline and fresh exports. All original Safari records and failures matched VS149 exactly. The workflow remains failed on the original Starlock and Tidepost screenshots. Both final reviewers APPROVED the VS150 Windows scope. No maintainer action required.
+
+## VS151 - Preview isolation and transformed ancestors
+
+Deliver all four Windows alignment shortcuts and all four native Edit commands during running and paused preview. Compare playback with a control without alignment. In edit mode require explicit rejection for rotated and scaled parents and opposing ancestor scales. Preserve the full source, selection and both populated history stacks. Verify restoration and subsequent undo and redo. Keep the VS150 positive test and the hosted Safari check mandatory.
+
+Cargo rejected the second test filter before the argument separator. Pass both exact names to the test harness. The first preview run delivered Resize(Up) instead of AlignStage(Up). Apply synthetic generic and left-side modifiers after dequeuing each key and restore them immediately after decoding it. Preserve production key mappings. Check the front rectangle's transformed center in GDI even with selection hidden in preview.
+
+Both independent source reviews APPROVED. The two named tests passed five consecutive local MSVC runs. The 33 positive steps remain, plus 48 attempts across playing, paused, rotated parent, scaled parent, rotated grandparent and cancelling scales. Omitting either named test failed the CI guard locally. All six workspace checks passed, including 348 assertions across 23 retrieved examples. Physical input, popup hit testing, desktop composition and GPU presentation remain unverified. See the [Actions history](https://github.com/AndreMurtaX/vetorim/actions/workflows/vs67.yml) for hosted results.

@@ -2,6 +2,10 @@
 
 Vetorim is a Rust environment for authoring 2D games and interactive vector animations. A creator should be able to distribute a project to a standalone player without including the editor or compiler.
 
+## VS151 - Alignment during playback and under transforms
+
+The Windows test compares running and paused Studio frames with an independent instance receiving only transport events at the same time steps. Editing under rotation or scale must report a rejection for each command, including when only a grandparent rotates or two horizontal scales cancel. Both paths preserve selection, source and populated history. The test window samples the front rectangle at its transformed center even when preview hides selection. Synthetic modifier state is scoped to decoding each queued test key on the window thread. Production input mapping and scene semantics are unchanged.
+
 ## VS150 - Windows Studio alignment verification
 
 The Windows-only menu-test feature drives a visible, non-activating Studio workspace with an in-memory nested rectangle. The test posts key messages with thread-local modifiers and resolves command IDs from enabled native Edit labels. It checks one event and one Studio update per step, the selected rectangle's center in the GDI back buffer and successful stage transfer. This covers the message pump and editor without global input injection. Physical keyboard delivery, popup hit testing, desktop composition and GPU presentation are outside this check. The Windows Actions job explicitly runs the ignored test and requires its named pass before browser verification.

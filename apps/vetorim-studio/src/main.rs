@@ -5907,6 +5907,149 @@ mod tests {
         std::fs::remove_dir(dir).unwrap();
     }
     #[cfg(windows)]
+    const ALIGNMENTS: [(usize, Arrow, &str, i32, i32); 4] = [
+        (
+            37,
+            Arrow::Left,
+            "Align to stage left\tCtrl+Shift+Left",
+            0,
+            410,
+        ),
+        (38, Arrow::Up, "Align to stage top\tCtrl+Shift+Up", 400, 0),
+        (
+            39,
+            Arrow::Right,
+            "Align to stage right\tCtrl+Shift+Right",
+            800,
+            410,
+        ),
+        (
+            40,
+            Arrow::Down,
+            "Align to stage bottom\tCtrl+Shift+Down",
+            400,
+            500,
+        ),
+    ];
+
+    #[cfg(windows)]
+    #[test]
+    #[ignore = "shows non-activating Windows Studio workspaces"]
+    fn windows_alignment_guards() {
+        use vetorim_render::WorkspaceStep::{Edit, Key};
+        let key = |code| Key {
+            code,
+            ctrl: false,
+            shift: false,
+        };
+        let mut attempts = Vec::new();
+        for (code, direction, label, _, _) in ALIGNMENTS {
+            let event = Input::AlignStage(direction);
+            attempts.push((
+                Key {
+                    code,
+                    ctrl: true,
+                    shift: true,
+                },
+                event,
+            ));
+            attempts.push((Edit(label), event));
+        }
+        let mut base = Scene::parse(include_bytes!("../../../examples/ball.json")).unwrap();
+        base.objects[1].parent = Some("ball".into());
+        base.objects[1].pos = Point { x: 90, y: 60 };
+        let mut rotated = base.clone();
+        rotated.objects[0].angle = 90;
+        let mut scaled = base.clone();
+        scaled.objects[0].scale_y_percent = 150;
+        let mut cancelled = base.clone();
+        let mut leaf = cancelled.objects[1].clone();
+        leaf.id = "leaf".into();
+        leaf.parent = Some("resetButton".into());
+        leaf.pos = Point { x: 50, y: 50 };
+        cancelled.objects.push(leaf);
+        let mut grandparent = cancelled.clone();
+        grandparent.objects[0].angle = 90;
+        cancelled.objects[0].scale_x_percent = 200;
+        cancelled.objects[1].scale_x_percent = 50;
+
+        for (name, scene) in [
+            ("preview", base),
+            ("rotation", rotated),
+            ("scale", scaled),
+            ("rotated grandparent", grandparent),
+            ("opposing scales", cancelled),
+        ] {
+            let preview = name == "preview";
+            let selected = scene.objects.len() - 1;
+            let mut studio = Studio::new(scene.clone()).unwrap();
+            studio.update(
+                &[Input::Key(9), Input::Key(67), Input::Key(67), Input::Undo],
+                0,
+            );
+            let source = studio.source.clone();
+            let undo = studio.undo.clone();
+            let redo = studio.redo.clone();
+            assert_eq!((undo.len(), redo.len()), (1, 1));
+            assert!(undo[0].0 == scene && redo[0].0 != source);
+            let mut control = Studio::new(source.clone()).unwrap();
+            control.update(&[Input::Key(9)], 0);
+            let mut script = vec![];
+            if preview {
+                script.push((key(32), Input::Key(32)));
+                script.extend_from_slice(&attempts);
+                script.push((key(70), Input::Key(70)));
+                script.extend_from_slice(&attempts);
+                script.push((key(32), Input::Key(32)));
+            } else {
+                script.extend_from_slice(&attempts);
+            }
+            let steps = script.iter().map(|row| row.0).collect();
+            let pause_step = attempts.len() + 1;
+            let exit_step = 2 * pause_step;
+            let mut expected = script.into_iter().enumerate();
+            vetorim_render::exercise_workspace(menus::STUDIO, steps, |inputs| {
+                let (index, (_, event)) = expected.next().unwrap();
+                assert_eq!(inputs, &[event], "{name} step {index}");
+                let aligning = matches!(event, Input::AlignStage(_));
+                let before = studio.engine.frame();
+                // Each rejected command must produce its own diagnostic.
+                studio.message.clear();
+                let reference = control.update(if aligning { &[] } else { inputs }, 50);
+                let frame = studio.update(inputs, 50);
+                assert!(studio.source == source && studio.undo == undo && studio.redo == redo);
+                assert_eq!(studio.selected, Some(selected));
+                assert_eq!(studio.preview, preview && index < exit_step);
+                assert_eq!(
+                    studio.paused,
+                    preview && (pause_step..exit_step).contains(&index)
+                );
+                assert_eq!(frame.selected, (!studio.preview).then_some(selected));
+                assert!(frame.figures == reference.figures, "{name} step {index}");
+                if aligning {
+                    assert_eq!(frame.figures != before, studio.preview && !studio.paused);
+                }
+                if preview {
+                    assert!(studio.message.is_empty(), "{}", studio.message);
+                } else {
+                    let reason = "Reset layer and ancestor rotation and scale before alignment";
+                    assert_eq!(studio.message, reason);
+                    assert!(frame.status.contains(reason));
+                }
+                (frame, studio.preview_timeline(), menus::workspace(&studio))
+            })
+            .unwrap();
+            assert!(expected.next().is_none());
+            studio.update(&[Input::Redo], 0);
+            assert!(studio.source == redo[0].0);
+            studio.update(&[Input::Undo, Input::Undo], 0);
+            assert!(studio.source == scene);
+            studio.update(&[Input::Redo], 0);
+            assert!(studio.source == source && studio.undo == undo && studio.redo == redo);
+        }
+    }
+
+    #[cfg(windows)]
     #[test]
     #[ignore = "shows a non-activating Windows Studio workspace"]
     fn windows_alignment_delivery() {
@@ -5918,30 +6061,7 @@ mod tests {
         let origin = Point { x: 400, y: 410 };
         let key = |code, ctrl, shift| Key { code, ctrl, shift };
         let mut script = vec![(key(9, false, false), Input::Key(9), origin)];
-        for (code, direction, label, x, y) in [
-            (
-                37,
-                Arrow::Left,
-                "Align to stage left\tCtrl+Shift+Left",
-                0,
-                410,
-            ),
-            (38, Arrow::Up, "Align to stage top\tCtrl+Shift+Up", 400, 0),
-            (
-                39,
-                Arrow::Right,
-                "Align to stage right\tCtrl+Shift+Right",
-                800,
-                410,
-            ),
-            (
-                40,
-                Arrow::Down,
-                "Align to stage bottom\tCtrl+Shift+Down",
-                400,
-                500,
-            ),
-        ] {
+        for (code, direction, label, x, y) in ALIGNMENTS {
             let target = Point { x, y };
             let align = Input::AlignStage(direction);
             let undo = key(90, true, false);

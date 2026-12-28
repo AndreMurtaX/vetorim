@@ -1096,24 +1096,36 @@ impl Drop for ThreadKeys {
 }
 
 #[cfg(feature = "menu-test")]
-unsafe fn exercise_step(hwnd: HWND, step: WorkspaceStep) -> Option<ThreadKeys> {
-    use windows_sys::Win32::UI::Input::KeyboardAndMouse::{GetKeyboardState, SetKeyboardState};
+fn test_modifiers(ctrl: bool, shift: bool) -> ThreadKeys {
+    use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
+        GetKeyboardState, SetKeyboardState, VK_LCONTROL, VK_LSHIFT,
+    };
+    // SAFETY: both arrays cover all 256 virtual keys on the test thread.
+    unsafe {
+        let mut original = [0; 256];
+        assert_ne!(GetKeyboardState(original.as_mut_ptr()), 0);
+        let saved = ThreadKeys(original);
+        let mut state = [0; 256];
+        state[VK_CONTROL as usize] = u8::from(ctrl) << 7;
+        state[VK_LCONTROL as usize] = state[VK_CONTROL as usize];
+        state[VK_SHIFT as usize] = u8::from(shift) << 7;
+        state[VK_LSHIFT as usize] = state[VK_SHIFT as usize];
+        assert_ne!(SetKeyboardState(state.as_ptr()), 0);
+        saved
+    }
+}
+
+#[cfg(feature = "menu-test")]
+unsafe fn exercise_step(hwnd: HWND, step: WorkspaceStep) -> Option<(bool, bool)> {
     // SAFETY: the workspace loop owns this live window and its menus.
     unsafe {
         match step {
             WorkspaceStep::Key { code, ctrl, shift } => {
-                let mut original = [0; 256];
-                assert_ne!(GetKeyboardState(original.as_mut_ptr()), 0);
-                let saved = ThreadKeys(original);
-                let mut state = [0; 256];
-                state[VK_CONTROL as usize] = u8::from(ctrl) << 7;
-                state[VK_SHIFT as usize] = u8::from(shift) << 7;
-                assert_ne!(SetKeyboardState(state.as_ptr()), 0);
                 assert_ne!(PostMessageW(hwnd, WM_KEYDOWN, code, 1), 0);
                 if shift && ctrl {
                     assert_ne!(PostMessageW(hwnd, WM_KEYDOWN, code, (1 << 30) | 1), 0);
                 }
-                Some(saved)
+                Some((ctrl, shift))
             }
             WorkspaceStep::Edit(label) => {
                 let find = |menu, name: &str| {
@@ -1749,22 +1761,25 @@ fn workspace_loop(
                         ReleaseCapture();
                         inputs.push(Input::Up)
                     }
-                    WM_KEYDOWN => inputs.extend(window_key_input(
-                        msg.wParam,
-                        msg.lParam & (1 << 30) != 0,
-                        |key| GetKeyState(key as i32) < 0,
-                    )),
+                    WM_KEYDOWN => {
+                        // Dequeuing messages can refresh keyboard state. Scope the
+                        // synthetic modifiers to the actual dispatch of this key.
+                        #[cfg(feature = "menu-test")]
+                        let _saved = keys.map(|(ctrl, shift)| test_modifiers(ctrl, shift));
+                        inputs.extend(window_key_input(
+                            msg.wParam,
+                            msg.lParam & (1 << 30) != 0,
+                            |key| GetKeyState(key as i32) < 0,
+                        ));
+                    }
                     _ => {}
                 }
                 TranslateMessage(&msg);
                 DispatchMessageW(&msg);
             }
             #[cfg(feature = "menu-test")]
-            {
-                drop(keys);
-                if matches!(mode, WindowMode::Exercise(_)) {
-                    assert!(!CLOSING.get() && IsIconic(hwnd) == 0);
-                }
+            if matches!(mode, WindowMode::Exercise(_)) {
+                assert!(!CLOSING.get() && IsIconic(hwnd) == 0);
             }
             let now = Instant::now();
             let iconic = IsIconic(hwnd) != 0;
@@ -1901,15 +1916,17 @@ fn workspace_loop(
                 #[cfg(feature = "menu-test")]
                 if matches!(mode, WindowMode::Exercise(_)) {
                     assert_ne!(_presented, 0);
-                    let rect = &frame.figures[frame.selected.unwrap()];
-                    assert_eq!(
-                        GetPixel(
-                            dc,
-                            rect.pos.x + rect.size.x / 2,
-                            rect.pos.y + rect.size.y / 2
-                        ),
-                        color(rect.rgb)
-                    );
+                    // The front rectangle remains visible when preview hides selection.
+                    let rect = frame.figures.last().unwrap();
+                    let x = rect.size.x / 2;
+                    let y = rect.size.y / 2;
+                    let (x, y) = if let Some(transform) = rect.transform {
+                        let [x, y] = transform.map([x.into(), y.into()]);
+                        (x.round() as i32, y.round() as i32)
+                    } else {
+                        (rect.pos.x + x, rect.pos.y + y)
+                    };
+                    assert_eq!(GetPixel(dc, x, y), color(rect.rgb));
                     assert_ne!(IsWindowVisible(hwnd), 0);
                 }
                 ReleaseDC(hwnd, dst);
