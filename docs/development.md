@@ -2,14 +2,14 @@
 
 Maintainer action - None required.  
 Desktop priority — Windows first, then native macOS, Debian and Ubuntu checks. Mobile deferred.  
-Current work — VS156 long-interval checks passed locally. Hosted Safari limitation remains open.
-Next — Test deadline precedence beyond the periodic event limit with simultaneous one-shot cues.
-Last approval — VS156 long-interval event processing.
+Current work - VS157 deadline checks passed locally. Hosted Safari limitation remains open.
+Next - Test collection on the last playable millisecond versus input at expiry after a long update.
+Last approval - VS157 simultaneous cues around expiry.
 Workspace Studio — target/debug/vetorim-studio.exe. The portable VS66 copy predates VS68 and later language work.
 Latest approved Windows kit — target/VS138-bf39f62b6ea64e5297aee90592bc394d/START.md.  
-VS156 functional review — APPROVED. Integrity review — APPROVED.
+VS157 functional review - APPROVED. Integrity review - APPROVED.
 Latest workspace verification - All six checks passed, including 348 assertions from 23 retrieved workflows.  
-Public baseline — [a305995](https://github.com/AndreMurtaX/vetorim/commit/a305995fe9442f18b6da885043c23a7e310b22c7) through VS155. Last fully green hosted baseline — c78a614.
+Public baseline - [ec7feac](https://github.com/AndreMurtaX/vetorim/commit/ec7feac65e0540c917a05dcf48d74dd3325120df) through VS156. Last fully green hosted baseline - c78a614.
 
 ## Protocol
 
@@ -2202,3 +2202,11 @@ VS155 hosted follow-up: [Run 52333242223](https://github.com/AndreMurtaX/vetorim
 Verify the first 250 frame boundaries per update from a partial frame, dropped periodic callbacks without backlog, full motion time, timer phase and the different outcome of split updates. Check one-shot cues after the limit, failed keyboard and menu reload, and recovery. Require the shared replay to pass Studio, native Player and the exported web host.
 
 Both independent source reviews APPROVED. The expanded SunClock replay passed 51 assertions in Studio, native Player and the Node web host. Two Windows routes rejected ten reloads without losing motion, history or later one-shot cues. The control reached the same visible frames with more periodic ticks. Both valid replacements restarted successfully. All nine named tests passed, and omitting either newly required name failed the workflow guard. The CLI checked both controllers on Flight. All six local checks passed, including the updated corpus and 348 assertions from 23 retrieved workflows. Simulated intervals do not establish physical suspension behavior. Production behavior was unchanged. See the [Actions history](https://github.com/AndreMurtaX/vetorim/actions/workflows/vs67.yml) for hosted results.
+
+VS156 hosted follow-up: [Run 52376885967](https://github.com/AndreMurtaX/vetorim/actions/runs/52376885967) passed Windows and Ubuntu. Apple Silicon passed 408 tests and 268 replay assertions. Five reports matched 460 assertions and 120 digests. Original Safari screenshots still failed for Starlock and Tidepost. Both final Windows reviews APPROVED.
+
+## VS157 - Timed completion after the periodic limit
+
+Check deadlines immediately before, at and after two simultaneous one-shot cues beyond the first 250 boundaries. Require earlier effects to survive, eligible callbacks to follow scene order, expiry to suppress coincident and later work, and the terminal state to persist until restart. Compare single and split advances in Studio, native Player and exported JavaScript. Preserve all existing gates.
+
+Both independent source reviews APPROVED. The functional review confirmed that the earlier change makes either callback observable and that the later deadline checks scene order. The integrity review confirmed temporary writes and all ten mandatory Windows tests. All ten passed locally. Omitting the new name failed the guard. An initial fixture passed compiled code to the source checker and was rejected. The corrected test checks each temporary drawing with its controller before building. Native Player and exported JavaScript under Node each passed 180 assertions. All six local checks passed. The new cases use simulated time and do not add physical browser input coverage. No production changes or maintainer action required. See the [Actions history](https://github.com/AndreMurtaX/vetorim/actions/workflows/vs67.yml) for hosted results.

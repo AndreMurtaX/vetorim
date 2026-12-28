@@ -163,6 +163,43 @@ def player_replays(source, hosted_mac):
         yield source.with_name(source.name + "-pixels.replay")
 
 
+def check_long_deadline(work, cli, player, node):
+    controller = work / "long-deadline.vts"
+    script = (ROOT / "examples/daybreak.vts").read_text(encoding="utf-8")
+    script = script.replace("public var sun:Sprite;", "public var sun:Sprite; public var peak1:Sprite;")
+    script = script.replace("sun.addEventListener", "peak1.addEventListener(MouseEvent.CLICK, take); sun.addEventListener")
+    script = script.replace("private function rise",
+                            "private function take(event:MouseEvent):void { peak1.collect(); } private function rise")
+    controller.write_text(script.replace("DAWN:int = 50;", "DAWN:int = 300;").replace("dip, 300", "dip, 290"),
+                          encoding="utf-8")
+    scene = json.loads((ROOT / "examples/flight.json").read_bytes())
+    drawing = controller.with_suffix(".json")
+    replay = controller.with_suffix(".replay")
+    for limit in (5999, 6000, 6001):
+        scene["time_limit_ms"] = limit
+        drawing.write_text(json.dumps(scene), encoding="utf-8")
+        execute(work, cli, "check", drawing, "--script", controller)
+        program = work / f"deadline-{limit}.vplay"
+        execute(work, cli, "build", drawing, "--script", controller, program)
+        site = work / f"deadline-{limit}"
+        execute(work, cli, "web", program, site)
+        pair = limit > 6000
+        steps = []
+        for advance, ticks in [(f"advance {limit}", 5), ("advance 10000", 5),
+                               ("advance 5000\nadvance 5000", 6 if pair else 5)]:
+            frozen = ["remaining 0", "timeout true", "score 0 1", f"counter ticks {ticks}",
+                      f"counter changes {2 if pair else 1}", f"counter seen {2 if pair else 0}",
+                      f"position sun {575 if pair else 675} 135"]
+            steps.extend([advance, *frozen, "advance 1000", *frozen, "restart", f"remaining {limit}",
+                          "timeout false", "counter ticks 0", "counter changes 0", "counter seen 0",
+                          "position sun 675 45"])
+        replay.write_text("\n".join(steps) + "\n", encoding="utf-8")
+        result = execute(work, player, "--replay", program, replay)
+        assert result.strip() == "Replay passed: 60 assertions", result
+        web.check_node(node, site, web.replay_rows(replay.read_text()), 60)
+        print("Deadline", limit, "passed 60 assertions each in native Player and Node")
+
+
 def check(work, browser=None, compare=False, binary_dir=ROOT / "target/debug", *, hosted_mac=False):
     results = [] if browser or compare else None
     suffix = ".exe" if os.name == "nt" else ""
@@ -731,6 +768,7 @@ if (!world(byId.get("video1Frame2")).visible) throw Error("Wrong pause boundary"
         web.check_node(Path(node), release / "Web", web.replay_rows(replay.read_text()), count)
         assert (ROOT / "examples/flight.json").read_bytes() == original
         if script == "daybreak":
+            check_long_deadline(work, cli, player, Path(node))
             compiled = json.loads((release / "project.vplay").read_bytes())
             labels = {o["id"]: o["code"]["frame_label"] for o in compiled["objects"] if "frame_label" in o.get("code", {})}
             assert labels == {"sun": "Sunrise", "peak0": "Record", "hill0": "Dusk"}

@@ -6494,16 +6494,73 @@ mod tests {
         assert!(!scratch.exists());
     }
 
+    fn collectible_daybreak() -> String {
+        include_str!("../../../examples/daybreak.vts")
+            .replace("public var sun:Sprite;", "public var sun:Sprite; public var peak1:Sprite;")
+            .replace("sun.addEventListener", "peak1.addEventListener(MouseEvent.CLICK, take); sun.addEventListener")
+            .replace("private function rise", "private function take(event:MouseEvent):void { peak1.collect(); } private function rise")
+    }
+
+    #[test]
+    fn timed_completion_beyond_periodic_limit() {
+        use vetorim_engine::ScriptValue;
+        let dir = ScratchController(capture_dir());
+        let path = dir.0.join("controller.vts");
+        let text = collectible_daybreak()
+            .replace("DAWN:int = 50;", "DAWN:int = 300;")
+            .replace("dip, 300", "dip, 290");
+        std::fs::write(&path, &text).unwrap();
+        for limit in [5999, 6000, 6001] {
+            let mut studio = flight().with_controller(&path).unwrap();
+            studio.source.time_limit_ms = Some(limit);
+            studio.update(&[Input::Key(32)], 0);
+            for (first, last) in [(0, u64::from(limit)), (0, 10000), (5000, 5000)] {
+                assert!(studio.preview && !studio.engine.finished());
+                assert_eq!(studio.engine.remaining_ms(), Some(limit.into()));
+                studio.update(&[], first);
+                // Dip at 5800 always runs. Rise precedes Record in scene order
+                // at 6000 despite reverse registration. Dusk at 6200 never runs.
+                let pair = limit > 6000;
+                for ms in [last, 1000] {
+                    studio.update(&[], ms);
+                    let engine = &studio.engine;
+                    assert!(engine.timed_out() && engine.finished());
+                    assert_eq!(engine.elapsed_ms(), u64::from(limit));
+                    assert_eq!(engine.remaining_ms(), Some(0));
+                    assert_eq!(engine.score(), (0, 1));
+                    for (name, value) in [
+                        ("changes", if pair { 2 } else { 1 }),
+                        ("seen", if pair { 2 } else { 0 }),
+                        ("ticks", if first > 0 && pair { 6 } else { 5 }),
+                    ] {
+                        assert!(
+                            engine
+                                .script_fields()
+                                .any(|field| field == (name, ScriptValue::Int(value))),
+                            "{name} at {limit} ms after {first}+{last}"
+                        );
+                    }
+                    assert_eq!(
+                        engine.active_position("sun"),
+                        Some(Point {
+                            x: if pair { 575 } else { 675 },
+                            y: 135
+                        })
+                    );
+                }
+                studio.update(&[Input::Key(82)], 0);
+                check_daybreak(&studio.engine, 0, 0, 0);
+            }
+        }
+    }
+
     #[test]
     fn timed_reload_at_deadline() {
         // Only the linked controller supplies a collectible. Build the timed
         // preview in memory as in the frame label tests.
         let dir = ScratchController(capture_dir());
         let path = dir.0.join("controller.vts");
-        let text = include_str!("../../../examples/daybreak.vts")
-            .replace("public var sun:Sprite;", "public var sun:Sprite; public var peak1:Sprite;")
-            .replace("sun.addEventListener", "peak1.addEventListener(MouseEvent.CLICK, take); sun.addEventListener")
-            .replace("private function rise", "private function take(event:MouseEvent):void { peak1.collect(); } private function rise");
+        let text = collectible_daybreak();
         std::fs::write(&path, &text).unwrap();
         let mut studio = flight().with_controller(&path).unwrap();
         studio.source.time_limit_ms = Some(1000);
