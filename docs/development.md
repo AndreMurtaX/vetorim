@@ -2,14 +2,14 @@
 
 Maintainer action - None required.  
 Desktop priority — Windows first, then native macOS, Debian and Ubuntu checks. Mobile deferred.  
-Current work — VS153 Windows scripted preview failure and recovery checks passed locally. Hosted Safari limitation remains open.
-Next — Check mixed commands when reloading an invalid controller during an active preview.
-Last approval — VS153 Windows scripted preview failure and recovery.
+Current work — VS154 Windows active preview reload checks passed locally. Hosted Safari limitation remains open.
+Next — Test failed controller reload in a timed preview that advances before input.
+Last approval — VS154 Windows active preview reload.
 Workspace Studio — target/debug/vetorim-studio.exe. The portable VS66 copy predates VS68 and later language work.
 Latest approved Windows kit — target/VS138-bf39f62b6ea64e5297aee90592bc394d/START.md.  
-VS153 functional review — APPROVED. Integrity review — APPROVED.
+VS154 functional review — APPROVED. Integrity review — APPROVED.
 Latest workspace verification - All six checks passed, including 348 assertions from 23 retrieved workflows.  
-Public baseline — [d21a91c](https://github.com/AndreMurtaX/vetorim/commit/d21a91cd38e39eddde79161f45b7c30cf15bc8a1) through VS152. Last fully green hosted baseline — c78a614.
+Public baseline — [6a56eff](https://github.com/AndreMurtaX/vetorim/commit/6a56eff990c81288370e047a5c5b16fd13d08250) through VS153. Last fully green hosted baseline — c78a614.
 
 ## Protocol
 
@@ -2178,3 +2178,11 @@ VS152 hosted follow-up: [Run 52306736093](https://github.com/AndreMurtaX/vetorim
 Break a linked Flight scene in memory. Exercise Space, Shift+B and F5 through native keyboard and Playback menu delivery. Require preceding edits to survive, trailing commands to be discarded, an actionable link diagnostic, unchanged controller and consistent edit state including undo and redo. Restore the binding through undo and retry the same command successfully. Preserve all earlier Windows gates.
 
 Both independent source reviews APPROVED. Six paths through 36 native Windows batches exercised 18 expected link failures. Each path verified preceding alignment, discarded trailing commands, saved and working scenes, controller attachment, diagnostics, selection, complete history and successful retry. Simulated clicks stopped and restarted the recovered envelope while the basket continued moving. No production fix was needed. The four named tests passed three consecutive local runs. Omitting any one failed the workflow guard. All six workspace checks passed, including 348 assertions across 23 retrieved examples. Physical input and popup hit testing remain unverified. See the [Actions history](https://github.com/AndreMurtaX/vetorim/actions/workflows/vs67.yml) for hosted results.
+
+VS153 hosted follow-up: [Run 52316677277](https://github.com/AndreMurtaX/vetorim/actions/runs/52316677277) passed four Windows checks and Ubuntu. Three browser reports matched 276 assertions and 72 digests. Neither macOS attempt obtained a runner. Both final reviewers APPROVED the Windows scope.
+
+## VS154 - Invalid controller reload during active preview
+
+Exercise F5 and Playback reload in a running and paused Windows preview. Reject syntax, binding and size errors without replacing the accepted script, live state or editor history. Respect prior pause commands and discard trailing inputs. Confirm the old handler still works, then load a different valid script from the same temporary path and verify a fresh running preview at zero.
+
+Both independent source reviews APPROVED. Twelve rejected reloads preserved the accepted controller and live Boolean, elapsed time, visible figures, selection, saved and working scenes and both history stacks. Four valid replacements started at zero. Simulated clicks distinguished the old and new handlers. Each test used a private controller copy and verified cleanup. The five named tests passed three consecutive local runs. Omitting the new test failed the workflow guard. All six workspace checks passed, including 348 assertions across 23 retrieved workflows. No production fix was needed. Physical input, popup hit testing and timed scenes remain unverified. See the [Actions history](https://github.com/AndreMurtaX/vetorim/actions/workflows/vs67.yml) for hosted results.

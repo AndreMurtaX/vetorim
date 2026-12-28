@@ -2,6 +2,10 @@
 
 Vetorim is a Rust environment for authoring 2D games and interactive vector animations. A creator should be able to distribute a project to a standalone player without including the editor or compiler.
 
+## VS154 - Controller reload during active preview
+
+The Windows regression for VS5 uses a private temporary script and an untimed Flight scene. Keyboard F5 and the Playback menu exercise rejection while playing and paused. Earlier pause changes take effect. Failed reload leaves the accepted program, script field, elapsed time, frame and editor history intact. Both failure and success discard later restart and exit commands in the batch. The test calls the old handler while the file is invalid, then loads a different valid program and checks its behavior. Timed scenes that advance before input are outside this test. No production or format change.
+
 ## VS153 - Scripted preview startup failures
 
 A failed start with an attached controller ends processing of the current input batch. Earlier edits remain committed. Subsequent commands in that batch cannot change the scene, history, selection or failure message. A new batch may repair the binding and start playback. The Windows regression renames the animated Flight envelope in memory after attaching its script. It exercises Space, destination inspection and controller reload through both keyboard and Playback menu commands. Recovery uses undo, then verifies the running controller with simulated clicks. No change to production dispatch, compiler, VM or persistence.

@@ -6365,6 +6365,165 @@ mod tests {
         }
     }
 
+    #[cfg(windows)]
+    #[test]
+    #[ignore = "shows non-activating Windows Studio workspaces"]
+    fn windows_active_reload() {
+        use vetorim_engine::ScriptValue;
+        use vetorim_render::WorkspaceStep::{Key, Playback};
+
+        struct Scratch(std::path::PathBuf);
+        impl Drop for Scratch {
+            fn drop(&mut self) {
+                let _ = std::fs::remove_file(self.0.join("controller.vts"));
+                let _ = std::fs::remove_dir(&self.0);
+            }
+        }
+        let dir = Scratch(capture_dir());
+        let path = dir.0.join("controller.vts");
+        let old = include_str!("../../../examples/clearance.vts");
+        let new = include_str!("../../../examples/flight.vts");
+        let broken = old.replace("basket", "missingBasket");
+        let oversized = vec![b' '; 65537];
+        let key = |code| Key {
+            code,
+            ctrl: false,
+            shift: false,
+        };
+        let f5 = (key(116), Input::Key(116));
+        let menu = (Playback("Reload controller and play\tF5"), Input::Key(116));
+        let pause = (Playback("Pause or resume preview\tF"), Input::Key(70));
+        let restart = (key(82), Input::Key(82));
+        let leave = (Playback("Preview or edit\tSpace"), Input::Key(32));
+        let signal = [Input::Down(Point { x: 740, y: 110 }), Input::Up];
+        for reload in [f5, menu] {
+            for paused in [false, true] {
+                std::fs::write(&path, old).unwrap();
+                let mut studio = flight().with_controller(&path).unwrap();
+                let saved = studio.saved.clone();
+                let attached = studio.controller_path.clone();
+                studio.selected = Some(0);
+                studio.update(
+                    &[Input::Key(67), Input::Key(67), Input::Undo, Input::Key(32)],
+                    0,
+                );
+                let source = studio.source.clone();
+                let undo = studio.undo.clone();
+                let redo = studio.redo.clone();
+                assert_eq!((undo.len(), redo.len()), (1, 1));
+                let accepted = studio.compile_for_playback().unwrap();
+                studio.update(&signal, 800);
+                if paused {
+                    studio.update(&[Input::Key(70)], 0);
+                }
+                let live = studio.engine.frame();
+                let check_editor = |s: &Studio| {
+                    assert!(s.preview && s.source == source && s.saved == saved);
+                    assert_eq!(s.selected, Some(0));
+                    assert_eq!(s.controller_path, attached);
+                    assert!(s.undo == undo && s.redo == redo);
+                };
+                // The second and third batches change pause state before reload.
+                let cases: [(&[u8], &str, bool); 3] = [
+                    (b"invalid script", "1:1", paused),
+                    (
+                        broken.as_bytes(),
+                        "unknown scene object missingBasket",
+                        !paused,
+                    ),
+                    (&oversized, "Script exceeds 65536 bytes", paused),
+                ];
+                let batches = [
+                    vec![reload, restart, leave],
+                    vec![pause, reload, restart, leave],
+                    vec![pause, reload, restart, leave],
+                ];
+                let steps = batches
+                    .iter()
+                    .map(|row| row.iter().map(|p| p.0).collect())
+                    .collect();
+                let mut expected = batches.into_iter().zip(cases);
+                vetorim_render::exercise_workspace(menus::STUDIO, steps, |inputs| {
+                    let (row, (bytes, reason, should_pause)) = expected.next().unwrap();
+                    assert_eq!(inputs, row.iter().map(|p| p.1).collect::<Vec<_>>());
+                    std::fs::write(&path, bytes).unwrap();
+                    let frame = studio.update(inputs, 5000);
+                    assert!(
+                        studio.message.starts_with("Reload failed:")
+                            && studio.message.contains(reason),
+                        "{}",
+                        studio.message
+                    );
+                    assert!(frame.status.contains(&studio.message));
+                    assert_eq!(frame.status.contains("PAUSED"), should_pause);
+                    assert!(frame.dirty && frame.selected.is_none());
+                    check_editor(&studio);
+                    assert_eq!(studio.paused, should_pause);
+                    assert_eq!(studio.engine.elapsed_ms(), 800);
+                    assert!(frame.figures == live);
+                    assert_eq!(
+                        studio.engine.script_fields().collect::<Vec<_>>(),
+                        [("cleared", ScriptValue::Boolean(true))]
+                    );
+                    assert_eq!(studio.controller.as_deref(), Some(old));
+                    assert!(studio.compile_for_playback().unwrap() == accepted);
+                    assert_eq!(std::fs::read(&path).unwrap(), bytes);
+                    (frame, studio.preview_timeline(), menus::workspace(&studio))
+                })
+                .unwrap();
+                assert!(expected.next().is_none());
+                // Exercise the accepted VM while the disk copy is still invalid.
+                if paused {
+                    studio.update(&[Input::Key(70)], 0);
+                }
+                studio.update(&signal, 200);
+                assert_eq!(
+                    studio.engine.script_fields().next(),
+                    Some(("cleared", ScriptValue::Boolean(false)))
+                );
+                assert_eq!(studio.engine.elapsed_ms(), 1000);
+                assert!(studio.engine.frame() != live);
+                if paused {
+                    studio.update(&[Input::Key(70)], 0);
+                }
+                std::fs::write(&path, new).unwrap();
+                let mut delivered = false;
+                vetorim_render::exercise_workspace(
+                    menus::STUDIO,
+                    vec![vec![reload.0, restart.0, leave.0]],
+                    |inputs| {
+                        assert!(!delivered);
+                        delivered = true;
+                        assert_eq!(inputs, &[reload.1, restart.1, leave.1]);
+                        let frame = studio.update(inputs, 5000);
+                        check_editor(&studio);
+                        assert!(!studio.paused && studio.message.is_empty());
+                        assert_eq!(studio.engine.elapsed_ms(), 0);
+                        assert_eq!(studio.controller.as_deref(), Some(new));
+                        assert!(studio.engine.script_fields().next().is_none());
+                        assert!(studio.compile_for_playback().unwrap() != accepted);
+                        (frame, studio.preview_timeline(), menus::workspace(&studio))
+                    },
+                )
+                .unwrap();
+                assert!(delivered);
+                studio.update(&[Input::Down(Point { x: 185, y: 173 }), Input::Up], 800);
+                assert_eq!(
+                    studio.engine.active_position("badge"),
+                    Some(Point { x: 174, y: 304 })
+                );
+                assert_eq!(
+                    studio.engine.active_position("envelope"),
+                    Some(Point { x: 100, y: 82 })
+                );
+                check_editor(&studio);
+            }
+        }
+        let scratch = dir.0.clone();
+        drop(dir);
+        assert!(!scratch.exists());
+    }
+
     #[test]
     fn align_stage_history_and_preview() {
         let mut source = Scene::parse(include_bytes!("../../../examples/ball.json")).unwrap();
