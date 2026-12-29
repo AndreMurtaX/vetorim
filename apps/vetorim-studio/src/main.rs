@@ -6508,6 +6508,89 @@ mod tests {
     }
 
     #[test]
+    fn timed_combined_collection() {
+        use vetorim_engine::ScriptValue;
+        let dir = ScratchController(capture_dir());
+        let path = dir.0.join("controller.vts");
+        let text = long_daybreak()
+            .replace("public var peak1:", "public var peak3:Sprite; public var peak1:")
+            .replace("sun.addEventListener", "peak1.bindKey(Keyboard.LEFT); peak3.addEventListener(MouseEvent.CLICK, other); sun.addEventListener")
+            .replace("private function rise", "private function other(event:MouseEvent):void { peak3.collect(); } private function rise");
+        std::fs::write(&path, text).unwrap();
+        let mut studio = flight().with_controller(&path).unwrap();
+        studio.source.time_limit_ms = Some(6000);
+        studio.update(&[Input::Key(32)], 0);
+        // Either input alone must reach Peak 1, or one could mask a missed hit.
+        for single in [
+            vec![Input::Arrow(crate::Arrow::Left)],
+            vec![Input::Down(Point { x: 290, y: 350 }), Input::Up],
+        ] {
+            studio.update(&single, 5999);
+            assert_eq!(studio.engine.score(), (1, 2));
+            assert!(studio.engine.active_position("peak1").is_none());
+            assert!(studio.engine.active_position("peak3").is_some());
+            studio.update(&[Input::Key(82)], 0);
+        }
+        for (x, shared) in [(290, true), (700, false)] {
+            for key_first in [true, false] {
+                let key = Input::Arrow(crate::Arrow::Left);
+                let down = Input::Down(Point { x, y: 350 });
+                let batch = if key_first {
+                    [key, down, Input::Up]
+                } else {
+                    [down, Input::Up, key]
+                };
+                for delta in [5999, 6000] {
+                    let early = delta == 5999;
+                    let win = early && !shared;
+                    let score = usize::from(early) + usize::from(win);
+                    studio.update(&batch, delta);
+                    for repeat in [false, true] {
+                        if repeat {
+                            // Try to complete a partial score exactly at expiry.
+                            studio.update(
+                                &[
+                                    Input::Arrow(crate::Arrow::Left),
+                                    Input::Down(Point { x: 700, y: 350 }),
+                                    Input::Up,
+                                ],
+                                1,
+                            );
+                        }
+                        let engine = &studio.engine;
+                        let expired = !early || (repeat && !win);
+                        assert_eq!(engine.elapsed_ms(), if expired { 6000 } else { 5999 });
+                        assert_eq!(engine.remaining_ms(), Some(u64::from(!expired)));
+                        assert_eq!(engine.timed_out(), expired);
+                        assert_eq!(engine.won(), win);
+                        assert_eq!(
+                            engine.score(),
+                            (score, 2),
+                            "x={x}, key first={key_first}, delta={delta}"
+                        );
+                        assert_eq!(engine.active_position("peak1").is_none(), early);
+                        assert_eq!(engine.active_position("peak3").is_none(), win);
+                        for (name, value) in [("ticks", 5), ("changes", 1), ("seen", 0)] {
+                            assert!(
+                                engine
+                                    .script_fields()
+                                    .any(|field| field == (name, ScriptValue::Int(value)))
+                            );
+                        }
+                    }
+                    studio.update(&[Input::Key(82)], 0);
+                    let engine = &studio.engine;
+                    assert_eq!(engine.score(), (0, 2));
+                    assert_eq!(engine.remaining_ms(), Some(6000));
+                    assert!(engine.active_position("peak1").is_some());
+                    assert!(engine.active_position("peak3").is_some());
+                    check_daybreak(engine, 0, 0, 0);
+                }
+            }
+        }
+    }
+
+    #[test]
     fn timed_collection_beyond_periodic_limit() {
         use vetorim_engine::ScriptValue;
         let dir = ScratchController(capture_dir());

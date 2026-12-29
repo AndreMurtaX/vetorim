@@ -217,6 +217,46 @@ def check_long_deadline(work, cli, player, node):
             web.check_node(node, site, web.replay_rows(replay.read_text()), 63)
             print("Collection", limit, "passed 63 assertions each in native Player and Node")
 
+    check_combined_collection(work, cli, player, node, scene, controller.read_text(encoding="utf-8"))
+
+
+def check_combined_collection(work, cli, player, node, scene, script):
+    controller = work / "combined.vts"
+    drawing = controller.with_suffix(".json")
+    program = controller.with_suffix(".vplay")
+    replay = controller.with_suffix(".replay")
+    site = work / "combined-web"
+    script = script.replace("public var peak1:", "public var peak3:Sprite; public var peak1:")
+    script = script.replace("sun.addEventListener", "peak1.bindKey(Keyboard.LEFT); "
+                            "peak3.addEventListener(MouseEvent.CLICK, other); sun.addEventListener")
+    script = script.replace("private function rise",
+                            "private function other(event:MouseEvent):void { peak3.collect(); } private function rise")
+    controller.write_text(script, encoding="utf-8")
+    drawing.write_text(json.dumps({**scene, "time_limit_ms": 6000}), encoding="utf-8")
+    execute(work, cli, "check", drawing, "--script", controller)
+    execute(work, cli, "build", drawing, "--script", controller, program)
+    execute(work, cli, "web", program, site)
+    steps = []
+    cues = ["counter ticks 5", "counter changes 1", "counter seen 0"]
+    partial = ["score 1 2", "remaining 1", "won false", "timeout false"]
+    win = ["score 2 2", "remaining 1", "won true", "timeout false"]
+    expired = ["score 0 2", "remaining 0", "won false", "timeout true"]
+    missed = ["score 1 2", "remaining 0", "won false", "timeout true"]
+    for single in ("press left", "click 290 350"):
+        steps.extend(["advance 5999", single, *partial, "position peak3 485 309", "restart"])
+    for delta, x, initial, later in [(5999, 290, partial, missed), (5999, 700, win, win),
+                                     (6000, 290, expired, expired), (6000, 700, expired, expired)]:
+        click = f"click {x} 350"
+        for batch in [("press left", click), (click, "press left")]:
+            steps.extend([f"advance {delta}", *batch, *initial, *cues,
+                          "advance 1", "press left", "click 700 350", *later, *cues,
+                          "restart", "score 0 2", "remaining 6000", "position peak1 75 309", "position peak3 485 309"])
+    replay.write_text("\n".join(steps) + "\n", encoding="utf-8")
+    result = execute(work, player, "--replay", program, replay)
+    assert result.strip() == "Replay passed: 154 assertions", result
+    web.check_node(node, site, web.replay_rows(replay.read_text()), 154)
+    print("Combined collection passed 154 assertions each in native Player and Node")
+
 
 def check(work, browser=None, compare=False, binary_dir=ROOT / "target/debug", *, hosted_mac=False):
     results = [] if browser or compare else None
