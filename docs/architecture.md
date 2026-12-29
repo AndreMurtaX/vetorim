@@ -2,6 +2,10 @@
 
 Vetorim is a Rust environment for authoring 2D games and interactive vector animations. A creator should be able to distribute a project to a standalone player without including the editor or compiler.
 
+## VS158 - Collection on the last playable millisecond
+
+Studio delivers a long interval and a click on Peak 1 together. With a 6000 ms deadline, the click at 5999 ms wins before the paired cues. With a 6001 ms deadline, the same click at 6000 ms wins after both cues. At either deadline or beyond, timeout blocks collection. A second click after another second must leave both outcomes frozen. Native Player and Node use separate advance and click replay commands. This tests observable outcomes without changing input scheduling or the single-instruction collection handler.
+
 ## VS157 - Deadlines beyond the periodic limit
 
 A timed Daybreak variant moves Dip to 5800 ms and schedules Rise and Record at 6000 ms in reverse registration order. After the first 250 boundaries a single update still visits eligible one-shot cues. Expiry takes precedence at equality. Only a 6001 ms deadline permits both callbacks, with Record observing the second change. A split at 5000 ms also permits the sixth timer tick in that case. Studio uses an in-memory preview. Player and Node replay temporary CLI builds and web exports. These checks leave the runtime and file format unchanged.

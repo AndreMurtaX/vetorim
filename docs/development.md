@@ -2,14 +2,14 @@
 
 Maintainer action - None required.  
 Desktop priority — Windows first, then native macOS, Debian and Ubuntu checks. Mobile deferred.  
-Current work - VS157 deadline checks passed locally. Hosted Safari limitation remains open.
-Next - Test collection on the last playable millisecond versus input at expiry after a long update.
-Last approval - VS157 simultaneous cues around expiry.
+Current work - VS158 collection checks passed locally. Hosted Safari limitation remains open.
+Next - Test keyboard collection and pointer input together at the deadline.
+Last approval - VS158 collection at expiry after long updates.
 Workspace Studio — target/debug/vetorim-studio.exe. The portable VS66 copy predates VS68 and later language work.
 Latest approved Windows kit — target/VS138-bf39f62b6ea64e5297aee90592bc394d/START.md.  
-VS157 functional review - APPROVED. Integrity review - APPROVED.
+VS158 functional review - APPROVED. Integrity review - APPROVED.
 Latest workspace verification - All six checks passed, including 348 assertions from 23 retrieved workflows.  
-Public baseline - [ec7feac](https://github.com/AndreMurtaX/vetorim/commit/ec7feac65e0540c917a05dcf48d74dd3325120df) through VS156. Last fully green hosted baseline - c78a614.
+Public baseline - [3d5439f](https://github.com/AndreMurtaX/vetorim/commit/3d5439f39b7a826046b8ba90e13b6d41e22a6e76) through VS157. Last fully green hosted baseline - c78a614.
 
 ## Protocol
 
@@ -2210,3 +2210,11 @@ VS156 hosted follow-up: [Run 52376885967](https://github.com/AndreMurtaX/vetorim
 Check deadlines immediately before, at and after two simultaneous one-shot cues beyond the first 250 boundaries. Require earlier effects to survive, eligible callbacks to follow scene order, expiry to suppress coincident and later work, and the terminal state to persist until restart. Compare single and split advances in Studio, native Player and exported JavaScript. Preserve all existing gates.
 
 Both independent source reviews APPROVED. The functional review confirmed that the earlier change makes either callback observable and that the later deadline checks scene order. The integrity review confirmed temporary writes and all ten mandatory Windows tests. All ten passed locally. Omitting the new name failed the guard. An initial fixture passed compiled code to the source checker and was rejected. The corrected test checks each temporary drawing with its controller before building. Native Player and exported JavaScript under Node each passed 180 assertions. All six local checks passed. The new cases use simulated time and do not add physical browser input coverage. No production changes or maintainer action required. See the [Actions history](https://github.com/AndreMurtaX/vetorim/actions/workflows/vs67.yml) for hosted results.
+
+VS157 hosted follow-up: [Run 52400689705](https://github.com/AndreMurtaX/vetorim/actions/runs/52400689705) passed Windows and Ubuntu. Three reports matched 276 assertions and 72 digests. Both macOS attempts were cancelled before testing. Both final Windows reviews APPROVED.
+
+## VS158 - Collection at the deadline
+
+After more than 250 boundaries, accept collection with exactly one millisecond left. Reject the same click at expiry and after overshoot. Verify simultaneous cue effects, score, victory versus timeout, frozen state after repeated input and restart. Deliver elapsed time and click together in Studio and replay equivalent sequences in native Player and exported JavaScript. Preserve all existing gates.
+
+Both independent source reviews APPROVED. The functional review confirmed opposite outcomes for the same 6000 ms click with deadlines one millisecond apart. Integrity confirmed isolated temporary writes and preservation of all prior gates. The compiler correctly rejected an initial probe combining assignment with collection. The revised fixture keeps collection alone and checks the frozen clock, score and cue counters. All eleven named tests passed. Omitting the new name failed the Windows guard. Native Player and Node each passed 126 new assertions plus all 180 prior deadline assertions. All six local checks passed. Simulated input does not establish physical mouse timing. No production change or maintainer action required. See the [Actions history](https://github.com/AndreMurtaX/vetorim/actions/workflows/vs67.yml) for hosted results.

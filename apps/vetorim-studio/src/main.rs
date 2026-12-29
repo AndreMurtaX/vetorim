@@ -6501,14 +6501,67 @@ mod tests {
             .replace("private function rise", "private function take(event:MouseEvent):void { peak1.collect(); } private function rise")
     }
 
+    fn long_daybreak() -> String {
+        collectible_daybreak()
+            .replace("DAWN:int = 50;", "DAWN:int = 300;")
+            .replace("dip, 300", "dip, 290")
+    }
+
+    #[test]
+    fn timed_collection_beyond_periodic_limit() {
+        use vetorim_engine::ScriptValue;
+        let dir = ScratchController(capture_dir());
+        let path = dir.0.join("controller.vts");
+        std::fs::write(&path, long_daybreak()).unwrap();
+        let click = [Input::Down(Point { x: 290, y: 350 }), Input::Up];
+        for limit in [6000_u32, 6001] {
+            let mut studio = flight().with_controller(&path).unwrap();
+            studio.source.time_limit_ms = Some(limit);
+            studio.update(&[Input::Key(32)], 0);
+            let deadline = u64::from(limit);
+            for delta in [deadline - 1, deadline, 10000] {
+                let win = delta < deadline;
+                let changes = if limit == 6001 { 2 } else { 1 };
+                // Winning freezes time, so eligible cues must run before the click.
+                for ms in [delta, 1000] {
+                    studio.update(&click, ms);
+                    let engine = &studio.engine;
+                    assert!(studio.preview && engine.finished());
+                    assert_eq!(engine.elapsed_ms(), delta.min(deadline));
+                    assert_eq!(engine.remaining_ms(), Some(u64::from(win)));
+                    assert_eq!(engine.won(), win);
+                    assert_eq!(engine.timed_out(), !win);
+                    assert_eq!(engine.score(), (usize::from(win), 1));
+                    assert_eq!(engine.active_position("peak1").is_none(), win);
+                    for (name, value) in [
+                        ("ticks", 5),
+                        ("changes", changes),
+                        ("seen", if limit == 6001 { 2 } else { 0 }),
+                    ] {
+                        assert!(
+                            engine
+                                .script_fields()
+                                .any(|field| field == (name, ScriptValue::Int(value))),
+                            "{name} at {delta} ms with deadline {limit}"
+                        );
+                    }
+                }
+                studio.update(&[Input::Key(82)], 0);
+                let engine = &studio.engine;
+                assert!(!engine.finished() && engine.active_position("peak1").is_some());
+                assert_eq!(engine.score(), (0, 1));
+                assert_eq!(engine.remaining_ms(), Some(deadline));
+                check_daybreak(engine, 0, 0, 0);
+            }
+        }
+    }
+
     #[test]
     fn timed_completion_beyond_periodic_limit() {
         use vetorim_engine::ScriptValue;
         let dir = ScratchController(capture_dir());
         let path = dir.0.join("controller.vts");
-        let text = collectible_daybreak()
-            .replace("DAWN:int = 50;", "DAWN:int = 300;")
-            .replace("dip, 300", "dip, 290");
+        let text = long_daybreak();
         std::fs::write(&path, &text).unwrap();
         for limit in [5999, 6000, 6001] {
             let mut studio = flight().with_controller(&path).unwrap();

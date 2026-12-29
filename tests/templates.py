@@ -199,6 +199,24 @@ def check_long_deadline(work, cli, player, node):
         web.check_node(node, site, web.replay_rows(replay.read_text()), 60)
         print("Deadline", limit, "passed 60 assertions each in native Player and Node")
 
+        if limit in (6000, 6001):
+            steps = []
+            changes = 2 if pair else 1
+            for delta in (limit - 1, limit, 10000):
+                win = delta < limit
+                frozen = [f"score {int(win)} 1", f"remaining {int(win)}",
+                          "won true" if win else "won false", "timeout false" if win else "timeout true",
+                          "counter ticks 5", f"counter changes {changes}", f"counter seen {2 if pair else 0}",
+                          f"position sun {575 if pair else 675} 135"]
+                steps.extend([f"advance {delta}", "click 290 350", *frozen, "advance 1000", "click 290 350",
+                              *frozen, "restart", "score 0 1", f"remaining {limit}", "won false",
+                              "timeout false", "counter ticks 0"])
+            replay.write_text("\n".join(steps) + "\n", encoding="utf-8")
+            result = execute(work, player, "--replay", program, replay)
+            assert result.strip() == "Replay passed: 63 assertions", result
+            web.check_node(node, site, web.replay_rows(replay.read_text()), 63)
+            print("Collection", limit, "passed 63 assertions each in native Player and Node")
+
 
 def check(work, browser=None, compare=False, binary_dir=ROOT / "target/debug", *, hosted_mac=False):
     results = [] if browser or compare else None
