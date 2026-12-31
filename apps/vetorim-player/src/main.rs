@@ -349,6 +349,65 @@ fn collection_engine() -> Engine {
 
 #[test]
 #[cfg(windows)]
+fn windows_interrupted_click() {
+    let mut engine = collection_engine();
+    let mut paused = false;
+    let press = vetorim_format::Point { x: 290, y: 350 };
+    let other = vetorim_format::Point { x: 700, y: 350 };
+    let click = [Input::Down(other), Input::Up];
+    for partial in [false, true] {
+        for release_away in [false, true] {
+            for away_ms in [0, 1] {
+                if partial {
+                    update(&mut engine, &mut paused, &click, 0);
+                }
+                let mut step = 0;
+                vetorim_render::exercise_interrupted_click(
+                    press,
+                    other,
+                    release_away,
+                    away_ms,
+                    |inputs, ms| {
+                        match step {
+                            0 => assert_eq!(inputs, &[Input::Down(press)]),
+                            2 if release_away => assert_eq!(inputs, &[Input::Up]),
+                            4 if !release_away => assert_eq!(inputs, &[Input::Up]),
+                            5 | 6 => assert_eq!(inputs, &click),
+                            _ => assert!(inputs.is_empty()),
+                        }
+                        let frame = update(&mut engine, &mut paused, inputs, ms);
+                        let state = &engine;
+                        let won = partial || (step >= 5 && away_ms == 0);
+                        let expired = !partial && step >= 1 && away_ms == 1;
+                        assert!(!paused);
+                        assert_eq!(state.elapsed_ms(), if expired { 6000 } else { 5999 });
+                        assert_eq!(state.remaining_ms(), Some(u64::from(!expired)));
+                        assert_eq!(state.timed_out(), expired);
+                        assert_eq!(state.won(), won);
+                        assert_eq!(
+                            state.score(),
+                            (1 + usize::from(won), 2),
+                            "step={step}, away_ms={away_ms}"
+                        );
+                        assert!(state.active_position("peak1").is_none());
+                        assert_eq!(state.active_position("peak3").is_none(), won);
+
+                        step += 1;
+                        frame
+                    },
+                )
+                .unwrap();
+                assert_eq!(step, 8);
+                update(&mut engine, &mut paused, &[Input::Key(82)], 0);
+                assert_eq!(engine.score(), (0, 2));
+                assert_eq!(engine.remaining_ms(), Some(6000));
+            }
+        }
+    }
+}
+
+#[test]
+#[cfg(windows)]
 fn windows_paused_focus_resume() {
     check_focus_resume(false);
 }

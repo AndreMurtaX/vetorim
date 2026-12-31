@@ -2,6 +2,10 @@
 
 Vetorim is a Rust environment for authoring 2D games and interactive vector animations. A creator should be able to distribute a project to a standalone player without including the editor or compiler.
 
+## VS167 - Focus loss during a mouse gesture
+
+The hidden Windows test window receives separate button messages with focus loss between them. Studio and Player collect Peak 1 on button down at 5999 ms. Releasing before or after focus returns neither reverses nor repeats the hit. A completed win stays frozen. Otherwise the last millisecond can expire while away. The exported canvas collects on click. In Node, down and up alone never score. A separately delivered click scores only before expiry. Consequently the same physical gesture can have different outcomes across hosts. These tests preserve that distinction without choosing a new input policy. Synthetic notifications cannot establish whether a real browser generates click after a focus change.
+
 ## VS166 - Mouse collection after focus returns and playback resumes
 
 The Windows test helper posts a left-button press and release at (290, 350) to the hidden window. Studio and Player verify the translated input pair before applying it to Peak 1. Node dispatches a canvas click at the same coordinates. With zero or one point before pause, a click after focus returns must be ignored until playback resumes. A fresh click scores at 5999 ms and fails at 6000 ms. The keyboard and mouse cases share the same clock and target checks. These synthetic events do not measure physical focus switching or mouse latency.

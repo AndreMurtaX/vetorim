@@ -443,9 +443,46 @@ def check_combined_collection(work, cli, player, node, scene, script):
             click(700);
             check("win after focus", false, 1, 2);
         }
+
+        // A browser may suppress click when focus changes during the gesture.
+        if (x === 700 && !keyFirst) for (const partial of [false,true]) for (const away of [0,1])
+        for (const releaseAway of [false,true]) for (const deliver of [false,true]) {
+            restart();
+            if (partial) click(700);
+            now += 5999;
+            sync();
+            const sequence = [];
+            const record = e => sequence.push(e.type);
+            for (const type of ["mousedown","mouseup"]) canvas.addEventListener(type, record, {once:true});
+            for (const type of ["blur","focus"]) window.addEventListener(type, record, {once:true});
+            const button = type => canvas.dispatchEvent(new MouseEvent(type, {
+                button:0, buttons:type === "mousedown" ? 1 : 0, clientX:290, clientY:350
+            }));
+            button("mousedown");
+            check("press before blur", false, 5999, Number(partial));
+            window.dispatchEvent(new Event("blur"));
+            now += away;
+            sync();
+            if (releaseAway) button("mouseup");
+            window.dispatchEvent(new Event("focus"));
+            if (!releaseAway) button("mouseup");
+            const order = releaseAway ? "mousedown,blur,mouseup,focus" : "mousedown,blur,focus,mouseup";
+            if (sequence.join(",") !== order) throw Error("Unexpected focus sequence");
+            check("release without click", false, 5999 + away, Number(partial));
+            if (deliver) click(290);
+            const hit = deliver && !away;
+            const score = Number(partial) + Number(hit);
+            check("interrupted click", false, 5999 + away, score);
+            if (collected.has("peak1") !== hit || collected.has("peak3") !== partial)
+                throw Error("Unexpected interrupted collection");
+            now++;
+            click(700);
+            check("late retry", false, score === 2 ? 5999 : 6000, score);
+        }
     }
 }
 """)
+    print("16 interrupted mouse cases passed in Node")
     print("2 focus restart, 4 keyboard resume and 4 mouse resume cases passed in Node")
     print("8 paused restart cases passed in Node")
     print("Paused collection, 12 interleaved pause cases and 16 interleaved restart cases passed in Node")

@@ -1062,6 +1062,8 @@ fn arrow_shortcuts() {
 #[cfg(feature = "menu-test")]
 #[derive(Clone, Copy)]
 pub enum WorkspaceStep {
+    Press(Point),
+    Release(Point),
     Click(Point),
     Key {
         code: usize,
@@ -1141,10 +1143,14 @@ unsafe fn exercise_step(
     // SAFETY: the workspace loop owns this live window and its menus.
     unsafe {
         match step {
-            WorkspaceStep::Click(p) => {
+            WorkspaceStep::Press(p) | WorkspaceStep::Release(p) | WorkspaceStep::Click(p) => {
                 let point = ((p.y << 16) | (p.x & 0xffff)) as isize;
-                assert_ne!(PostMessageW(hwnd, WM_LBUTTONDOWN, 1, point), 0);
-                assert_ne!(PostMessageW(hwnd, WM_LBUTTONUP, 0, point), 0);
+                if !matches!(step, WorkspaceStep::Release(_)) {
+                    assert_ne!(PostMessageW(hwnd, WM_LBUTTONDOWN, 1, point), 0);
+                }
+                if !matches!(step, WorkspaceStep::Press(_)) {
+                    assert_ne!(PostMessageW(hwnd, WM_LBUTTONUP, 0, point), 0);
+                }
             }
             WorkspaceStep::Key { code, ctrl, shift } => {
                 let mut post = |repeated: bool| {
@@ -1229,7 +1235,7 @@ fn focus_cycle(
     pause: usize,
     resume_delay: Option<u64>,
     point: Option<Point>,
-    mut update: impl FnMut(&[Input], u64) -> Frame,
+    update: impl FnMut(&[Input], u64) -> Frame,
 ) -> Result<(), String> {
     let key = |code| {
         vec![WorkspaceStep::Key {
@@ -1257,17 +1263,47 @@ fn focus_cycle(
         next,
         collect(),
     ];
-    let mut frames = [
-        (5999, 0),
-        (1000, WM_KILLFOCUS),
-        (8000, 0),
-        (1000, WM_SETFOCUS),
-        (1000, 0),
-        (9000, 0),
-        (delay, 0),
-        (last, 0),
-    ]
-    .into_iter();
+    run_focus_frames(
+        steps,
+        [5999, 1000, 8000, 1000, 1000, 9000, delay, last],
+        update,
+    )
+}
+
+/// Split a mouse gesture across focus loss. Release either while away or after return.
+#[cfg(feature = "menu-test")]
+pub fn exercise_interrupted_click(
+    press: Point,
+    other: Point,
+    release_away: bool,
+    away_ms: u64,
+    update: impl FnMut(&[Input], u64) -> Frame,
+) -> Result<(), String> {
+    use WorkspaceStep::{Click, Press, Release};
+    let mut steps = vec![
+        vec![Press(press)],
+        vec![],
+        vec![],
+        vec![],
+        vec![],
+        vec![Click(other)],
+        vec![Click(other)],
+        vec![],
+    ];
+    steps[if release_away { 2 } else { 4 }].push(Release(press));
+    run_focus_frames(steps, [5999, away_ms, 0, 0, 0, 0, 1, 1000], update)
+}
+
+#[cfg(feature = "menu-test")]
+fn run_focus_frames(
+    steps: Vec<Vec<WorkspaceStep>>,
+    deltas: [u64; 8],
+    mut update: impl FnMut(&[Input], u64) -> Frame,
+) -> Result<(), String> {
+    assert_eq!(steps.len(), deltas.len());
+    let mut frames = deltas
+        .into_iter()
+        .zip([0, WM_KILLFOCUS, 0, WM_SETFOCUS, 0, 0, 0, 0]);
     FOCUS_MESSAGE.set(0);
     window_loop(
         "Vetorim focus check",
