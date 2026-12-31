@@ -760,7 +760,8 @@ def check(work, browser=None, compare=False, binary_dir=ROOT / "target/debug", *
     send("click",700);
     if (sliderDrag !== null || counters.get("pace") !== 100) throw Error("Fresh slider click failed");
     const speed = ["speedKnob","pace",170], light = ["lightKnob","glow",305];
-    for (const [first,second] of [[speed,light],[light,speed]]) for (const late of [false,true]) {
+    for (const [first,second] of [[speed,light],[light,speed]]) for (const late of [false,true])
+    for (const secondLate of [null,false,true]) {
         restart();
         const checkTracks = (a,b) => {
             for (const [[thumb,field,y],value] of [[first,a],[second,b]]) {
@@ -780,6 +781,30 @@ def check(work, browser=None, compare=False, binary_dir=ROOT / "target/debug", *
         checkTracks(50,70);
         send("pointermove",700,7,first[2]);
         checkTracks(50,100);
+        if (secondLate !== null) {
+            send("lostpointercapture",700,7,first[2]);
+            if (sliderDrag !== null) throw Error("Second drag survived capture loss");
+            send("pointermove",200,7,second[2]);
+            checkTracks(50,100);
+            if (secondLate) send("pointerup",200,7,second[2]);
+            send("pointermove",350,7,first[2]);
+            checkTracks(50,100);
+            send("pointerdown",400,7,first[2]);
+            checkTracks(40,100);
+            send("pointermove",500,7,second[2]);
+            checkTracks(60,100);
+            send("pointerup",500,7,second[2]);
+            send("click",500,7,second[2]);
+            if (sliderDrag !== null) throw Error("Recovery drag survived release");
+            checkTracks(60,100);
+            for (const [track,x,a,b] of [[second,300,60,20],[first,200,0,20]]) {
+                send("pointerdown",x,7,track[2]);
+                send("pointerup",x,7,track[2]);
+                send("click",x,7,track[2]);
+                checkTracks(a,b);
+            }
+            continue;
+        }
         send("pointerup",700,7,first[2]);
         send("click",700,7,first[2]);
         if (sliderDrag !== null) throw Error("Second slider still dragging");
@@ -806,6 +831,7 @@ def check(work, browser=None, compare=False, binary_dir=ROOT / "target/debug", *
     samples = drawing.with_name("mixer-pixels.replay")
     web.check_node(Path(node), release / "Web", web.replay_rows(samples.read_text()), 10, pixels=True)
     print("Four cross-slider recovery cases passed in Node")
+    print("Eight double capture loss cases passed in Node")
     print("Mixer sliders passed 19 behavior and 10 simulated pixel assertions")
     drawing = ROOT / "examples/manifest.json"
     controller = drawing.with_suffix(".vts")

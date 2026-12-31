@@ -1367,6 +1367,37 @@ pub fn exercise_slider_tracks(
     late_release: bool,
     first_y: i32,
     second_y: i32,
+    update: impl FnMut(&[Input]) -> Frame,
+) -> Result<(), String> {
+    slider_transfers(first_y, second_y, late_release, None, update)
+}
+
+/// Transfer capture again while the recovery slider is still moving.
+#[cfg(feature = "menu-test")]
+pub fn exercise_slider_retransfer(
+    first_y: i32,
+    second_y: i32,
+    late: [bool; 2],
+    update: impl FnMut(&[Input]) -> Frame,
+) -> Result<(), String> {
+    slider_transfers(first_y, second_y, late[0], Some(late[1]), update)
+}
+
+#[cfg(feature = "menu-test")]
+enum CaptureCheck {
+    Free,
+    Stage,
+    Transfer,
+    Other,
+    DropOther,
+}
+
+#[cfg(feature = "menu-test")]
+fn slider_transfers(
+    first_y: i32,
+    second_y: i32,
+    late_release: bool,
+    second_release: Option<bool>,
     mut update: impl FnMut(&[Input]) -> Frame,
 ) -> Result<(), String> {
     use WorkspaceStep::{Click, HeldMove, Press, Release};
@@ -1400,37 +1431,58 @@ pub fn exercise_slider_tracks(
         return Err(std::io::Error::last_os_error().to_string());
     }
     let peer = Peer(hwnd);
+    use CaptureCheck::{DropOther, Free, Other, Stage, Transfer};
     let p = |x| Point { x, y: first_y };
-    let steps = vec![
-        vec![Press(p(300))],
-        vec![HeldMove(p(450))],
-        vec![HeldMove(p(700))],
-        if late_release {
-            vec![Release(p(700))]
-        } else {
-            vec![]
-        },
-        vec![HeldMove(p(600))],
-        vec![Press(Point {
-            x: 550,
-            y: second_y,
-        })],
-        vec![HeldMove(p(700))],
-        vec![Release(p(700))],
-        vec![Click(p(200))],
+    let q = |x| Point { x, y: second_y };
+    // Check ownership before dispatching each batch, including both stale moves.
+    let mut frames = vec![
+        (Free, vec![Press(p(300))]),
+        (Stage, vec![HeldMove(p(450))]),
+        (Transfer, vec![HeldMove(p(700))]),
+        (
+            Other,
+            if late_release {
+                vec![Release(p(700))]
+            } else {
+                vec![]
+            },
+        ),
+        (DropOther, vec![HeldMove(p(600))]),
+        (Free, vec![Press(q(550))]),
+        (Stage, vec![HeldMove(p(700))]),
     ];
+    if let Some(late) = second_release {
+        frames.extend([
+            (Transfer, vec![HeldMove(q(200))]),
+            (Other, if late { vec![Release(q(200))] } else { vec![] }),
+            (DropOther, vec![HeldMove(p(350))]),
+            (Free, vec![Press(p(400))]),
+            (Stage, vec![HeldMove(q(500))]),
+            (Stage, vec![Release(q(500))]),
+            (Free, vec![Click(q(300))]),
+            (Free, vec![Click(p(200))]),
+        ]);
+    } else {
+        frames.extend([(Stage, vec![Release(p(700))]), (Free, vec![Click(p(200))])]);
+    }
+    let (mut checks, steps): (Vec<_>, Vec<_>) = frames.into_iter().unzip();
+    checks.push(Free); // Check ownership once more before window destruction.
     window_loop(
         "Vetorim slider transfer",
         &[],
         |inputs, _| update(inputs),
-        WindowMode::Transfer(steps.into_iter(), peer.0),
+        WindowMode::Transfer(steps.into_iter(), peer.0, checks.into_iter()),
         &mut None,
     )
 }
 
 enum WindowMode {
     #[cfg(feature = "menu-test")]
-    Transfer(std::vec::IntoIter<Vec<WorkspaceStep>>, HWND),
+    Transfer(
+        std::vec::IntoIter<Vec<WorkspaceStep>>,
+        HWND,
+        std::vec::IntoIter<CaptureCheck>,
+    ),
     #[cfg(feature = "menu-test")]
     Capture(std::vec::IntoIter<Vec<WorkspaceStep>>),
     #[cfg(feature = "menu-test")]
@@ -1690,13 +1742,13 @@ fn workspace_loop(
                 assert!(GetCapture().is_null());
             }
             #[cfg(feature = "menu-test")]
-            if let WindowMode::Transfer(steps, peer) = &mode {
+            if let WindowMode::Transfer(_, peer, checks) = &mut mode {
                 assert_ne!(hwnd, *peer);
                 assert_eq!(IsWindowVisible(hwnd), 0);
                 assert_eq!(IsWindowVisible(*peer), 0);
-                match steps.len() {
-                    8 | 3 | 2 => assert_eq!(GetCapture(), hwnd),
-                    7 => {
+                match checks.next().unwrap() {
+                    CaptureCheck::Stage => assert_eq!(GetCapture(), hwnd),
+                    CaptureCheck::Transfer => {
                         assert_eq!(SetCapture(*peer), hwnd);
                         assert_eq!(GetCapture(), *peer);
                         // A press addressed to the peer must not start a new stage drag.
@@ -1704,18 +1756,18 @@ fn workspace_loop(
                         assert_ne!(PostMessageW(*peer, WM_LBUTTONDOWN, 1, point), 0);
                         assert_ne!(PostMessageW(*peer, WM_LBUTTONUP, 0, point), 0);
                     }
-                    6 => assert_eq!(GetCapture(), *peer),
-                    5 => {
+                    CaptureCheck::Other => assert_eq!(GetCapture(), *peer),
+                    CaptureCheck::DropOther => {
                         assert_eq!(GetCapture(), *peer, "A stale release stole peer capture");
                         assert_ne!(ReleaseCapture(), 0);
                         assert!(GetCapture().is_null());
                     }
-                    _ => assert!(GetCapture().is_null()),
+                    CaptureCheck::Free => assert!(GetCapture().is_null()),
                 }
             }
             #[cfg(feature = "menu-test")]
             let mut keys = if let WindowMode::Exercise(steps)
-            | WindowMode::Transfer(steps, _)
+            | WindowMode::Transfer(steps, _, _)
             | WindowMode::Focus(steps)
             | WindowMode::Capture(steps) = &mut mode
             {
@@ -2198,7 +2250,7 @@ fn workspace_loop(
                     WindowMode::Exercise(_)
                         | WindowMode::Focus(_)
                         | WindowMode::Capture(_)
-                        | WindowMode::Transfer(_, _)
+                        | WindowMode::Transfer(..)
                 );
             if smoke && close {
                 SendMessageW(hwnd, WM_SYSCOMMAND, SC_CLOSE as usize, 0);

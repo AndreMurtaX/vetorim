@@ -6509,6 +6509,75 @@ mod tests {
 
     #[test]
     #[cfg(windows)]
+    fn windows_slider_retransfer() {
+        let speed = ("speedKnob", "pace", 170);
+        let light = ("lightKnob", "glow", 305);
+        for (first, second) in [(speed, light), (light, speed)] {
+            for late in [[false, false], [false, true], [true, false], [true, true]] {
+                let mut studio = mixer_preview();
+                let mut expected = [
+                    (20, 0),
+                    (50, 0),
+                    (50, 0),
+                    (50, 0),
+                    (50, 0),
+                    (50, 70),
+                    (50, 100),
+                    (50, 100),
+                    (50, 100),
+                    (50, 100),
+                    (40, 100),
+                    (60, 100),
+                    (60, 100),
+                    (60, 20),
+                    (0, 20),
+                ]
+                .into_iter()
+                .enumerate();
+                vetorim_render::exercise_slider_retransfer(first.2, second.2, late, |inputs| {
+                    let (step, (a, b)) = expected.next().unwrap();
+                    match step {
+                        2 | 4 | 7 | 9 => assert!(inputs.is_empty()),
+                        3 if !late[0] => assert!(inputs.is_empty()),
+                        8 if !late[1] => assert!(inputs.is_empty()),
+                        3 | 8 | 12 => assert_eq!(inputs, &[Input::Up]),
+                        11 => assert_eq!(
+                            inputs,
+                            &[Input::Drag(vetorim_format::Point {
+                                x: 500,
+                                y: second.2
+                            })]
+                        ),
+                        _ => {}
+                    }
+                    let frame = studio.update(inputs, 0);
+                    let state = &studio.engine;
+                    for ((thumb, field, y), value) in [(first, a), (second, b)] {
+                        assert_eq!(
+                            state.active_position(thumb),
+                            Some(vetorim_format::Point {
+                                x: 180 + 5 * value,
+                                y: y - 20
+                            }),
+                            "{thumb} at step {step}, late releases={late:?}"
+                        );
+                        assert!(
+                            state
+                                .script_fields()
+                                .any(|f| f == (field, vetorim_engine::ScriptValue::Int(value))),
+                            "{field} at step {step}"
+                        );
+                    }
+                    frame
+                })
+                .unwrap();
+                assert!(expected.next().is_none());
+            }
+        }
+    }
+
+    #[test]
+    #[cfg(windows)]
     fn windows_slider_switch() {
         let speed = ("speedKnob", "pace", 170);
         let light = ("lightKnob", "glow", 305);

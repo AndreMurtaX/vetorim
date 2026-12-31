@@ -2,14 +2,14 @@
 
 Maintainer action - None required.  
 Desktop priority — Windows first, then native macOS, Debian and Ubuntu checks. Mobile deferred.  
-Current work - VS170 slider switch checks passed locally. Hosted Safari limitation remains open.
-Next - Test a second capture transfer during the recovery drag and verify both sliders remain independent.
-Last approval - VS170 recovery on a different slider.
+Current work - VS171 repeated transfer checks passed locally. Hosted Safari limitation remains open.
+Next - Test recovery when a delayed release arrives after a new drag begins on another slider.
+Last approval - VS171 repeated capture transfer.
 Workspace Studio — target/debug/vetorim-studio.exe. The portable VS66 copy predates VS68 and later language work.
 Latest approved Windows kit — target/VS138-bf39f62b6ea64e5297aee90592bc394d/START.md.  
-VS170 functional review - APPROVED. Integrity review - APPROVED.
+VS171 functional review - APPROVED. Integrity review - APPROVED.
 Latest workspace verification - All six checks passed, including 348 assertions from 23 retrieved workflows.  
-Public baseline - [d027571](https://github.com/AndreMurtaX/vetorim/commit/d02757167d6b7010a8f23d339ed2cba7b38567cd) through VS169. Last fully green hosted baseline - c78a614.
+Public baseline - [0b1e9d7](https://github.com/AndreMurtaX/vetorim/commit/0b1e9d7e17602d59ff0117b0bcaca4de906e483d) through VS170. Last fully green hosted baseline - c78a614.
 
 ## Protocol
 
@@ -2312,3 +2312,11 @@ VS169 hosted follow-up - [Run 53043404928](https://github.com/AndreMurtaX/vetori
 Test speed to light and light to speed after capture transfer, with and without a late release. Require isolation during stale movement, correct ownership while crossing the first track, normal release and independent reuse of the original slider. Preserve the previous same-track checks and all workflow guards.
 
 Functional review APPROVED both directions, missing and delayed release before a new press, and independent reuse. Integrity review APPROVED test isolation and preservation of same-track coverage. All 23 named Studio and eleven Player checks passed on Windows. Independently omitting either new test failed its guard. The full template suite passed, including four Node recovery cases. All six local checks passed, including 470 Rust tests with 14 ignored and 348 assertions across 23 retrieved examples. Physical input, cross-process transfers and delayed releases after the new press remain unverified. No production changes or maintainer action required. See the [Actions history](https://github.com/AndreMurtaX/vetorim/actions/workflows/vs67.yml) for hosted results.
+
+VS170 hosted follow-up - [Run 53047844531](https://github.com/AndreMurtaX/vetorim/actions/runs/53047844531) passed Windows and Ubuntu. macOS Chrome passed and Safari reproduced the Starlock and Tidepost screenshot failures.
+
+## VS171 - Repeated transfer during slider recovery
+
+Transfer capture twice between two hidden windows on Windows in a single interaction. Verify ownership and both thumb positions after each step. Check the Mixer counters in Studio and Node. Cover both track orders and independently omit or delay each release before the next press. Preserve single-transfer and same-track coverage.
+
+Functional review APPROVED both transfer orders, all four release combinations and independent reuse. Integrity review APPROVED test isolation, exact workflow guards and preservation of single-transfer coverage. All 24 named Studio and twelve Player checks passed on Windows. Independently omitting either new test failed its guard. The full template suite passed, including eight new Node cases. All six local checks passed, including 472 Rust tests with 14 ignored and 348 assertions across 23 retrieved examples. Physical input, cross-process transfers and delayed releases after the new press remain unverified. No production changes or maintainer action required. See the [Actions history](https://github.com/AndreMurtaX/vetorim/actions/workflows/vs67.yml) for hosted results.
