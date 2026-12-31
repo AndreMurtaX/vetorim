@@ -761,7 +761,7 @@ def check(work, browser=None, compare=False, binary_dir=ROOT / "target/debug", *
     if (sliderDrag !== null || counters.get("pace") !== 100) throw Error("Fresh slider click failed");
     const speed = ["speedKnob","pace",170], light = ["lightKnob","glow",305];
     for (const [first,second] of [[speed,light],[light,speed]]) for (const late of [false,true])
-    for (const secondLate of [null,false,true]) {
+    for (const secondLate of (late ? [null,false,true] : [null,false,true,"same","distinct"])) {
         restart();
         const checkTracks = (a,b) => {
             for (const [[thumb,field,y],value] of [[first,a],[second,b]]) {
@@ -777,10 +777,35 @@ def check(work, browser=None, compare=False, binary_dir=ROOT / "target/debug", *
         send("pointermove",700,7,first[2]);
         if (late) send("pointerup",700,7,first[2]);
         checkTracks(50,0);
-        send("pointerdown",550,7,second[2]);
+        const id = secondLate === "distinct" ? 8 : 7;
+        send("pointerdown",550,id,second[2]);
         checkTracks(50,70);
-        send("pointermove",700,7,first[2]);
+        send("pointermove",700,id,first[2]);
         checkTracks(50,100);
+        if (secondLate === "same" || secondLate === "distinct") {
+            send("pointerup",350,7,first[2]);
+            checkTracks(50,100);
+            if (id === 7 ? sliderDrag !== null : sliderDrag?.id !== id)
+                throw Error("Wrong drag after late release");
+            send("pointermove",200,id,second[2]);
+            checkTracks(50,id === 7 ? 100 : 0);
+            send("pointerup",200,id,second[2]);
+            if (sliderDrag !== null) throw Error("Current release did not end drag");
+            send("pointermove",300,id,first[2]);
+            checkTracks(50,id === 7 ? 100 : 0);
+            send("pointerdown",400,id,second[2]);
+            checkTracks(50,40);
+            send("pointermove",500,id,first[2]);
+            checkTracks(50,60);
+            send("pointerup",500,id,first[2]);
+            send("click",500,id,first[2]);
+            checkTracks(50,60);
+            send("pointerdown",200,id,first[2]);
+            send("pointerup",200,id,first[2]);
+            send("click",200,id,first[2]);
+            checkTracks(0,60);
+            continue;
+        }
         if (secondLate !== null) {
             send("lostpointercapture",700,7,first[2]);
             if (sliderDrag !== null) throw Error("Second drag survived capture loss");
@@ -831,6 +856,7 @@ def check(work, browser=None, compare=False, binary_dir=ROOT / "target/debug", *
     samples = drawing.with_name("mixer-pixels.replay")
     web.check_node(Path(node), release / "Web", web.replay_rows(samples.read_text()), 10, pixels=True)
     print("Four cross-slider recovery cases passed in Node")
+    print("Four late release cases passed in Node")
     print("Eight double capture loss cases passed in Node")
     print("Mixer sliders passed 19 behavior and 10 simulated pixel assertions")
     drawing = ROOT / "examples/manifest.json"

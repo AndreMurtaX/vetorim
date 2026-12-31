@@ -349,6 +349,66 @@ fn collection_engine() -> Engine {
 
 #[test]
 #[cfg(windows)]
+fn windows_slider_late_release() {
+    let speed = ("speedKnob", "pace", 170);
+    let light = ("lightKnob", "glow", 305);
+    for (first, second) in [(speed, light), (light, speed)] {
+        let mut engine = slider_engine();
+        let mut paused = false;
+        let mut expected = [
+            (20, 0),
+            (50, 0),
+            (50, 0),
+            (50, 0),
+            (50, 0),
+            (50, 70),
+            (50, 100),
+            (50, 100),
+            (50, 100),
+            (50, 100),
+            (50, 100),
+            (50, 40),
+            (50, 60),
+            (50, 60),
+            (0, 60),
+        ]
+        .into_iter()
+        .enumerate();
+        vetorim_render::exercise_slider_late_release(first.2, second.2, |inputs| {
+            let (step, (a, b)) = expected.next().unwrap();
+            match step {
+                2 | 3 | 4 | 8 | 10 => assert!(inputs.is_empty()),
+                7 | 9 | 13 => assert_eq!(inputs, &[Input::Up]),
+                6 | 12 => assert_eq!(
+                    inputs,
+                    &[Input::Drag(vetorim_format::Point {
+                        x: if step == 6 { 700 } else { 500 },
+                        y: first.2
+                    })]
+                ),
+                _ => {}
+            }
+            let frame = update(&mut engine, &mut paused, inputs, 0);
+            let state = &engine;
+            for ((thumb, _, y), value) in [(first, a), (second, b)] {
+                assert_eq!(
+                    state.active_position(thumb),
+                    Some(vetorim_format::Point {
+                        x: 180 + 5 * value,
+                        y: y - 20
+                    }),
+                    "{thumb} at step {step}"
+                );
+            }
+            frame
+        })
+        .unwrap();
+        assert!(expected.next().is_none());
+    }
+}
+
+#[test]
+#[cfg(windows)]
 fn windows_slider_retransfer() {
     let speed = ("speedKnob", "pace", 170);
     let light = ("lightKnob", "glow", 305);

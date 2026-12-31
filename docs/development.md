@@ -2,14 +2,14 @@
 
 Maintainer action - None required.  
 Desktop priority — Windows first, then native macOS, Debian and Ubuntu checks. Mobile deferred.  
-Current work - VS171 repeated transfer checks passed locally. Hosted Safari limitation remains open.
-Next - Test recovery when a delayed release arrives after a new drag begins on another slider.
-Last approval - VS171 repeated capture transfer.
+Current work - VS172 late release checks passed locally. Hosted Safari limitation remains open.
+Next - Test late release in the same input batch as the second slider press, in both event orders.
+Last approval - VS172 late release during slider recovery.
 Workspace Studio — target/debug/vetorim-studio.exe. The portable VS66 copy predates VS68 and later language work.
 Latest approved Windows kit — target/VS138-bf39f62b6ea64e5297aee90592bc394d/START.md.  
-VS171 functional review - APPROVED. Integrity review - APPROVED.
+VS172 functional review - APPROVED. Integrity review - APPROVED.
 Latest workspace verification - All six checks passed, including 348 assertions from 23 retrieved workflows.  
-Public baseline - [0b1e9d7](https://github.com/AndreMurtaX/vetorim/commit/0b1e9d7e17602d59ff0117b0bcaca4de906e483d) through VS170. Last fully green hosted baseline - c78a614.
+Public baseline - [fafe709](https://github.com/AndreMurtaX/vetorim/commit/fafe7092ff33a3fef40f0cf9eb95d981cc5eda30) through VS171. Last fully green hosted baseline - c78a614.
 
 ## Protocol
 
@@ -2320,3 +2320,11 @@ VS170 hosted follow-up - [Run 53047844531](https://github.com/AndreMurtaX/vetori
 Transfer capture twice between two hidden windows on Windows in a single interaction. Verify ownership and both thumb positions after each step. Check the Mixer counters in Studio and Node. Cover both track orders and independently omit or delay each release before the next press. Preserve single-transfer and same-track coverage.
 
 Functional review APPROVED both transfer orders, all four release combinations and independent reuse. Integrity review APPROVED test isolation, exact workflow guards and preservation of single-transfer coverage. All 24 named Studio and twelve Player checks passed on Windows. Independently omitting either new test failed its guard. The full template suite passed, including eight new Node cases. All six local checks passed, including 472 Rust tests with 14 ignored and 348 assertions across 23 retrieved examples. Physical input, cross-process transfers and delayed releases after the new press remain unverified. No production changes or maintainer action required. See the [Actions history](https://github.com/AndreMurtaX/vetorim/actions/workflows/vs67.yml) for hosted results.
+
+VS171 hosted follow-up - [Run 53049880854](https://github.com/AndreMurtaX/vetorim/actions/runs/53049880854) passed Windows and Ubuntu. macOS Chrome passed and Safari reproduced the Starlock and Tidepost screenshot failures.
+
+## VS172 - Late mouse release during a new slider drag
+
+After a transfer, start dragging the other slider. Deliver the original release over the first track after a cross-track move. With one mouse, require capture to end without changing either value. Reject subsequent held moves and tolerate a duplicate release. Require another drag and independent click in both orders. In Node also require an unrelated pointer release to leave the new drag active.
+
+Functional review APPROVED both slider orders, duplicate release, stale moves, fresh drag and separate pointer IDs. Integrity review APPROVED isolation, exact workflow guards and compatibility. All 25 named Studio and 13 Player checks passed on Windows. Removing either new test from the selection failed its guard. The template suite passed including four new Node cases. Six local checks passed with 474 Rust tests passed, 14 ignored and 348 assertions across 23 retrieved examples. Physical mouse behavior, cross-process capture and browser event ordering remain unverified. No production changes or maintainer action required. See the [Actions history](https://github.com/AndreMurtaX/vetorim/actions/workflows/vs67.yml) for hosted results.

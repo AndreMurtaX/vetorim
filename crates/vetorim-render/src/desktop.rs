@@ -1369,7 +1369,7 @@ pub fn exercise_slider_tracks(
     second_y: i32,
     update: impl FnMut(&[Input]) -> Frame,
 ) -> Result<(), String> {
-    slider_transfers(first_y, second_y, late_release, None, update)
+    slider_transfers(first_y, second_y, late_release, Recovery::Normal, update)
 }
 
 /// Transfer capture again while the recovery slider is still moving.
@@ -1380,7 +1380,29 @@ pub fn exercise_slider_retransfer(
     late: [bool; 2],
     update: impl FnMut(&[Input]) -> Frame,
 ) -> Result<(), String> {
-    slider_transfers(first_y, second_y, late[0], Some(late[1]), update)
+    slider_transfers(
+        first_y,
+        second_y,
+        late[0],
+        Recovery::Transfer(late[1]),
+        update,
+    )
+}
+
+#[cfg(feature = "menu-test")]
+pub fn exercise_slider_late_release(
+    first_y: i32,
+    second_y: i32,
+    update: impl FnMut(&[Input]) -> Frame,
+) -> Result<(), String> {
+    slider_transfers(first_y, second_y, false, Recovery::LateRelease, update)
+}
+
+#[cfg(feature = "menu-test")]
+enum Recovery {
+    Normal,
+    Transfer(bool),
+    LateRelease,
 }
 
 #[cfg(feature = "menu-test")]
@@ -1397,7 +1419,7 @@ fn slider_transfers(
     first_y: i32,
     second_y: i32,
     late_release: bool,
-    second_release: Option<bool>,
+    recovery: Recovery,
     mut update: impl FnMut(&[Input]) -> Frame,
 ) -> Result<(), String> {
     use WorkspaceStep::{Click, HeldMove, Press, Release};
@@ -1451,7 +1473,18 @@ fn slider_transfers(
         (Free, vec![Press(q(550))]),
         (Stage, vec![HeldMove(p(700))]),
     ];
-    if let Some(late) = second_release {
+    if let Recovery::LateRelease = recovery {
+        frames.extend([
+            (Stage, vec![Release(p(350))]),
+            (Free, vec![HeldMove(q(200))]),
+            (Free, vec![Release(q(200))]),
+            (Free, vec![HeldMove(p(300))]),
+            (Free, vec![Press(q(400))]),
+            (Stage, vec![HeldMove(p(500))]),
+            (Stage, vec![Release(p(500))]),
+            (Free, vec![Click(p(200))]),
+        ]);
+    } else if let Recovery::Transfer(late) = recovery {
         frames.extend([
             (Transfer, vec![HeldMove(q(200))]),
             (Other, if late { vec![Release(q(200))] } else { vec![] }),

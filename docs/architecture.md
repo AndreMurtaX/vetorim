@@ -2,6 +2,10 @@
 
 Vetorim is a Rust environment for authoring 2D games and interactive vector animations. A creator should be able to distribute a project to a standalone player without including the editor or compiler.
 
+## VS172 - Release identity during slider recovery
+
+Win32 mouse messages carry no gesture identifier. A delayed button release at the old track coordinates ends the current drag at its last value. The next release is harmless. The web test mirrors that behavior for a reused pointer ID and checks that a different ID keeps control until its own release. Both tests use synthetic events. The Windows test checks real capture between hidden windows on one thread. No changes to production input or formats.
+
 ## VS171 - A second capture transfer during slider recovery
 
 The Windows test pairs each input batch with an explicit capture ownership check. The hidden stage transfers capture to the same peer twice, first at 50 percent on one slider, then at 100 percent on the other while the recovery drag is active. Stale moves and optional late releases must leave both sliders unchanged. Another drag crosses the second track and moves only the first slider to 60 percent. Independent clicks then set the second to 20 percent and the first to zero. Both directions run with all four combinations of missing and delayed releases. Node simulates two capture losses using the same pointer ID. No runtime or format changes.
