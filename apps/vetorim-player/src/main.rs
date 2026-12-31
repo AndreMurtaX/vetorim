@@ -348,6 +348,99 @@ fn collection_engine() -> Engine {
 }
 
 #[test]
+fn timed_interleaved_restart() {
+    let mut engine = collection_engine();
+    let mut paused = false;
+    for x in [290, 700] {
+        for key_first in [true, false] {
+            let key = [Input::Arrow("left".parse().unwrap())];
+            let click = [Input::Down(vetorim_format::Point { x, y: 350 }), Input::Up];
+            let (first, second) = if key_first {
+                (&key[..], &click[..])
+            } else {
+                (&click[..], &key[..])
+            };
+            let restart = [Input::Key(82)];
+            let batch = [first, &restart, second].concat();
+            let first_peak1 = key_first || x == 290;
+            let second_peak1 = !key_first || x == 290;
+            let other_click = [
+                Input::Down(vetorim_format::Point { x: 700, y: 350 }),
+                Input::Up,
+            ];
+            let other = if second_peak1 {
+                &other_click[..]
+            } else {
+                &key[..]
+            };
+            for delta in [5999, 6000] {
+                // Observe the old round separately because the batch erases it.
+                update(&mut engine, &mut paused, first, delta);
+                let live = delta == 5999;
+                let state = &engine;
+                assert_eq!(state.elapsed_ms(), delta);
+                assert_eq!(state.timed_out(), !live);
+                assert_eq!(state.score(), (usize::from(live), 2));
+                assert_eq!(
+                    state.active_position("peak1").is_none(),
+                    live && first_peak1
+                );
+                assert_eq!(
+                    state.active_position("peak3").is_none(),
+                    live && !first_peak1
+                );
+                update(&mut engine, &mut paused, &restart, 0);
+                for finish in [5999, 6000] {
+                    update(&mut engine, &mut paused, &batch, delta);
+                    // A duplicate hit one millisecond later must not expire the new round.
+                    for ms in [0, 1] {
+                        if ms == 1 {
+                            update(&mut engine, &mut paused, second, 1);
+                        }
+                        assert!(!paused);
+                        let state = &engine;
+                        assert_eq!(state.elapsed_ms(), ms);
+                        assert_eq!(state.remaining_ms(), Some(6000 - ms));
+                        assert!(!state.timed_out() && !state.won());
+                        assert_eq!(
+                            state.score(),
+                            (1, 2),
+                            "x={x}, key first={key_first}, delta={delta}"
+                        );
+                        assert_eq!(state.active_position("peak1").is_none(), second_peak1);
+                        assert_eq!(state.active_position("peak3").is_none(), !second_peak1);
+                    }
+                    let win = finish == 5999;
+                    update(&mut engine, &mut paused, other, finish - 1);
+                    for repeat in [false, true] {
+                        if repeat {
+                            update(&mut engine, &mut paused, other, 1);
+                        }
+                        let state = &engine;
+                        assert_eq!(state.elapsed_ms(), finish);
+                        assert_eq!(state.remaining_ms(), Some(6000 - finish));
+                        assert_eq!(state.won(), win);
+                        assert_eq!(state.timed_out(), !win);
+                        assert_eq!(state.score(), (1 + usize::from(win), 2));
+                        assert_eq!(
+                            state.active_position("peak1").is_none(),
+                            win || second_peak1
+                        );
+                        assert_eq!(
+                            state.active_position("peak3").is_none(),
+                            win || !second_peak1
+                        );
+                    }
+                    update(&mut engine, &mut paused, &restart, 0);
+                    assert_eq!(engine.score(), (0, 2));
+                    assert_eq!(engine.remaining_ms(), Some(6000));
+                }
+            }
+        }
+    }
+}
+
+#[test]
 fn timed_interleaved_pause() {
     let mut engine = collection_engine();
     let mut paused = false;

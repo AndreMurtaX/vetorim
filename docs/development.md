@@ -2,14 +2,14 @@
 
 Maintainer action - None required.  
 Desktop priority — Windows first, then native macOS, Debian and Ubuntu checks. Mobile deferred.  
-Current work - VS161 interleaved pause checks passed locally. Hosted Safari limitation remains open.
-Next - Test restart between the two collection inputs at and just before expiry.
-Last approval - VS161 interleaved pause at the deadline.
+Current work - VS162 interleaved restart checks passed locally. Hosted Safari limitation remains open.
+Next - Test restart while paused with one millisecond left and a pending collection input.
+Last approval - VS162 interleaved restart at the deadline.
 Workspace Studio — target/debug/vetorim-studio.exe. The portable VS66 copy predates VS68 and later language work.
 Latest approved Windows kit — target/VS138-bf39f62b6ea64e5297aee90592bc394d/START.md.  
-VS161 functional review - APPROVED. Integrity review - APPROVED.
+VS162 functional review - APPROVED. Integrity review - APPROVED.
 Latest workspace verification - All six checks passed, including 348 assertions from 23 retrieved workflows.  
-Public baseline - [659bfaa](https://github.com/AndreMurtaX/vetorim/commit/659bfaa95b50c6601a83725e63568e6f0fdc4364) through VS160. Last fully green hosted baseline - c78a614.
+Public baseline - [28db9c2](https://github.com/AndreMurtaX/vetorim/commit/28db9c2dd7da8af515103a3ffaf342de32645a56) through VS161. Last fully green hosted baseline - c78a614.
 
 ## Protocol
 
@@ -2240,3 +2240,11 @@ Functional review APPROVED by inspection of both orders, resume controls and ter
 Test both input orders against shared and distinct targets at 5999 and 6000 ms. Require only the first live hit to survive pause, an eight-second hold and a bare resume nine seconds later. Compare an immediate retry with one at expiry. Check the surviving target, score, clock, terminal state and restart. Preserve prior Windows checks and exercise exported JavaScript in Node.
 
 Functional review APPROVED the 12 cases per path, including target identity, bare resume and retry timing. Integrity review APPROVED fixture isolation and preservation of all previous gates. Windows passed all 14 named Studio and two Player checks. Each guard rejected an independent omission of its new test. Player and Node retained 460 deadline assertions each. Node passed the interleaved DOM cases. All six local checks passed, including 452 Rust tests with 14 ignored. No production changes or maintainer action required. Simulated events do not establish hardware timing or Safari compatibility. See the [Actions history](https://github.com/AndreMurtaX/vetorim/actions/workflows/vs67.yml) for hosted results.
+
+VS161 hosted follow-up - [Run 52993734509](https://github.com/AndreMurtaX/vetorim/actions/runs/52993734509) passed Windows and Ubuntu. The macOS job reproduced the VS160 Starlock and Tidepost Safari screenshot failures.
+
+## VS162 - Interleaved restart at the deadline
+
+Cross both input orders and shared or distinct targets with old and new deadlines of 5999 or 6000 ms elapsed. Verify the first hit separately, then restart between inputs. Require only the second target to be collected with a full clock, no stale timeout or counters and no duplicate score. Check victory versus timeout on the new clock and retry after the result. Keep all prior gates.
+
+Functional review APPROVED the 16 cases per path, including first-hit controls, target identity, fresh deadlines and frozen outcomes. Integrity review APPROVED fixture isolation and preservation of the previous gates. Windows passed all 15 named Studio and three Player tests. Independently omitting either new test failed its workflow guard. Player and Node retained 460 deadline assertions each. All six local checks passed, including 454 Rust tests with 14 ignored and 348 assertions across 23 retrieved examples. The tests simulate input timing. No production changes or maintainer action required. See the [Actions history](https://github.com/AndreMurtaX/vetorim/actions/workflows/vs67.yml) for hosted results.

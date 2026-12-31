@@ -268,7 +268,8 @@ def check_combined_collection(work, cli, player, node, scene, script):
         const check = (stage, frozen, time, score) => {
             if (paused !== frozen || elapsed !== time || goal !== 2 || collected.size !== score ||
                 won() !== (score === 2) || timeout() !== (time === 6000) ||
-                counters.get("ticks") !== 5 || counters.get("changes") !== 1 || counters.get("seen") !== 0)
+                counters.get("ticks") !== (time <= 1 ? 0 : 5) ||
+                counters.get("changes") !== (time <= 1 ? 0 : 1) || counters.get("seen") !== 0)
                 throw Error("Combined input " + stage + " x=" + x + " keyFirst=" + keyFirst);
         };
         restart();
@@ -322,10 +323,45 @@ def check_combined_collection(work, cli, player, node, scene, script):
             click(700);
             verify("terminal", false, win ? 5999 : 6000, win);
         }
+
+        const reset = () => window.dispatchEvent(new KeyboardEvent("keydown", {key:"r"}));
+        const secondPeak1 = !keyFirst || x === 290;
+        const other = secondPeak1 ? () => click(700) : key;
+        for (const delta of [5999,6000]) for (const finish of [5999,6000]) {
+            const targets = (stage, peak1, peak3) => {
+                if (collected.has("peak1") !== peak1 || collected.has("peak3") !== peak3)
+                    throw Error("Wrong target at " + stage + " delta=" + delta + " finish=" + finish);
+            };
+            restart();
+            now += delta;
+            first();
+            const live = delta === 5999;
+            check("old round", false, delta, Number(live));
+            targets("old round", live && firstPeak1, live && !firstPeak1);
+            reset();
+            check("restart", false, 0, 0);
+            second();
+            for (const ms of [0,1]) {
+                if (ms === 1) {
+                    now++;
+                    second();
+                }
+                check("new round", false, ms, 1);
+                targets("new round", secondPeak1, !secondPeak1);
+            }
+            now += finish - 1;
+            const win = finish === 5999;
+            for (const extra of [0,1]) {
+                now += extra;
+                other();
+                check("new deadline", false, finish, 1 + Number(win));
+                targets("new deadline", win || secondPeak1, win || !secondPeak1);
+            }
+        }
     }
 }
 """)
-    print("Paused collection and 12 interleaved pause cases passed in Node")
+    print("Paused collection, 12 interleaved pause cases and 16 interleaved restart cases passed in Node")
 
 
 def check(work, browser=None, compare=False, binary_dir=ROOT / "target/debug", *, hosted_mac=False):
