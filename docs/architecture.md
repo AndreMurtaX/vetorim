@@ -2,6 +2,12 @@
 
 Vetorim is a Rust environment for authoring 2D games and interactive vector animations. A creator should be able to distribute a project to a standalone player without including the editor or compiler.
 
+## VS169 - Windows slider capture transfer
+
+The Windows thread queue can contain mouse messages for several windows. The stage now dispatches another window's mouse messages directly to that window. It forwards a held left-button move as a drag only while it owns capture. A late button-up can end the local gesture but must never release the new owner's capture. This preserves existing input and scene formats. A fresh press initializes the next slider interaction even when no release arrives.
+
+The Windows test transfers capture from the hidden stage to a second hidden window on the same thread. It sends mouse input to both windows and tests a missing or delayed release. The old slider must stay at 50 percent, then accept a new drag to 100 percent and a click back to zero. This does not cover cross-process transfers.
+
 ## VS168 - Capture loss without button release
 
 The Windows test loop checks that its hidden window owns mouse capture after pressing Peak 1 at 5999 ms. It calls ReleaseCapture without posting WM_LBUTTONUP, verifies capture is gone and checks that the application receives no input in that frame. A complete click on Peak 3 then wins immediately or times out one millisecond later. The exported canvas scores only on click, so the abandoned press scores nothing. Node also exercises the Mixer's lostpointercapture handler with unrelated and matching pointer IDs, a stale move and a new slider click. These checks distinguish capture loss from focus loss. Browser events are synthetic and do not establish physical pointer capture.

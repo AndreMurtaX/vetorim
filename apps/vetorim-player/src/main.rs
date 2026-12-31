@@ -349,6 +349,42 @@ fn collection_engine() -> Engine {
 
 #[test]
 #[cfg(windows)]
+fn windows_slider_transfer() {
+    let data = br##"{"version":1,"background":"#FFFFFF","sliders":[["speed","speedKnob"]],"objects":[
+ {"id":"speed","shape":"rect","pos":{"x":180,"y":150},"size":{"x":540,"y":40},"color":"#295066","code":{"op":"togglevisible","target":"lamp"}},
+ {"id":"speedKnob","parent":"speed","shape":"ellipse","pos":{"x":0,"y":0},"size":{"x":40,"y":40},"color":"#66D9C2"},
+ {"id":"lamp","shape":"rect","pos":{"x":50,"y":50},"size":{"x":20,"y":20},"color":"#000000"}]}"##;
+    let mut engine = Engine::new(Scene::parse(data).unwrap()).unwrap();
+    let mut paused = false;
+    for late_release in [false, true] {
+        let mut positions = [280, 430, 430, 430, 430, 530, 680, 680, 180]
+            .into_iter()
+            .enumerate();
+        vetorim_render::exercise_slider_transfer(late_release, |inputs| {
+            let (step, x) = positions.next().unwrap();
+            if matches!(step, 2 | 4) || (step == 3 && !late_release) {
+                assert!(inputs.is_empty(), "Unexpected stage input: {inputs:?}");
+            }
+            if step == 7 || (step == 3 && late_release) {
+                assert_eq!(inputs, &[Input::Up]);
+            }
+            let frame = update(&mut engine, &mut paused, inputs, 0);
+            let state = &engine;
+            assert_eq!(
+                state.active_position("speedKnob"),
+                Some(vetorim_format::Point { x, y: 150 }),
+                "step {step}, inputs {inputs:?}"
+            );
+
+            frame
+        })
+        .unwrap();
+        assert!(positions.next().is_none());
+    }
+}
+
+#[test]
+#[cfg(windows)]
 fn windows_capture_loss() {
     let mut engine = collection_engine();
     let mut paused = false;

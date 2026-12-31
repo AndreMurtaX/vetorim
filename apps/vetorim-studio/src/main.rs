@@ -6509,6 +6509,50 @@ mod tests {
 
     #[test]
     #[cfg(windows)]
+    fn windows_slider_transfer() {
+        let scene = Scene::parse(include_bytes!("../../../examples/mixer.json")).unwrap();
+        let mut studio = Studio::new(scene)
+            .unwrap()
+            .with_controller(std::path::Path::new(concat!(
+                env!("CARGO_MANIFEST_DIR"),
+                "/../../examples/mixer.vts"
+            )))
+            .unwrap();
+        studio.update(&[Input::Key(32)], 0);
+        assert!(studio.preview);
+        for late_release in [false, true] {
+            let mut positions = [280, 430, 430, 430, 430, 530, 680, 680, 180]
+                .into_iter()
+                .enumerate();
+            vetorim_render::exercise_slider_transfer(late_release, |inputs| {
+                let (step, x) = positions.next().unwrap();
+                if matches!(step, 2 | 4) || (step == 3 && !late_release) {
+                    assert!(inputs.is_empty(), "Unexpected stage input: {inputs:?}");
+                }
+                if step == 7 || (step == 3 && late_release) {
+                    assert_eq!(inputs, &[Input::Up]);
+                }
+                let frame = studio.update(inputs, 0);
+                let state = &studio.engine;
+                assert_eq!(
+                    state.active_position("speedKnob"),
+                    Some(vetorim_format::Point { x, y: 150 }),
+                    "step {step}, inputs {inputs:?}"
+                );
+                assert!(
+                    state
+                        .script_fields()
+                        .any(|f| f == ("pace", vetorim_engine::ScriptValue::Int((x - 180) / 5)))
+                );
+                frame
+            })
+            .unwrap();
+            assert!(positions.next().is_none());
+        }
+    }
+
+    #[test]
+    #[cfg(windows)]
     fn windows_capture_loss() {
         let dir = ScratchController(capture_dir());
         let mut studio = combined_preview(&dir);

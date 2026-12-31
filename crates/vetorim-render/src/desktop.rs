@@ -1062,6 +1062,7 @@ fn arrow_shortcuts() {
 #[cfg(feature = "menu-test")]
 #[derive(Clone, Copy)]
 pub enum WorkspaceStep {
+    HeldMove(Point),
     Press(Point),
     Release(Point),
     Click(Point),
@@ -1143,6 +1144,10 @@ unsafe fn exercise_step(
     // SAFETY: the workspace loop owns this live window and its menus.
     unsafe {
         match step {
+            WorkspaceStep::HeldMove(p) => {
+                let point = ((p.y << 16) | (p.x & 0xffff)) as isize;
+                assert_ne!(PostMessageW(hwnd, WM_MOUSEMOVE, 1, point), 0);
+            }
             WorkspaceStep::Press(p) | WorkspaceStep::Release(p) | WorkspaceStep::Click(p) => {
                 let point = ((p.y << 16) | (p.x & 0xffff)) as isize;
                 if !matches!(step, WorkspaceStep::Release(_)) {
@@ -1347,7 +1352,71 @@ pub fn exercise_capture_loss(
     Ok(())
 }
 
+/// Exercise a slider across a transfer to a second hidden window on this thread.
+#[cfg(feature = "menu-test")]
+pub fn exercise_slider_transfer(
+    late_release: bool,
+    mut update: impl FnMut(&[Input]) -> Frame,
+) -> Result<(), String> {
+    use WorkspaceStep::{Click, HeldMove, Press, Release};
+    struct Peer(HWND);
+    impl Drop for Peer {
+        fn drop(&mut self) {
+            // SAFETY: this test owns the static control on the current thread.
+            unsafe {
+                DestroyWindow(self.0);
+            }
+        }
+    }
+    // SAFETY: built-in class, no parent, no activation, valid static strings.
+    let hwnd = unsafe {
+        CreateWindowExW(
+            0,
+            w!("STATIC"),
+            w!("Vetorim capture peer"),
+            WS_POPUP,
+            0,
+            0,
+            1,
+            1,
+            null_mut(),
+            null_mut(),
+            GetModuleHandleW(std::ptr::null()),
+            std::ptr::null(),
+        )
+    };
+    if hwnd.is_null() {
+        return Err(std::io::Error::last_os_error().to_string());
+    }
+    let peer = Peer(hwnd);
+    let p = |x| Point { x, y: 170 };
+    let steps = vec![
+        vec![Press(p(300))],
+        vec![HeldMove(p(450))],
+        vec![HeldMove(p(700))],
+        if late_release {
+            vec![Release(p(700))]
+        } else {
+            vec![]
+        },
+        vec![HeldMove(p(600))],
+        vec![Press(p(550))],
+        vec![HeldMove(p(700))],
+        vec![Release(p(700))],
+        vec![Click(p(200))],
+    ];
+    window_loop(
+        "Vetorim slider transfer",
+        &[],
+        |inputs, _| update(inputs),
+        WindowMode::Transfer(steps.into_iter(), peer.0),
+        &mut None,
+    )
+}
+
 enum WindowMode {
+    #[cfg(feature = "menu-test")]
+    Transfer(std::vec::IntoIter<Vec<WorkspaceStep>>, HWND),
     #[cfg(feature = "menu-test")]
     Capture(std::vec::IntoIter<Vec<WorkspaceStep>>),
     #[cfg(feature = "menu-test")]
@@ -1607,7 +1676,32 @@ fn workspace_loop(
                 assert!(GetCapture().is_null());
             }
             #[cfg(feature = "menu-test")]
+            if let WindowMode::Transfer(steps, peer) = &mode {
+                assert_ne!(hwnd, *peer);
+                assert_eq!(IsWindowVisible(hwnd), 0);
+                assert_eq!(IsWindowVisible(*peer), 0);
+                match steps.len() {
+                    8 | 3 | 2 => assert_eq!(GetCapture(), hwnd),
+                    7 => {
+                        assert_eq!(SetCapture(*peer), hwnd);
+                        assert_eq!(GetCapture(), *peer);
+                        // A press addressed to the peer must not start a new stage drag.
+                        let point = (170 << 16) | 200;
+                        assert_ne!(PostMessageW(*peer, WM_LBUTTONDOWN, 1, point), 0);
+                        assert_ne!(PostMessageW(*peer, WM_LBUTTONUP, 0, point), 0);
+                    }
+                    6 => assert_eq!(GetCapture(), *peer),
+                    5 => {
+                        assert_eq!(GetCapture(), *peer, "A stale release stole peer capture");
+                        assert_ne!(ReleaseCapture(), 0);
+                        assert!(GetCapture().is_null());
+                    }
+                    _ => assert!(GetCapture().is_null()),
+                }
+            }
+            #[cfg(feature = "menu-test")]
             let mut keys = if let WindowMode::Exercise(steps)
+            | WindowMode::Transfer(steps, _)
             | WindowMode::Focus(steps)
             | WindowMode::Capture(steps) = &mut mode
             {
@@ -1807,6 +1901,12 @@ fn workspace_loop(
             }
             let mut msg = MSG::default();
             while PeekMessageW(&mut msg, null_mut(), 0, 0, PM_REMOVE) != 0 {
+                // The thread queue also contains mouse events for other windows.
+                if msg.hwnd != hwnd && (WM_MOUSEFIRST..=WM_MOUSELAST).contains(&msg.message) {
+                    TranslateMessage(&msg);
+                    DispatchMessageW(&msg);
+                    continue;
+                }
                 let client = Point {
                     x: msg.lParam as i16 as i32,
                     y: (msg.lParam >> 16) as i16 as i32,
@@ -1981,10 +2081,15 @@ fn workspace_loop(
                     WM_MOUSEMOVE if targeting && msg.wParam & 2 != 0 => {
                         inputs.push(Input::TargetDrag(p))
                     }
-                    WM_MOUSEMOVE if msg.wParam & 1 != 0 => inputs.push(Input::Drag(p)),
+                    WM_MOUSEMOVE if msg.wParam & 1 != 0 && GetCapture() == hwnd => {
+                        inputs.push(Input::Drag(p))
+                    }
                     WM_LBUTTONUP | WM_RBUTTONUP => {
                         targeting = false;
-                        ReleaseCapture();
+                        // A delayed release belongs to this gesture, never to the new owner.
+                        if GetCapture() == hwnd {
+                            ReleaseCapture();
+                        }
                         inputs.push(Input::Up)
                     }
                     WM_KEYDOWN => {
@@ -2076,7 +2181,10 @@ fn workspace_loop(
             let close = close
                 && !matches!(
                     mode,
-                    WindowMode::Exercise(_) | WindowMode::Focus(_) | WindowMode::Capture(_)
+                    WindowMode::Exercise(_)
+                        | WindowMode::Focus(_)
+                        | WindowMode::Capture(_)
+                        | WindowMode::Transfer(_, _)
                 );
             if smoke && close {
                 SendMessageW(hwnd, WM_SYSCOMMAND, SC_CLOSE as usize, 0);
