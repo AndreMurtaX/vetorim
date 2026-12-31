@@ -338,13 +338,99 @@ fn scheduled_frame_precedes_gameplay_input() {
     assert_eq!(engine.elapsed_ms(), 40);
 }
 
-#[test]
-fn timed_paused_collection() {
+#[cfg(test)]
+fn collection_engine() -> Engine {
     let data = br##"{"version":1,"background":"#FFFFFF","time_limit_ms":6000,"objects":[
         {"id":"peak1","key":"left","shape":"rect","pos":{"x":280,"y":340},"size":{"x":20,"y":20},"color":"#000000","code":{"op":"collect","target":"peak1"}},
         {"id":"peak3","shape":"rect","pos":{"x":690,"y":340},"size":{"x":20,"y":20},"color":"#000000","code":{"op":"collect","target":"peak3"}}
     ]}"##;
-    let mut engine = Engine::new(Scene::parse(data).unwrap()).unwrap();
+    Engine::new(Scene::parse(data).unwrap()).unwrap()
+}
+
+#[test]
+fn timed_interleaved_pause() {
+    let mut engine = collection_engine();
+    let mut paused = false;
+    for x in [290, 700] {
+        for key_first in [true, false] {
+            let key = [Input::Arrow("left".parse().unwrap())];
+            let click = [Input::Down(vetorim_format::Point { x, y: 350 }), Input::Up];
+            let (first, second) = if key_first {
+                (&key[..], &click[..])
+            } else {
+                (&click[..], &key[..])
+            };
+            let pause = [Input::Key(32)];
+            let batch = [first, &pause, second].concat();
+            let first_peak1 = key_first || x == 290;
+            for (delta, retry_ms) in [(5999, 0), (5999, 1), (6000, 0)] {
+                let live = delta == 5999;
+                let win = live && retry_ms == 0 && x == 700;
+                // A held input and a bare resume must leave only the first hit.
+                for (inputs, ms, frozen) in [
+                    (&batch[..], delta, live),
+                    (second, 8000, live),
+                    (&pause[..], 9000, false),
+                ] {
+                    update(&mut engine, &mut paused, inputs, ms);
+                    assert_eq!(paused, frozen);
+                    let state = &engine;
+                    assert_eq!(state.elapsed_ms(), delta);
+                    assert_eq!(state.remaining_ms(), Some(6000 - delta));
+                    assert_eq!(state.timed_out(), !live);
+                    assert!(!state.won());
+                    assert_eq!(state.score(), (usize::from(live), 2));
+                    assert_eq!(
+                        state.active_position("peak1").is_none(),
+                        live && first_peak1
+                    );
+                    assert_eq!(
+                        state.active_position("peak3").is_none(),
+                        live && !first_peak1
+                    );
+                }
+                update(&mut engine, &mut paused, second, retry_ms);
+                assert_eq!(engine.won(), win);
+                assert_eq!(engine.timed_out(), !live || retry_ms == 1);
+                assert_eq!(engine.remaining_ms(), Some(6000 - delta - retry_ms));
+                assert_eq!(engine.score(), (usize::from(live) + usize::from(win), 2));
+                // Try both targets again as the last millisecond expires.
+                update(
+                    &mut engine,
+                    &mut paused,
+                    &[
+                        key[0],
+                        Input::Down(vetorim_format::Point { x: 700, y: 350 }),
+                        Input::Up,
+                    ],
+                    1,
+                );
+                let state = &engine;
+                assert_eq!(state.timed_out(), !win);
+                assert_eq!(state.won(), win);
+                assert_eq!(state.remaining_ms(), Some(u64::from(win)));
+                assert_eq!(state.score(), (usize::from(live) + usize::from(win), 2));
+                assert_eq!(
+                    state.active_position("peak1").is_none(),
+                    win || live && first_peak1
+                );
+                assert_eq!(
+                    state.active_position("peak3").is_none(),
+                    win || live && !first_peak1
+                );
+
+                update(&mut engine, &mut paused, &[Input::Key(82)], 0);
+                assert!(!paused);
+                assert_eq!(engine.score(), (0, 2));
+                assert_eq!(engine.remaining_ms(), Some(6000));
+            }
+        }
+    }
+}
+
+#[test]
+fn timed_paused_collection() {
+    let mut engine = collection_engine();
     let mut paused = false;
     for x in [290, 700] {
         for key_first in [true, false] {

@@ -289,10 +289,43 @@ def check_combined_collection(work, cli, player, node, scene, script):
         key();
         click(700);
         check("deadline", false, score === 2 ? 5999 : 6000, score);
+
+        const first = keyFirst ? key : () => click(x);
+        const second = keyFirst ? () => click(x) : key;
+        const firstPeak1 = keyFirst || x === 290;
+        for (const [delta, retry] of [[5999,0],[5999,1],[6000,0]]) {
+            const live = delta === 5999;
+            const win = live && retry === 0 && x === 700;
+            const verify = (stage, frozen, time, victory = false) => {
+                check(stage, frozen, time, Number(live) + Number(victory));
+                if (collected.has("peak1") !== (victory || live && firstPeak1) ||
+                    collected.has("peak3") !== (victory || live && !firstPeak1))
+                    throw Error("Wrong target at " + stage + " delta=" + delta + " retry=" + retry);
+            };
+            restart();
+            now += delta;
+            first();
+            pauseButton.click();
+            second();
+            verify("interleaved pause", live, delta);
+            now += 8000;
+            second();
+            verify("held", live, delta);
+            now += 9000;
+            pauseButton.click();
+            verify("bare resume", false, delta);
+            now += retry;
+            second();
+            verify("retry", false, delta + retry, win);
+            now += 1;
+            key();
+            click(700);
+            verify("terminal", false, win ? 5999 : 6000, win);
+        }
     }
 }
 """)
-    print("Paused collection passed both input orders and target combinations in Node")
+    print("Paused collection and 12 interleaved pause cases passed in Node")
 
 
 def check(work, browser=None, compare=False, binary_dir=ROOT / "target/debug", *, hosted_mac=False):

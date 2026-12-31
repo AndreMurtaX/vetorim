@@ -2,6 +2,10 @@
 
 Vetorim is a Rust environment for authoring 2D games and interactive vector animations. A creator should be able to distribute a project to a standalone player without including the editor or compiler.
 
+## VS161 - Pause between two collection inputs
+
+Studio and Player process Left, pause and a complete click in one update, then test the reverse order. The exported player receives equivalent DOM events at one simulated timestamp in Node. At 5999 ms only the first target disappears. Repeating the second input during the pause and resuming alone must preserve that target identity and the last millisecond. Retrying immediately wins only for distinct targets. Waiting one live millisecond expires the partial score. Starting the batch at 6000 ms blocks both inputs and pause. These tests cover logical ordering without changing the runtime or replay format.
+
 ## VS160 - Paused collection with one millisecond left
 
 Timed playback advances to 5999 ms before processing the pause control. Studio (F) and Player (Space) ignore Left and a click after that control and throughout a paused update. Resuming alone must not release queued input. A resume followed by both inputs in the same update uses the unspent millisecond. The exported JavaScript receives DOM events at identical simulated times in Node. Studio and Node use the Daybreak variant with cue counters. Player uses a minimal two-target scene to exercise its window input handler. No replay syntax or runtime behavior changes.
