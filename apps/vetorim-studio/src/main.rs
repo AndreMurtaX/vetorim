@@ -6508,9 +6508,85 @@ mod tests {
     }
 
     #[test]
-    fn timed_combined_collection() {
-        use vetorim_engine::ScriptValue;
+    fn timed_paused_collection() {
         let dir = ScratchController(capture_dir());
+        let mut studio = combined_preview(&dir);
+        for x in [290, 700] {
+            for key_first in [true, false] {
+                let batch = |toggle| {
+                    let key = Input::Arrow("left".parse().unwrap());
+                    let down = Input::Down(vetorim_format::Point { x, y: 350 });
+                    let mut inputs = if key_first {
+                        vec![key, down, Input::Up]
+                    } else {
+                        vec![down, Input::Up, key]
+                    };
+                    if toggle {
+                        inputs.insert(0, Input::Key(70));
+                    }
+                    inputs
+                };
+                // A resume alone must not replay either suppressed input.
+                studio.update(&batch(true), 5999);
+                studio.update(&[Input::Key(70)], 8000);
+                assert!(!studio.paused);
+                assert_eq!(studio.engine.score(), (0, 2));
+                assert_eq!(studio.engine.remaining_ms(), Some(1));
+                studio.update(&[Input::Key(82)], 0);
+                let win = x == 700;
+                // Pause before both inputs, hold, then resume before both.
+                for (delta, toggle, frozen) in
+                    [(5999, true, true), (8000, false, true), (9000, true, false)]
+                {
+                    studio.update(&batch(toggle), delta);
+                    assert_eq!(studio.paused, frozen);
+                    assert_eq!(studio.engine.elapsed_ms(), 5999);
+                    assert_eq!(studio.engine.remaining_ms(), Some(1));
+                    assert!(!studio.engine.timed_out());
+                    assert_eq!(studio.engine.won(), !frozen && win);
+                    let expected = if frozen {
+                        0
+                    } else if win {
+                        2
+                    } else {
+                        1
+                    };
+                    assert_eq!(studio.engine.score(), (expected, 2));
+                    assert_eq!(studio.engine.active_position("peak1").is_some(), frozen);
+                    assert_eq!(
+                        studio.engine.active_position("peak3").is_some(),
+                        frozen || !win
+                    );
+                    for (name, value) in [("ticks", 5), ("changes", 1), ("seen", 0)] {
+                        assert!(
+                            studio
+                                .engine
+                                .script_fields()
+                                .any(|f| f == (name, vetorim_engine::ScriptValue::Int(value)))
+                        );
+                    }
+                }
+                studio.update(
+                    &[
+                        Input::Arrow("left".parse().unwrap()),
+                        Input::Down(vetorim_format::Point { x: 700, y: 350 }),
+                        Input::Up,
+                    ],
+                    1,
+                );
+                assert_eq!(studio.engine.timed_out(), !win);
+                assert_eq!(studio.engine.won(), win);
+                assert_eq!(studio.engine.remaining_ms(), Some(u64::from(win)));
+                assert_eq!(studio.engine.score(), (if win { 2 } else { 1 }, 2));
+                studio.update(&[Input::Key(82)], 0);
+                assert!(!studio.paused);
+                assert_eq!(studio.engine.score(), (0, 2));
+                assert_eq!(studio.engine.remaining_ms(), Some(6000));
+            }
+        }
+    }
+
+    fn combined_preview(dir: &ScratchController) -> Studio {
         let path = dir.0.join("controller.vts");
         let text = long_daybreak()
             .replace("public var peak1:", "public var peak3:Sprite; public var peak1:")
@@ -6520,6 +6596,14 @@ mod tests {
         let mut studio = flight().with_controller(&path).unwrap();
         studio.source.time_limit_ms = Some(6000);
         studio.update(&[Input::Key(32)], 0);
+        studio
+    }
+
+    #[test]
+    fn timed_combined_collection() {
+        use vetorim_engine::ScriptValue;
+        let dir = ScratchController(capture_dir());
+        let mut studio = combined_preview(&dir);
         // Either input alone must reach Peak 1, or one could mask a missed hit.
         for single in [
             vec![Input::Arrow(crate::Arrow::Left)],

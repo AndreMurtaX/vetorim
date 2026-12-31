@@ -339,6 +339,80 @@ fn scheduled_frame_precedes_gameplay_input() {
 }
 
 #[test]
+fn timed_paused_collection() {
+    let data = br##"{"version":1,"background":"#FFFFFF","time_limit_ms":6000,"objects":[
+        {"id":"peak1","key":"left","shape":"rect","pos":{"x":280,"y":340},"size":{"x":20,"y":20},"color":"#000000","code":{"op":"collect","target":"peak1"}},
+        {"id":"peak3","shape":"rect","pos":{"x":690,"y":340},"size":{"x":20,"y":20},"color":"#000000","code":{"op":"collect","target":"peak3"}}
+    ]}"##;
+    let mut engine = Engine::new(Scene::parse(data).unwrap()).unwrap();
+    let mut paused = false;
+    for x in [290, 700] {
+        for key_first in [true, false] {
+            let batch = |toggle| {
+                let key = Input::Arrow("left".parse().unwrap());
+                let down = Input::Down(vetorim_format::Point { x, y: 350 });
+                let mut inputs = if key_first {
+                    vec![key, down, Input::Up]
+                } else {
+                    vec![down, Input::Up, key]
+                };
+                if toggle {
+                    inputs.insert(0, Input::Key(32));
+                }
+                inputs
+            };
+            // A resume alone must not replay either suppressed input.
+            update(&mut engine, &mut paused, &batch(true), 5999);
+            update(&mut engine, &mut paused, &[Input::Key(32)], 8000);
+            assert!(!paused);
+            assert_eq!(engine.score(), (0, 2));
+            assert_eq!(engine.remaining_ms(), Some(1));
+            update(&mut engine, &mut paused, &[Input::Key(82)], 0);
+            let win = x == 700;
+            // Pause before both inputs, hold, then resume before both.
+            for (delta, toggle, frozen) in
+                [(5999, true, true), (8000, false, true), (9000, true, false)]
+            {
+                update(&mut engine, &mut paused, &batch(toggle), delta);
+                assert_eq!(paused, frozen);
+                assert_eq!(engine.elapsed_ms(), 5999);
+                assert_eq!(engine.remaining_ms(), Some(1));
+                assert!(!engine.timed_out());
+                assert_eq!(engine.won(), !frozen && win);
+                let expected = if frozen {
+                    0
+                } else if win {
+                    2
+                } else {
+                    1
+                };
+                assert_eq!(engine.score(), (expected, 2));
+                assert_eq!(engine.active_position("peak1").is_some(), frozen);
+                assert_eq!(engine.active_position("peak3").is_some(), frozen || !win);
+            }
+            update(
+                &mut engine,
+                &mut paused,
+                &[
+                    Input::Arrow("left".parse().unwrap()),
+                    Input::Down(vetorim_format::Point { x: 700, y: 350 }),
+                    Input::Up,
+                ],
+                1,
+            );
+            assert_eq!(engine.timed_out(), !win);
+            assert_eq!(engine.won(), win);
+            assert_eq!(engine.remaining_ms(), Some(u64::from(win)));
+            assert_eq!(engine.score(), (if win { 2 } else { 1 }, 2));
+            update(&mut engine, &mut paused, &[Input::Key(82)], 0);
+            assert!(!paused);
+            assert_eq!(engine.score(), (0, 2));
+            assert_eq!(engine.remaining_ms(), Some(6000));
+        }
+    }
+}
+
+#[test]
 fn deadline_precedes_input() {
     let mut scene = Scene::parse(include_bytes!("../../../examples/fireflies.vplay")).unwrap();
     scene.time_limit_ms = Some(125);

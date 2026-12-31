@@ -2,6 +2,10 @@
 
 Vetorim is a Rust environment for authoring 2D games and interactive vector animations. A creator should be able to distribute a project to a standalone player without including the editor or compiler.
 
+## VS160 - Paused collection with one millisecond left
+
+Timed playback advances to 5999 ms before processing the pause control. Studio (F) and Player (Space) ignore Left and a click after that control and throughout a paused update. Resuming alone must not release queued input. A resume followed by both inputs in the same update uses the unspent millisecond. The exported JavaScript receives DOM events at identical simulated times in Node. Studio and Node use the Daybreak variant with cue counters. Player uses a minimal two-target scene to exercise its window input handler. No replay syntax or runtime behavior changes.
+
 ## VS159 - Keyboard and pointer collection at expiry
 
 A temporary two-target variant binds Left to Peak 1. A click can select Peak 1 or Peak 3. Separate controls prove each input reaches Peak 1 alone. Studio delivers both orders in one update. Player and Node use consecutive commands at one simulated timestamp. After 5999 ms, distinct targets win and a shared target scores once. After 6000 ms, expiry blocks both orders. An additional millisecond and both inputs cannot complete a partial score at expiry or change a finished game. This covers logical input order, without measuring hardware simultaneity.

@@ -2,14 +2,14 @@
 
 Maintainer action - None required.  
 Desktop priority — Windows first, then native macOS, Debian and Ubuntu checks. Mobile deferred.  
-Current work - VS159 combined collection checks passed locally. Hosted Safari limitation remains open.
-Next - Test combined collection across pause and resume on the last playable millisecond.
-Last approval - VS159 simultaneous keyboard and pointer collection.
+Current work - VS160 paused collection checks passed locally. Hosted Safari limitation remains open.
+Next - Test a pause control between keyboard and pointer events at the deadline.
+Last approval - VS160 paused keyboard and pointer collection.
 Workspace Studio — target/debug/vetorim-studio.exe. The portable VS66 copy predates VS68 and later language work.
 Latest approved Windows kit — target/VS138-bf39f62b6ea64e5297aee90592bc394d/START.md.  
-VS159 functional review - APPROVED. Integrity review - APPROVED.
+VS160 functional review - APPROVED. Integrity review - APPROVED.
 Latest workspace verification - All six checks passed, including 348 assertions from 23 retrieved workflows.  
-Public baseline - [e685888](https://github.com/AndreMurtaX/vetorim/commit/e68588853a892fb7775728261f0e31e4b34a5988) through VS158. Last fully green hosted baseline - c78a614.
+Public baseline - [fa0b370](https://github.com/AndreMurtaX/vetorim/commit/fa0b37039a22088c5415190d870081fc468fd5ea) through VS159. Last fully green hosted baseline - c78a614.
 
 ## Protocol
 
@@ -2226,3 +2226,11 @@ VS158 hosted follow-up: [Run 52416333898](https://github.com/AndreMurtaX/vetorim
 Deliver Left and a click in both orders after a long interval, targeting either the same collectible or distinct ones. At 5999 ms require one point for a shared target and victory for two targets. At 6000 ms expiry must block both commands and the coincident cues. Verify a partial score survives expiry, further input cannot change terminal outcomes, and restart restores both targets. Compare Studio batches against native Player and Node sequences with no intervening time. Preserve prior gates.
 
 Both independent source reviews APPROVED. Functional review confirmed both orders, separate input controls, partial-score expiry, frozen victory and restart. Integrity review confirmed isolated writes and preservation of the eleven prior gates. All twelve named Windows tests passed. Omitting the new test failed the workflow guard. Native Player and Node each passed 154 new assertions. All six local checks passed. These tests simulate input and time. Production code is unchanged. No maintainer action required. See the [Actions history](https://github.com/AndreMurtaX/vetorim/actions/workflows/vs67.yml) for hosted results.
+
+VS159 hosted follow-up: [Run 52419012384](https://github.com/AndreMurtaX/vetorim/actions/runs/52419012384) passed Windows and Ubuntu. The macOS job was cancelled.
+
+## VS160 - Paused collection on the last playable millisecond
+
+Pause at 5999 of 6000 ms, suppress both input orders through a long hold and preserve both targets. Resume alone must score zero. Resume with Left and a click must score once on a shared target or win on distinct targets. One live millisecond later a partial score must expire before another collection. Victory must stay frozen. Preserve the prior gates and Safari limitations.
+
+Functional review APPROVED by inspection of both orders, resume controls and terminal outcomes. Integrity review APPROVED by inspection of fixture isolation, compatibility and mandatory Windows gates. The first Player fixture omitted collect targets and failed parsing. Explicit targets fixed the fixture. All thirteen named Studio tests and the Player pause test passed on Windows. Omitting either new test independently failed its guard. All six local checks passed (450 Rust tests passed, 14 ignored in the quick suite). Player and Node retained 460 deadline assertions each. Node also passed all four pause combinations using simulated DOM events. No physical timing or Safari claim. No production changes or maintainer action required. See the [Actions history](https://github.com/AndreMurtaX/vetorim/actions/workflows/vs67.yml) for hosted results.

@@ -256,6 +256,43 @@ def check_combined_collection(work, cli, player, node, scene, script):
     assert result.strip() == "Replay passed: 154 assertions", result
     web.check_node(node, site, web.replay_rows(replay.read_text()), 154)
     print("Combined collection passed 154 assertions each in native Player and Node")
+    # Pause is a UI control outside the replay grammar.
+    web.check_node(node, site, [], 0, override="""
+{
+    let now = 0;
+    Object.defineProperty(performance, "now", {configurable:true, value:() => now});
+    const key = () => window.dispatchEvent(new KeyboardEvent("keydown", {key:"ArrowLeft"}));
+    const click = x => canvas.dispatchEvent(new MouseEvent("click", {clientX:x, clientY:350}));
+    for (const x of [290,700]) for (const keyFirst of [true,false]) {
+        const batch = () => { if (keyFirst) key(); click(x); if (!keyFirst) key(); };
+        const check = (stage, frozen, time, score) => {
+            if (paused !== frozen || elapsed !== time || goal !== 2 || collected.size !== score ||
+                won() !== (score === 2) || timeout() !== (time === 6000) ||
+                counters.get("ticks") !== 5 || counters.get("changes") !== 1 || counters.get("seen") !== 0)
+                throw Error("Combined input " + stage + " x=" + x + " keyFirst=" + keyFirst);
+        };
+        restart();
+        now += 5999;
+        pauseButton.click();
+        batch();
+        check("pause", true, 5999, 0);
+        now += 8000;
+        batch();
+        check("hold", true, 5999, 0);
+        now += 9000;
+        pauseButton.click();
+        check("resume", false, 5999, 0);
+        batch();
+        const score = x === 700 ? 2 : 1;
+        check("collect", false, 5999, score);
+        now += 1;
+        key();
+        click(700);
+        check("deadline", false, score === 2 ? 5999 : 6000, score);
+    }
+}
+""")
+    print("Paused collection passed both input orders and target combinations in Node")
 
 
 def check(work, browser=None, compare=False, binary_dir=ROOT / "target/debug", *, hosted_mac=False):
