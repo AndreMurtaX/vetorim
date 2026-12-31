@@ -1062,6 +1062,7 @@ fn arrow_shortcuts() {
 #[cfg(feature = "menu-test")]
 #[derive(Clone, Copy)]
 pub enum WorkspaceStep {
+    Click(Point),
     Key {
         code: usize,
         ctrl: bool,
@@ -1140,6 +1141,11 @@ unsafe fn exercise_step(
     // SAFETY: the workspace loop owns this live window and its menus.
     unsafe {
         match step {
+            WorkspaceStep::Click(p) => {
+                let point = ((p.y << 16) | (p.x & 0xffff)) as isize;
+                assert_ne!(PostMessageW(hwnd, WM_LBUTTONDOWN, 1, point), 0);
+                assert_ne!(PostMessageW(hwnd, WM_LBUTTONUP, 0, point), 0);
+            }
             WorkspaceStep::Key { code, ctrl, shift } => {
                 let mut post = |repeated: bool| {
                     let flags = if repeated { (1 << 30) | 1 } else { 1 };
@@ -1194,7 +1200,7 @@ pub fn exercise_focus_cycle(
     pause: usize,
     update: impl FnMut(&[Input], u64) -> Frame,
 ) -> Result<(), String> {
-    focus_cycle(pause, None, update)
+    focus_cycle(pause, None, None, update)
 }
 
 /// Resume after focus returns and deliver Left after the requested live interval.
@@ -1204,13 +1210,25 @@ pub fn exercise_focus_resume(
     retry_ms: u64,
     update: impl FnMut(&[Input], u64) -> Frame,
 ) -> Result<(), String> {
-    focus_cycle(pause, Some(retry_ms), update)
+    focus_cycle(pause, Some(retry_ms), None, update)
+}
+
+/// Exercise a complete client-area click before and after resume.
+#[cfg(feature = "menu-test")]
+pub fn exercise_focus_click(
+    pause: usize,
+    retry_ms: u64,
+    point: Point,
+    update: impl FnMut(&[Input], u64) -> Frame,
+) -> Result<(), String> {
+    focus_cycle(pause, Some(retry_ms), Some(point), update)
 }
 
 #[cfg(feature = "menu-test")]
 fn focus_cycle(
     pause: usize,
     resume_delay: Option<u64>,
+    point: Option<Point>,
     mut update: impl FnMut(&[Input], u64) -> Frame,
 ) -> Result<(), String> {
     let key = |code| {
@@ -1220,9 +1238,13 @@ fn focus_cycle(
             shift: false,
         }]
     };
+    let collect = || match point {
+        Some(p) => vec![WorkspaceStep::Click(p)],
+        None => key(37),
+    };
     // Keep eight frames so the focus messages stay on frames two and four.
     let (transport, next, delay, last) = match resume_delay {
-        Some(ms) => (key(pause), key(37), ms, 1),
+        Some(ms) => (key(pause), collect(), ms, 1),
         None => (key(82), vec![], 1, 0),
     };
     let steps = vec![
@@ -1230,10 +1252,10 @@ fn focus_cycle(
         vec![],
         vec![],
         vec![],
-        key(37),
+        collect(),
         transport,
         next,
-        key(37),
+        collect(),
     ];
     let mut frames = [
         (5999, 0),

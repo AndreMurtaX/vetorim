@@ -390,7 +390,10 @@ def check_combined_collection(work, cli, player, node, scene, script):
             check("fresh win", false, 1, 2);
         }
 
-        if (x === 700 && !keyFirst) for (const partial of [false,true]) for (const retry of [null,0,1]) {
+        if (x === 700 && !keyFirst) for (const partial of [false,true]) for (const [retry, pointer] of [
+            [null,false], [0,false], [1,false], [0,true], [1,true]
+        ]) {
+            const collect = pointer ? () => click(290) : key;
             restart();
             if (partial) click(700);
             now += 5999;
@@ -399,9 +402,9 @@ def check_combined_collection(work, cli, player, node, scene, script):
             const record = event => events.push(event.type);
             window.addEventListener("blur", record, {once:true});
             window.addEventListener("focus", record, {once:true});
-            for (const [delay, event] of [[1000,"blur"],[8000,null],[1000,"focus"],[1000,"keydown"]]) {
+            for (const [delay, event] of [[1000,"blur"],[8000,null],[1000,"focus"],[1000,"collect"]]) {
                 now += delay;
-                if (event === "keydown") key();
+                if (event === "collect") collect();
                 else if (event) window.dispatchEvent(new Event(event));
                 sync();
                 check(event || "away", true, 5999, Number(partial));
@@ -417,13 +420,13 @@ def check_combined_collection(work, cli, player, node, scene, script):
                 const win = partial && hit;
                 const score = Number(partial) + Number(hit);
                 now += retry;
-                key();
+                collect();
                 check("retry after focus", false, 5999 + retry, score);
                 if (collected.has("peak1") !== hit || collected.has("peak3") !== partial)
                     throw Error("Wrong target on focus retry");
                 now++;
-                key();
-                check("repeated key after focus", false, win ? 5999 : 6000, score);
+                collect();
+                check("repeated input after focus", false, win ? 5999 : 6000, score);
                 now++;
                 click(700);
                 check("terminal click after focus", false, win ? 5999 : 6000, score);
@@ -443,7 +446,7 @@ def check_combined_collection(work, cli, player, node, scene, script):
     }
 }
 """)
-    print("2 focus restart and 4 focus resume cases passed in Node")
+    print("2 focus restart, 4 keyboard resume and 4 mouse resume cases passed in Node")
     print("8 paused restart cases passed in Node")
     print("Paused collection, 12 interleaved pause cases and 16 interleaved restart cases passed in Node")
 

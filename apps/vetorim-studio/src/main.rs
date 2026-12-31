@@ -6510,6 +6510,17 @@ mod tests {
     #[test]
     #[cfg(windows)]
     fn windows_paused_focus_resume() {
+        check_focus_resume(false);
+    }
+
+    #[test]
+    #[cfg(windows)]
+    fn windows_paused_focus_click() {
+        check_focus_resume(true);
+    }
+
+    #[cfg(windows)]
+    fn check_focus_resume(pointer: bool) {
         let dir = ScratchController(capture_dir());
         let mut studio = combined_preview(&dir);
         let left = Input::Arrow("left".parse().unwrap());
@@ -6522,22 +6533,17 @@ mod tests {
                 if partial {
                     studio.update(&click, 0);
                 }
-                let toggle = Some(Input::Key(70));
-                let mut expected = [
-                    toggle,
-                    None,
-                    None,
-                    None,
-                    Some(left),
-                    toggle,
-                    Some(left),
-                    Some(left),
-                ]
-                .into_iter()
-                .enumerate();
-                vetorim_render::exercise_focus_resume(70, retry_ms, |inputs, ms| {
+                let toggle = [Input::Key(70)];
+                let point = vetorim_format::Point { x: 290, y: 350 };
+                let mouse = [Input::Down(point), Input::Up];
+                let keyboard = [left];
+                let hit = if pointer { &mouse[..] } else { &keyboard[..] };
+                let mut expected = [&toggle[..], &[], &[], &[], hit, &toggle, hit, hit]
+                    .into_iter()
+                    .enumerate();
+                let mut dispatch = |inputs: &[Input], ms| {
                     let (step, event) = expected.next().unwrap();
-                    assert_eq!(inputs, event.as_slice());
+                    assert_eq!(inputs, event);
                     let frame = studio.update(inputs, ms);
                     let state = &studio.engine;
                     let collected = step >= 6 && retry_ms == 0;
@@ -6563,7 +6569,12 @@ mod tests {
                         );
                     }
                     frame
-                })
+                };
+                if pointer {
+                    vetorim_render::exercise_focus_click(70, retry_ms, point, &mut dispatch)
+                } else {
+                    vetorim_render::exercise_focus_resume(70, retry_ms, &mut dispatch)
+                }
                 .unwrap();
                 assert!(expected.next().is_none());
                 studio.update(&click, 1);

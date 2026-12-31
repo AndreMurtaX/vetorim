@@ -211,8 +211,8 @@ mod rename;
 mod script_editor;
 #[cfg(all(windows, feature = "menu-test"))]
 pub use desktop::{
-    WorkspaceStep, dispatch_file_item, exercise_focus_cycle, exercise_focus_resume,
-    exercise_workspace,
+    WorkspaceStep, dispatch_file_item, exercise_focus_click, exercise_focus_cycle,
+    exercise_focus_resume, exercise_workspace,
 };
 #[cfg(windows)]
 pub use desktop::{

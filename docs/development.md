@@ -2,14 +2,14 @@
 
 Maintainer action - None required.  
 Desktop priority — Windows first, then native macOS, Debian and Ubuntu checks. Mobile deferred.  
-Current work - VS165 focus resume checks passed locally. Hosted Safari limitation remains open.
-Next - Test pointer collection immediately after focus return and resume, including a click at expiry.
-Last approval - VS165 resume after focus loss.
+Current work - VS166 mouse resume checks passed locally. Hosted Safari limitation remains open.
+Next - Test loss of focus between mouse press and release at the final millisecond.
+Last approval - VS166 mouse collection after focus return.
 Workspace Studio — target/debug/vetorim-studio.exe. The portable VS66 copy predates VS68 and later language work.
 Latest approved Windows kit — target/VS138-bf39f62b6ea64e5297aee90592bc394d/START.md.  
-VS165 functional review - APPROVED. Integrity review - APPROVED.
+VS166 functional review - APPROVED. Integrity review - APPROVED.
 Latest workspace verification - All six checks passed, including 348 assertions from 23 retrieved workflows.  
-Public baseline - [e4cc369](https://github.com/AndreMurtaX/vetorim/commit/e4cc3697581f5049bfe053985c476e096db001b5) through VS164. Last fully green hosted baseline - c78a614.
+Public baseline - [90024ff](https://github.com/AndreMurtaX/vetorim/commit/90024ff0c1a113174322272bbbe65d277efd34a3) through VS165. Last fully green hosted baseline - c78a614.
 
 ## Protocol
 
@@ -2272,3 +2272,11 @@ VS164 hosted follow-up - [Run 53023280146](https://github.com/AndreMurtaX/vetori
 Preserve zero or one point through focus loss, return, a blocked key and bare resume. Retry immediately or one live millisecond later. Verify target identity, remaining time, victory or timeout and the score after repeated input. Preserve restart coverage and the existing workflow guards.
 
 Functional review APPROVED the four cases per path, including blocked input, bare resume, victory and timeout. Integrity review APPROVED isolation and preservation of restart tests and workflow gates. Windows passed 18 named Studio and six Player tests. Each new test failed its guard when independently omitted. Node passed four resume and two restart cases. All six local checks passed, including 460 Rust tests with 14 ignored and 348 assertions across 23 retrieved examples. Timing and focus notifications were simulated. No production change or maintainer action required. See the [Actions history](https://github.com/AndreMurtaX/vetorim/actions/workflows/vs67.yml) for hosted results.
+
+VS165 hosted follow-up - [Run 53028819977](https://github.com/AndreMurtaX/vetorim/actions/runs/53028819977) passed Windows and Ubuntu. macOS Chrome passed and Safari reproduced the Starlock and Tidepost screenshot failures.
+
+## VS166 - Mouse collection after focus loss and resume
+
+Pause with one millisecond left and zero or one point. Lose and regain focus. Ignore a paused click and preserve the score on bare resume. Verify a fresh click immediately and at expiry, including target identity, victory versus timeout and terminal retries. Preserve keyboard and restart coverage.
+
+Clippy exposed a Player helper referencing a test fixture in a normal build. Restricting it to Windows tests fixed the build. Functional review APPROVED the corrected press and release checks and four mouse cases per path. Integrity review APPROVED test isolation and preservation of all prior checks. Windows passed 19 named Studio and seven Player tests. Independently omitting each new test failed its guard. Node passed four mouse, four keyboard and two restart cases after focus return. All six local checks passed, including 462 Rust tests with 14 ignored and 348 assertions across 23 retrieved examples. Focus and pointer input were simulated. No production behavior changes or maintainer action required. See the [Actions history](https://github.com/AndreMurtaX/vetorim/actions/workflows/vs67.yml) for hosted results.

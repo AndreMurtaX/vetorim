@@ -2,6 +2,10 @@
 
 Vetorim is a Rust environment for authoring 2D games and interactive vector animations. A creator should be able to distribute a project to a standalone player without including the editor or compiler.
 
+## VS166 - Mouse collection after focus returns and playback resumes
+
+The Windows test helper posts a left-button press and release at (290, 350) to the hidden window. Studio and Player verify the translated input pair before applying it to Peak 1. Node dispatches a canvas click at the same coordinates. With zero or one point before pause, a click after focus returns must be ignored until playback resumes. A fresh click scores at 5999 ms and fails at 6000 ms. The keyboard and mouse cases share the same clock and target checks. These synthetic events do not measure physical focus switching or mouse latency.
+
 ## VS165 - Collection after focus returns and playback resumes
 
 The hidden Windows focus test now supports both restart and resume. Studio and Player pause at 5999 ms with zero or one point, receive focus loss and return, and ignore Left while paused. A separate resume frame must preserve the last millisecond without replaying Left. A new Left at 5999 ms scores and can win. At 6000 ms timeout takes precedence. A further key and click cannot change the terminal score. Node uses equivalent synthetic window events and a controlled clock. These tests do not measure physical foreground switching or native focus handling outside Windows.

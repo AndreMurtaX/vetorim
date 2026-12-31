@@ -350,6 +350,17 @@ fn collection_engine() -> Engine {
 #[test]
 #[cfg(windows)]
 fn windows_paused_focus_resume() {
+    check_focus_resume(false);
+}
+
+#[test]
+#[cfg(windows)]
+fn windows_paused_focus_click() {
+    check_focus_resume(true);
+}
+
+#[cfg(all(test, windows))]
+fn check_focus_resume(pointer: bool) {
     let mut engine = collection_engine();
     let mut paused = false;
     let left = Input::Arrow("left".parse().unwrap());
@@ -362,22 +373,17 @@ fn windows_paused_focus_resume() {
             if partial {
                 update(&mut engine, &mut paused, &click, 0);
             }
-            let toggle = Some(Input::Key(32));
-            let mut expected = [
-                toggle,
-                None,
-                None,
-                None,
-                Some(left),
-                toggle,
-                Some(left),
-                Some(left),
-            ]
-            .into_iter()
-            .enumerate();
-            vetorim_render::exercise_focus_resume(32, retry_ms, |inputs, ms| {
+            let toggle = [Input::Key(32)];
+            let point = vetorim_format::Point { x: 290, y: 350 };
+            let mouse = [Input::Down(point), Input::Up];
+            let keyboard = [left];
+            let hit = if pointer { &mouse[..] } else { &keyboard[..] };
+            let mut expected = [&toggle[..], &[], &[], &[], hit, &toggle, hit, hit]
+                .into_iter()
+                .enumerate();
+            let mut dispatch = |inputs: &[Input], ms| {
                 let (step, event) = expected.next().unwrap();
-                assert_eq!(inputs, event.as_slice());
+                assert_eq!(inputs, event);
                 let frame = update(&mut engine, &mut paused, inputs, ms);
                 let state = &engine;
                 let collected = step >= 6 && retry_ms == 0;
@@ -397,7 +403,12 @@ fn windows_paused_focus_resume() {
                 assert_eq!(state.active_position("peak3").is_none(), partial);
 
                 frame
-            })
+            };
+            if pointer {
+                vetorim_render::exercise_focus_click(32, retry_ms, point, &mut dispatch)
+            } else {
+                vetorim_render::exercise_focus_resume(32, retry_ms, &mut dispatch)
+            }
             .unwrap();
             assert!(expected.next().is_none());
             update(&mut engine, &mut paused, &click, 1);
