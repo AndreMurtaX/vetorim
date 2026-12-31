@@ -348,6 +348,89 @@ fn collection_engine() -> Engine {
 }
 
 #[test]
+fn timed_paused_restart() {
+    let mut engine = collection_engine();
+    let mut paused = false;
+    let key = [Input::Arrow("left".parse().unwrap())];
+    let click = [
+        Input::Down(vetorim_format::Point { x: 700, y: 350 }),
+        Input::Up,
+    ];
+    let pause = [Input::Key(32)];
+    let restart = [Input::Key(82)];
+    for (pending, other, pending_peak1) in
+        [(&key[..], &click[..], true), (&click[..], &key[..], false)]
+    {
+        for partial in [false, true] {
+            for fresh in [false, true] {
+                let before = if partial { other } else { &[] };
+                update(&mut engine, &mut paused, &[before, &pause].concat(), 5999);
+                update(&mut engine, &mut paused, pending, 8000);
+                assert!(paused);
+                let state = &engine;
+                assert_eq!(state.elapsed_ms(), 5999);
+                assert_eq!(state.remaining_ms(), Some(1));
+                assert!(!state.won() && !state.timed_out());
+                assert_eq!(state.score(), (usize::from(partial), 2));
+                assert_eq!(
+                    state.active_position("peak1").is_none(),
+                    partial && !pending_peak1
+                );
+                assert_eq!(
+                    state.active_position("peak3").is_none(),
+                    partial && pending_peak1
+                );
+                // Only an explicit hit after R may score. Repeat the suppressed input just before R.
+                let after = if fresh { other } else { &[] };
+                update(
+                    &mut engine,
+                    &mut paused,
+                    &[pending, &restart, after].concat(),
+                    9000,
+                );
+                for ms in [0, 1] {
+                    if ms == 1 {
+                        update(&mut engine, &mut paused, &[], 1);
+                    }
+                    assert!(!paused);
+                    let state = &engine;
+                    assert_eq!(state.elapsed_ms(), ms);
+                    assert_eq!(state.remaining_ms(), Some(6000 - ms));
+                    assert!(!state.won() && !state.timed_out());
+                    assert_eq!(
+                        state.score(),
+                        (usize::from(fresh), 2),
+                        "pending Peak 1={pending_peak1}, partial={partial}, fresh={fresh}"
+                    );
+                    assert_eq!(
+                        state.active_position("peak1").is_none(),
+                        fresh && !pending_peak1
+                    );
+                    assert_eq!(
+                        state.active_position("peak3").is_none(),
+                        fresh && pending_peak1
+                    );
+                }
+                // A new press or click on the suppressed target must still work.
+                update(&mut engine, &mut paused, pending, 0);
+                assert_eq!(engine.score(), (1 + usize::from(fresh), 2));
+                assert_eq!(engine.won(), fresh);
+                assert!(
+                    engine
+                        .active_position(if pending_peak1 { "peak1" } else { "peak3" })
+                        .is_none()
+                );
+                update(&mut engine, &mut paused, other, 0);
+                assert!(engine.won());
+                assert_eq!(engine.score(), (2, 2));
+                assert_eq!(engine.remaining_ms(), Some(5999));
+                update(&mut engine, &mut paused, &restart, 0);
+            }
+        }
+    }
+}
+
+#[test]
 fn timed_interleaved_restart() {
     let mut engine = collection_engine();
     let mut paused = false;

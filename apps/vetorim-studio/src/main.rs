@@ -6508,6 +6508,86 @@ mod tests {
     }
 
     #[test]
+    fn timed_paused_restart() {
+        let dir = ScratchController(capture_dir());
+        let mut studio = combined_preview(&dir);
+        let key = [Input::Arrow("left".parse().unwrap())];
+        let click = [
+            Input::Down(vetorim_format::Point { x: 700, y: 350 }),
+            Input::Up,
+        ];
+        let pause = [Input::Key(70)];
+        let restart = [Input::Key(82)];
+        for (pending, other, pending_peak1) in
+            [(&key[..], &click[..], true), (&click[..], &key[..], false)]
+        {
+            for partial in [false, true] {
+                for fresh in [false, true] {
+                    let before = if partial { other } else { &[] };
+                    studio.update(&[before, &pause].concat(), 5999);
+                    studio.update(pending, 8000);
+                    assert!(studio.paused);
+                    let state = &studio.engine;
+                    assert_eq!(state.elapsed_ms(), 5999);
+                    assert_eq!(state.remaining_ms(), Some(1));
+                    assert!(!state.won() && !state.timed_out());
+                    assert_eq!(state.score(), (usize::from(partial), 2));
+                    assert_eq!(
+                        state.active_position("peak1").is_none(),
+                        partial && !pending_peak1
+                    );
+                    assert_eq!(
+                        state.active_position("peak3").is_none(),
+                        partial && pending_peak1
+                    );
+                    // Only an explicit hit after R may score. Repeat the suppressed input just before R.
+                    let after = if fresh { other } else { &[] };
+                    studio.update(&[pending, &restart, after].concat(), 9000);
+                    for ms in [0, 1] {
+                        if ms == 1 {
+                            studio.update(&[], 1);
+                        }
+                        assert!(!studio.paused);
+                        let state = &studio.engine;
+                        assert_eq!(state.elapsed_ms(), ms);
+                        assert_eq!(state.remaining_ms(), Some(6000 - ms));
+                        assert!(!state.won() && !state.timed_out());
+                        assert_eq!(
+                            state.score(),
+                            (usize::from(fresh), 2),
+                            "pending Peak 1={pending_peak1}, partial={partial}, fresh={fresh}"
+                        );
+                        assert_eq!(
+                            state.active_position("peak1").is_none(),
+                            fresh && !pending_peak1
+                        );
+                        assert_eq!(
+                            state.active_position("peak3").is_none(),
+                            fresh && pending_peak1
+                        );
+                        check_daybreak(state, ms, 0, 0);
+                    }
+                    // A new press or click on the suppressed target must still work.
+                    studio.update(pending, 0);
+                    assert_eq!(studio.engine.score(), (1 + usize::from(fresh), 2));
+                    assert_eq!(studio.engine.won(), fresh);
+                    assert!(
+                        studio
+                            .engine
+                            .active_position(if pending_peak1 { "peak1" } else { "peak3" })
+                            .is_none()
+                    );
+                    studio.update(other, 0);
+                    assert!(studio.engine.won());
+                    assert_eq!(studio.engine.score(), (2, 2));
+                    assert_eq!(studio.engine.remaining_ms(), Some(5999));
+                    studio.update(&restart, 0);
+                }
+            }
+        }
+    }
+
+    #[test]
     fn timed_interleaved_restart() {
         let dir = ScratchController(capture_dir());
         let mut studio = combined_preview(&dir);

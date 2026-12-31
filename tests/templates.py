@@ -358,9 +358,41 @@ def check_combined_collection(work, cli, player, node, scene, script):
                 targets("new deadline", win || secondPeak1, win || !secondPeak1);
             }
         }
+
+        // Use distinct targets so a leaked paused hit cannot hide behind a fresh hit.
+        if (x === 700) for (const partial of [false,true]) for (const fresh of [false,true]) {
+            const expectOther = (stage, frozen, time, hit) => {
+                check(stage, frozen, time, Number(hit));
+                if (collected.has("peak1") !== (hit && firstPeak1) ||
+                    collected.has("peak3") !== (hit && !firstPeak1))
+                    throw Error("Wrong target at " + stage + " partial=" + partial + " fresh=" + fresh);
+            };
+            restart();
+            now += 5999;
+            if (partial) first();
+            pauseButton.click();
+            now += 8000;
+            second();
+            expectOther("paused input", true, 5999, partial);
+            now += 9000;
+            second();
+            reset();
+            check("paused restart", false, 0, 0);
+            if (fresh) first();
+            expectOther("after restart", false, 0, fresh);
+            now++;
+            sync();
+            expectOther("idle tick", false, 1, fresh);
+            second();
+            check("explicit retry", false, 1, 1 + Number(fresh));
+            if (!collected.has(secondPeak1 ? "peak1" : "peak3")) throw Error("Retry missed");
+            first();
+            check("fresh win", false, 1, 2);
+        }
     }
 }
 """)
+    print("8 paused restart cases passed in Node")
     print("Paused collection, 12 interleaved pause cases and 16 interleaved restart cases passed in Node")
 
 

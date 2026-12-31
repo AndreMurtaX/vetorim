@@ -2,6 +2,10 @@
 
 Vetorim is a Rust environment for authoring 2D games and interactive vector animations. A creator should be able to distribute a project to a standalone player without including the editor or compiler.
 
+## VS163 - Restart while paused with one millisecond left
+
+Pause at 5999 ms with zero or one target collected. Send Left or a click during the pause and repeat it immediately before R. Studio and Player process the repeated command, restart and an optional fresh hit in one update. Node dispatches equivalent DOM events at the same simulated time. The paused command must never score, including on the first idle tick after restart. A fresh hit targets the other collectible so it cannot mask a delayed hit. Retrying the suppressed command explicitly must work. This tests observable behavior without assuming an internal input queue.
+
 ## VS162 - Restart between two collection inputs
 
 Studio and Player receive Left, R and a click (or click, R and Left) in a single timed update. A separate first-input control observes the round that restart erases. In Node, the exported player receives the three DOM events at the same simulated timestamp, with checks between events. At 5999 ms the first hit counts in the old round. At 6000 ms it is too late. In both cases the second hit belongs to a fresh 6000 ms round. A duplicate one millisecond later cannot score. Collecting the other target wins at the new 5999 ms mark and fails at 6000 ms. No runtime or format changes.
