@@ -349,6 +349,46 @@ fn collection_engine() -> Engine {
 
 #[test]
 #[cfg(windows)]
+fn windows_capture_loss() {
+    let mut engine = collection_engine();
+    let mut paused = false;
+    let press = vetorim_format::Point { x: 290, y: 350 };
+    let other = vetorim_format::Point { x: 700, y: 350 };
+    let click = [Input::Down(other), Input::Up];
+    for retry_ms in [0, 1] {
+        let mut step = 0;
+        vetorim_render::exercise_capture_loss(press, other, retry_ms, |inputs, ms| {
+            match step {
+                0 => assert_eq!(inputs, &[Input::Down(press)]),
+                1 => assert!(inputs.is_empty(), "Capture loss must not inject a release"),
+                2 | 3 => assert_eq!(inputs, &click),
+                _ => unreachable!(),
+            }
+            let frame = update(&mut engine, &mut paused, inputs, ms);
+            let state = &engine;
+            let won = step >= 2 && retry_ms == 0;
+            let expired = step >= 2 && retry_ms == 1;
+            assert!(!paused);
+            assert_eq!(state.elapsed_ms(), if expired { 6000 } else { 5999 });
+            assert_eq!(state.remaining_ms(), Some(u64::from(!expired)));
+            assert_eq!(state.timed_out(), expired);
+            assert_eq!(state.won(), won);
+            assert_eq!(state.score(), (1 + usize::from(won), 2));
+            assert!(state.active_position("peak1").is_none());
+            assert_eq!(state.active_position("peak3").is_none(), won);
+            step += 1;
+            frame
+        })
+        .unwrap();
+        assert_eq!(step, 4);
+        update(&mut engine, &mut paused, &[Input::Key(82)], 0);
+        assert_eq!(engine.score(), (0, 2));
+        assert_eq!(engine.remaining_ms(), Some(6000));
+    }
+}
+
+#[test]
+#[cfg(windows)]
 fn windows_interrupted_click() {
     let mut engine = collection_engine();
     let mut paused = false;

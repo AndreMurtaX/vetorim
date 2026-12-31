@@ -1320,7 +1320,36 @@ fn run_focus_frames(
     Ok(())
 }
 
+/// Drop native capture without posting a button-up, then send a fresh click.
+#[cfg(feature = "menu-test")]
+pub fn exercise_capture_loss(
+    first: Point,
+    next: Point,
+    retry_ms: u64,
+    mut update: impl FnMut(&[Input], u64) -> Frame,
+) -> Result<(), String> {
+    use WorkspaceStep::{Click, Press};
+    let steps = vec![
+        vec![Press(first)],
+        vec![],
+        vec![Click(next)],
+        vec![Click(next)],
+    ];
+    let mut deltas = [5999, 0, retry_ms, 1].into_iter();
+    window_loop(
+        "Vetorim capture check",
+        &[],
+        |inputs, _| update(inputs, deltas.next().unwrap()),
+        WindowMode::Capture(steps.into_iter()),
+        &mut None,
+    )?;
+    assert!(deltas.next().is_none());
+    Ok(())
+}
+
 enum WindowMode {
+    #[cfg(feature = "menu-test")]
+    Capture(std::vec::IntoIter<Vec<WorkspaceStep>>),
     #[cfg(feature = "menu-test")]
     Focus(std::vec::IntoIter<Vec<WorkspaceStep>>),
     #[cfg(feature = "menu-test")]
@@ -1569,7 +1598,18 @@ fn workspace_loop(
                 }
             }
             #[cfg(feature = "menu-test")]
-            let mut keys = if let WindowMode::Exercise(steps) | WindowMode::Focus(steps) = &mut mode
+            if let WindowMode::Capture(steps) = &mode {
+                assert_eq!(IsWindowVisible(hwnd), 0);
+                if steps.len() == 3 {
+                    assert_eq!(GetCapture(), hwnd);
+                    assert_ne!(ReleaseCapture(), 0);
+                }
+                assert!(GetCapture().is_null());
+            }
+            #[cfg(feature = "menu-test")]
+            let mut keys = if let WindowMode::Exercise(steps)
+            | WindowMode::Focus(steps)
+            | WindowMode::Capture(steps) = &mut mode
             {
                 let Some(batch) = steps.next() else {
                     assert_ne!(DestroyWindow(hwnd), 0);
@@ -2033,7 +2073,11 @@ fn workspace_loop(
             #[cfg(not(test))]
             let close = true;
             #[cfg(feature = "menu-test")]
-            let close = close && !matches!(mode, WindowMode::Exercise(_) | WindowMode::Focus(_));
+            let close = close
+                && !matches!(
+                    mode,
+                    WindowMode::Exercise(_) | WindowMode::Focus(_) | WindowMode::Capture(_)
+                );
             if smoke && close {
                 SendMessageW(hwnd, WM_SYSCOMMAND, SC_CLOSE as usize, 0);
             }

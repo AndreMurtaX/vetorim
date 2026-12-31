@@ -2,6 +2,10 @@
 
 Vetorim is a Rust environment for authoring 2D games and interactive vector animations. A creator should be able to distribute a project to a standalone player without including the editor or compiler.
 
+## VS168 - Capture loss without button release
+
+The Windows test loop checks that its hidden window owns mouse capture after pressing Peak 1 at 5999 ms. It calls ReleaseCapture without posting WM_LBUTTONUP, verifies capture is gone and checks that the application receives no input in that frame. A complete click on Peak 3 then wins immediately or times out one millisecond later. The exported canvas scores only on click, so the abandoned press scores nothing. Node also exercises the Mixer's lostpointercapture handler with unrelated and matching pointer IDs, a stale move and a new slider click. These checks distinguish capture loss from focus loss. Browser events are synthetic and do not establish physical pointer capture.
+
 ## VS167 - Focus loss during a mouse gesture
 
 The hidden Windows test window receives separate button messages with focus loss between them. Studio and Player collect Peak 1 on button down at 5999 ms. Releasing before or after focus returns neither reverses nor repeats the hit. A completed win stays frozen. Otherwise the last millisecond can expire while away. The exported canvas collects on click. In Node, down and up alone never score. A separately delivered click scores only before expiry. Consequently the same physical gesture can have different outcomes across hosts. These tests preserve that distinction without choosing a new input policy. Synthetic notifications cannot establish whether a real browser generates click after a focus change.

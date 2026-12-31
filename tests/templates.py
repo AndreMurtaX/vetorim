@@ -479,9 +479,33 @@ def check_combined_collection(work, cli, player, node, scene, script):
             click(700);
             check("late retry", false, score === 2 ? 5999 : 6000, score);
         }
+
+        if (x === 700 && !keyFirst) for (const retry of [0,1]) {
+            restart();
+            now += 5999;
+            sync();
+            const send = (type, x) => canvas.dispatchEvent(new MouseEvent(type, {
+                button:0, pointerId:7, clientX:x, clientY:350, buttons:type === "pointerdown" ? 1 : 0
+            }));
+            send("pointerdown", 290);
+            send("lostpointercapture", 290);
+            check("lost capture without click", false, 5999, 0);
+            now += retry;
+            send("pointerdown", 700);
+            send("pointerup", 700);
+            click(700);
+            const hit = retry === 0;
+            check("fresh click after capture loss", false, 5999 + retry, Number(hit));
+            if (collected.has("peak1") || collected.has("peak3") !== hit)
+                throw Error("Capture loss changed the next target");
+            now++;
+            click(290);
+            check("late click after capture loss", false, 6000, Number(hit));
+        }
     }
 }
 """)
+    print("2 capture loss cases passed in Node")
     print("16 interrupted mouse cases passed in Node")
     print("2 focus restart, 4 keyboard resume and 4 mouse resume cases passed in Node")
     print("8 paused restart cases passed in Node")
@@ -721,6 +745,21 @@ def check(work, browser=None, compare=False, binary_dir=ROOT / "target/debug", *
     assert execute(work, player, "--replay", release / "project.vplay", replay).strip() == "Replay passed: 19 assertions"
     held = """
 {
+    const send = (type,x,id=7) => canvas.dispatchEvent(new MouseEvent(type,{
+        button:0, pointerId:id, clientX:x, clientY:170
+    }));
+    send("pointerdown",450);
+    if (sliderDrag?.id !== 7 || counters.get("pace") !== 50) throw Error("Missing initial drag");
+    send("lostpointercapture",450,8);
+    if (sliderDrag?.id !== 7) throw Error("Foreign pointer stopped drag");
+    send("lostpointercapture",450);
+    send("pointermove",700);
+    if (sliderDrag !== null || counters.get("pace") !== 50) throw Error("Stale drag after capture loss");
+    send("pointerdown",700);
+    send("pointerup",700);
+    send("click",700);
+    if (sliderDrag !== null || counters.get("pace") !== 100) throw Error("Fresh slider click failed");
+    restart();
     const pointer = (type,x) => canvas.dispatchEvent(new MouseEvent(type,{button:0,clientX:x,clientY:170}));
     const lock = () => window.dispatchEvent(new KeyboardEvent("keydown",{key:"ArrowLeft",code:"ArrowLeft"}));
     pointer("pointerdown",450);

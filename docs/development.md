@@ -2,14 +2,14 @@
 
 Maintainer action - None required.  
 Desktop priority — Windows first, then native macOS, Debian and Ubuntu checks. Mobile deferred.  
-Current work - VS167 interrupted mouse checks passed locally. Hosted Safari limitation remains open.
-Next - Test a missed mouse release after capture loss and the next fresh click.
-Last approval - VS167 interrupted mouse gesture.
+Current work - VS168 capture loss checks passed locally. Hosted Safari limitation remains open.
+Next - Test capture transfer to another window during a native slider drag and verify recovery.
+Last approval - VS168 next click after capture loss.
 Workspace Studio — target/debug/vetorim-studio.exe. The portable VS66 copy predates VS68 and later language work.
 Latest approved Windows kit — target/VS138-bf39f62b6ea64e5297aee90592bc394d/START.md.  
-VS167 functional review - APPROVED. Integrity review - APPROVED.
+VS168 functional review - APPROVED. Integrity review - APPROVED.
 Latest workspace verification - All six checks passed, including 348 assertions from 23 retrieved workflows.  
-Public baseline - [8bb8940](https://github.com/AndreMurtaX/vetorim/commit/8bb89409a3401d056b78caca064284ec68a6ea8b) through VS166. Last fully green hosted baseline - c78a614.
+Public baseline - [f255cb8](https://github.com/AndreMurtaX/vetorim/commit/f255cb86c88ada61dd8a2d93411a63300ca187a1) through VS167. Last fully green hosted baseline - c78a614.
 
 ## Protocol
 
@@ -2288,3 +2288,11 @@ VS166 hosted follow-up - [Run 53030948775](https://github.com/AndreMurtaX/vetori
 Press Peak 1 at 5999 ms with zero or one prior point. Lose focus and release before or after focus returns, with zero or one millisecond elapsed. Check native down and up delivery, target identity, frozen victory, timeout and a subsequent click on Peak 3. In Node test both delivery and suppression of the canvas click. Keep all existing gates.
 
 Functional review APPROVED eight cases per Windows application and 16 Node cases. Integrity review APPROVED helper isolation and preservation of existing checks. After removing trailing whitespace flagged by rustfmt, Windows passed 20 named Studio and eight Player tests. Each workflow guard rejected its new test's omission. All six local checks passed, including 464 Rust tests with 14 ignored and 348 assertions across 23 retrieved examples. Native press and web click timing remain distinct. Physical focus switching, capture loss and browser click generation were not verified. No production changes or maintainer action required. See the [Actions history](https://github.com/AndreMurtaX/vetorim/actions/workflows/vs67.yml) for hosted results.
+
+VS167 hosted follow-up - [Run 53035121244](https://github.com/AndreMurtaX/vetorim/actions/runs/53035121244) passed Windows and Ubuntu. macOS Chrome passed and Safari reproduced the Starlock and Tidepost screenshot failures.
+
+## VS168 - Next click after mouse capture loss
+
+Require native capture before releasing it without a button-up event. Verify an empty input frame, then an intact new press and release on the other target before and at expiry. Preserve target identity, score, terminal outcomes and restart. In Node verify the next click and exercise the slider's pointer-specific capture cleanup. Preserve all previous gates.
+
+Functional review APPROVED native capture ownership, missing release, next click and slider recovery. Integrity review APPROVED isolation and preservation of existing checks. Windows passed 21 named Studio and nine Player tests. Each workflow guard rejected omission of its new test. The template suite passed, including two Node capture cases and the Mixer drag checks. All six local checks passed, including 466 Rust tests with 14 ignored and 348 assertions across 23 retrieved examples. Browser capture was simulated. Transfer to another native window was not tested. No production changes or maintainer action required. See the [Actions history](https://github.com/AndreMurtaX/vetorim/actions/workflows/vs67.yml) for hosted results.

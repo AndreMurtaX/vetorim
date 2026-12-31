@@ -24,7 +24,7 @@ jobs:
         shell: pwsh
         timeout-minutes: 12
         run: |
-          $result = cargo test --locked --offline --target x86_64-pc-windows-msvc -p vetorim-studio --bin vetorim-studio -- tests::windows_alignment_delivery tests::windows_alignment_guards tests::windows_alignment_transitions tests::windows_script_start_failure tests::windows_active_reload tests::windows_timed_reload tests::timed_reload_at_deadline tests::windows_long_reload tests::timed_and_numeric_previews tests::timed_completion_beyond_periodic_limit tests::timed_collection_beyond_periodic_limit tests::timed_combined_collection tests::timed_paused_collection tests::timed_interleaved_pause tests::timed_interleaved_restart tests::timed_paused_restart tests::windows_paused_focus_restart tests::windows_paused_focus_resume tests::windows_paused_focus_click tests::windows_interrupted_click --exact --include-ignored --test-threads=1 --color never
+          $result = cargo test --locked --offline --target x86_64-pc-windows-msvc -p vetorim-studio --bin vetorim-studio -- tests::windows_alignment_delivery tests::windows_alignment_guards tests::windows_alignment_transitions tests::windows_script_start_failure tests::windows_active_reload tests::windows_timed_reload tests::timed_reload_at_deadline tests::windows_long_reload tests::timed_and_numeric_previews tests::timed_completion_beyond_periodic_limit tests::timed_collection_beyond_periodic_limit tests::timed_combined_collection tests::timed_paused_collection tests::timed_interleaved_pause tests::timed_interleaved_restart tests::timed_paused_restart tests::windows_paused_focus_restart tests::windows_paused_focus_resume tests::windows_paused_focus_click tests::windows_interrupted_click tests::windows_capture_loss --exact --include-ignored --test-threads=1 --color never
           $exitCode = $LASTEXITCODE
           $result
           if ($exitCode -ne 0 -or
@@ -46,11 +46,12 @@ jobs:
               $result -cnotcontains 'test tests::windows_paused_focus_resume ... ok' -or
               $result -cnotcontains 'test tests::windows_paused_focus_click ... ok' -or
               $result -cnotcontains 'test tests::windows_interrupted_click ... ok' -or
+              $result -cnotcontains 'test tests::windows_capture_loss ... ok' -or
               $result -cnotcontains 'test tests::timed_paused_collection ... ok' -or
               $result -cnotcontains 'test tests::timed_and_numeric_previews ... ok') {
             throw 'A required Windows Studio test did not pass'
           }
-          $player = cargo test --locked --offline --target x86_64-pc-windows-msvc -p vetorim-player --bin vetorim-player -- timed_paused_collection timed_interleaved_pause timed_interleaved_restart timed_paused_restart windows_paused_focus_restart windows_paused_focus_resume windows_paused_focus_click windows_interrupted_click --exact --color never
+          $player = cargo test --locked --offline --target x86_64-pc-windows-msvc -p vetorim-player --bin vetorim-player -- timed_paused_collection timed_interleaved_pause timed_interleaved_restart timed_paused_restart windows_paused_focus_restart windows_paused_focus_resume windows_paused_focus_click windows_interrupted_click windows_capture_loss --exact --color never
           $exitCode = $LASTEXITCODE
           $player
           if ($exitCode -ne 0 -or
@@ -61,6 +62,7 @@ jobs:
               $player -cnotcontains 'test windows_paused_focus_resume ... ok' -or
               $player -cnotcontains 'test windows_paused_focus_click ... ok' -or
               $player -cnotcontains 'test windows_interrupted_click ... ok' -or
+              $player -cnotcontains 'test windows_capture_loss ... ok' -or
               $player -cnotcontains 'test timed_paused_collection ... ok') {
             throw 'A required Windows Player test did not pass'
           }
