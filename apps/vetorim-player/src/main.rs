@@ -349,6 +349,70 @@ fn collection_engine() -> Engine {
 
 #[test]
 #[cfg(windows)]
+fn windows_paused_focus_resume() {
+    let mut engine = collection_engine();
+    let mut paused = false;
+    let left = Input::Arrow("left".parse().unwrap());
+    let click = [
+        Input::Down(vetorim_format::Point { x: 700, y: 350 }),
+        Input::Up,
+    ];
+    for partial in [false, true] {
+        for retry_ms in [0, 1] {
+            if partial {
+                update(&mut engine, &mut paused, &click, 0);
+            }
+            let toggle = Some(Input::Key(32));
+            let mut expected = [
+                toggle,
+                None,
+                None,
+                None,
+                Some(left),
+                toggle,
+                Some(left),
+                Some(left),
+            ]
+            .into_iter()
+            .enumerate();
+            vetorim_render::exercise_focus_resume(32, retry_ms, |inputs, ms| {
+                let (step, event) = expected.next().unwrap();
+                assert_eq!(inputs, event.as_slice());
+                let frame = update(&mut engine, &mut paused, inputs, ms);
+                let state = &engine;
+                let collected = step >= 6 && retry_ms == 0;
+                let won = partial && collected;
+                let expired = !won && (step == 7 || (step == 6 && retry_ms == 1));
+                assert_eq!(paused, step < 5);
+                assert_eq!(state.elapsed_ms(), if expired { 6000 } else { 5999 });
+                assert_eq!(state.remaining_ms(), Some(u64::from(!expired)));
+                assert_eq!(state.timed_out(), expired);
+                assert_eq!(state.won(), won);
+                assert_eq!(
+                    state.score(),
+                    (usize::from(partial) + usize::from(collected), 2),
+                    "step={step}, partial={partial}, retry_ms={retry_ms}"
+                );
+                assert_eq!(state.active_position("peak1").is_none(), collected);
+                assert_eq!(state.active_position("peak3").is_none(), partial);
+
+                frame
+            })
+            .unwrap();
+            assert!(expected.next().is_none());
+            update(&mut engine, &mut paused, &click, 1);
+            assert_eq!(engine.won(), partial && retry_ms == 0);
+            assert_eq!(
+                engine.score(),
+                (usize::from(partial) + usize::from(retry_ms == 0), 2)
+            );
+            update(&mut engine, &mut paused, &[Input::Key(82)], 0);
+        }
+    }
+}
+
+#[test]
+#[cfg(windows)]
 fn windows_paused_focus_restart() {
     let mut engine = collection_engine();
     let mut paused = false;

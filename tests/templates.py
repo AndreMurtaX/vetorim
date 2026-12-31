@@ -390,7 +390,7 @@ def check_combined_collection(work, cli, player, node, scene, script):
             check("fresh win", false, 1, 2);
         }
 
-        if (x === 700 && !keyFirst) for (const partial of [false,true]) {
+        if (x === 700 && !keyFirst) for (const partial of [false,true]) for (const retry of [null,0,1]) {
             restart();
             if (partial) click(700);
             now += 5999;
@@ -409,6 +409,26 @@ def check_combined_collection(work, cli, player, node, scene, script):
             }
             if (events.join(",") !== "blur,focus") throw Error("Missing focus transition");
             now += 9000;
+            if (retry !== null) {
+                pauseButton.click();
+                check("bare resume after focus", false, 5999, Number(partial));
+                if (collected.has("peak3") !== partial) throw Error("Resume changed target");
+                const hit = retry === 0;
+                const win = partial && hit;
+                const score = Number(partial) + Number(hit);
+                now += retry;
+                key();
+                check("retry after focus", false, 5999 + retry, score);
+                if (collected.has("peak1") !== hit || collected.has("peak3") !== partial)
+                    throw Error("Wrong target on focus retry");
+                now++;
+                key();
+                check("repeated key after focus", false, win ? 5999 : 6000, score);
+                now++;
+                click(700);
+                check("terminal click after focus", false, win ? 5999 : 6000, score);
+                continue;
+            }
             reset();
             check("restart after focus", false, 0, 0);
             now++;
@@ -423,7 +443,7 @@ def check_combined_collection(work, cli, player, node, scene, script):
     }
 }
 """)
-    print("2 paused focus cycles passed in Node")
+    print("2 focus restart and 4 focus resume cases passed in Node")
     print("8 paused restart cases passed in Node")
     print("Paused collection, 12 interleaved pause cases and 16 interleaved restart cases passed in Node")
 

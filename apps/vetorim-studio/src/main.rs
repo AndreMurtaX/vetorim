@@ -6509,6 +6509,76 @@ mod tests {
 
     #[test]
     #[cfg(windows)]
+    fn windows_paused_focus_resume() {
+        let dir = ScratchController(capture_dir());
+        let mut studio = combined_preview(&dir);
+        let left = Input::Arrow("left".parse().unwrap());
+        let click = [
+            Input::Down(vetorim_format::Point { x: 700, y: 350 }),
+            Input::Up,
+        ];
+        for partial in [false, true] {
+            for retry_ms in [0, 1] {
+                if partial {
+                    studio.update(&click, 0);
+                }
+                let toggle = Some(Input::Key(70));
+                let mut expected = [
+                    toggle,
+                    None,
+                    None,
+                    None,
+                    Some(left),
+                    toggle,
+                    Some(left),
+                    Some(left),
+                ]
+                .into_iter()
+                .enumerate();
+                vetorim_render::exercise_focus_resume(70, retry_ms, |inputs, ms| {
+                    let (step, event) = expected.next().unwrap();
+                    assert_eq!(inputs, event.as_slice());
+                    let frame = studio.update(inputs, ms);
+                    let state = &studio.engine;
+                    let collected = step >= 6 && retry_ms == 0;
+                    let won = partial && collected;
+                    let expired = !won && (step == 7 || (step == 6 && retry_ms == 1));
+                    assert_eq!(studio.paused, step < 5);
+                    assert_eq!(state.elapsed_ms(), if expired { 6000 } else { 5999 });
+                    assert_eq!(state.remaining_ms(), Some(u64::from(!expired)));
+                    assert_eq!(state.timed_out(), expired);
+                    assert_eq!(state.won(), won);
+                    assert_eq!(
+                        state.score(),
+                        (usize::from(partial) + usize::from(collected), 2),
+                        "step={step}, partial={partial}, retry_ms={retry_ms}"
+                    );
+                    assert_eq!(state.active_position("peak1").is_none(), collected);
+                    assert_eq!(state.active_position("peak3").is_none(), partial);
+                    for (name, value) in [("ticks", 5), ("changes", 1), ("seen", 0)] {
+                        assert!(
+                            state
+                                .script_fields()
+                                .any(|f| f == (name, vetorim_engine::ScriptValue::Int(value)))
+                        );
+                    }
+                    frame
+                })
+                .unwrap();
+                assert!(expected.next().is_none());
+                studio.update(&click, 1);
+                assert_eq!(studio.engine.won(), partial && retry_ms == 0);
+                assert_eq!(
+                    studio.engine.score(),
+                    (usize::from(partial) + usize::from(retry_ms == 0), 2)
+                );
+                studio.update(&[Input::Key(82)], 0);
+            }
+        }
+    }
+
+    #[test]
+    #[cfg(windows)]
     fn windows_paused_focus_restart() {
         let dir = ScratchController(capture_dir());
         let mut studio = combined_preview(&dir);

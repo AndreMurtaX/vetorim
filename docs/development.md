@@ -2,14 +2,14 @@
 
 Maintainer action - None required.  
 Desktop priority — Windows first, then native macOS, Debian and Ubuntu checks. Mobile deferred.  
-Current work - VS164 paused focus checks passed locally. Hosted Safari limitation remains open.
-Next - Test focus loss between pause and resume, then retry at the last millisecond and at expiry.
-Last approval - VS164 focus loss during pause.
+Current work - VS165 focus resume checks passed locally. Hosted Safari limitation remains open.
+Next - Test pointer collection immediately after focus return and resume, including a click at expiry.
+Last approval - VS165 resume after focus loss.
 Workspace Studio — target/debug/vetorim-studio.exe. The portable VS66 copy predates VS68 and later language work.
 Latest approved Windows kit — target/VS138-bf39f62b6ea64e5297aee90592bc394d/START.md.  
-VS164 functional review - APPROVED. Integrity review - APPROVED.
+VS165 functional review - APPROVED. Integrity review - APPROVED.
 Latest workspace verification - All six checks passed, including 348 assertions from 23 retrieved workflows.  
-Public baseline - [19b087d](https://github.com/AndreMurtaX/vetorim/commit/19b087d14904a9f042a6296ab35443e7dcd808a7) through VS163. Last fully green hosted baseline - c78a614.
+Public baseline - [e4cc369](https://github.com/AndreMurtaX/vetorim/commit/e4cc3697581f5049bfe053985c476e096db001b5) through VS164. Last fully green hosted baseline - c78a614.
 
 ## Protocol
 
@@ -2264,3 +2264,11 @@ VS163 hosted follow-up - [Run 53007910364](https://github.com/AndreMurtaX/vetori
 Pause at 5999 ms with zero or one point. Deliver focus loss, an eight-second idle interval and focus return. Require the original score, target identity and last millisecond to survive. Suppress Left before restart, verify an empty running round after restart and an idle tick, then win with fresh keyboard and mouse input. Preserve all existing checks.
 
 Functional review APPROVED delivery, frozen timing, restart and fresh input. Integrity review APPROVED hidden window isolation, test-only dependencies and preservation of all prior gates. Windows passed 17 named Studio and five Player tests. Each new test failed its guard when independently omitted. Node passed both focus cases. All six local checks passed, including 458 Rust tests with 14 ignored and 348 assertions across 23 retrieved examples. Synthetic focus notifications do not verify physical window switching or native macOS and Linux focus handling. No maintainer action required. See the [Actions history](https://github.com/AndreMurtaX/vetorim/actions/workflows/vs67.yml) for hosted results.
+
+VS164 hosted follow-up - [Run 53023280146](https://github.com/AndreMurtaX/vetorim/actions/runs/53023280146) passed Windows and Ubuntu. macOS Chrome passed and Safari reproduced the Starlock and Tidepost screenshot failures.
+
+## VS165 - Resume after focus loss with one millisecond left
+
+Preserve zero or one point through focus loss, return, a blocked key and bare resume. Retry immediately or one live millisecond later. Verify target identity, remaining time, victory or timeout and the score after repeated input. Preserve restart coverage and the existing workflow guards.
+
+Functional review APPROVED the four cases per path, including blocked input, bare resume, victory and timeout. Integrity review APPROVED isolation and preservation of restart tests and workflow gates. Windows passed 18 named Studio and six Player tests. Each new test failed its guard when independently omitted. Node passed four resume and two restart cases. All six local checks passed, including 460 Rust tests with 14 ignored and 348 assertions across 23 retrieved examples. Timing and focus notifications were simulated. No production change or maintainer action required. See the [Actions history](https://github.com/AndreMurtaX/vetorim/actions/workflows/vs67.yml) for hosted results.

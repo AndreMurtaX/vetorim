@@ -1192,6 +1192,25 @@ unsafe fn exercise_step(
 #[cfg(feature = "menu-test")]
 pub fn exercise_focus_cycle(
     pause: usize,
+    update: impl FnMut(&[Input], u64) -> Frame,
+) -> Result<(), String> {
+    focus_cycle(pause, None, update)
+}
+
+/// Resume after focus returns and deliver Left after the requested live interval.
+#[cfg(feature = "menu-test")]
+pub fn exercise_focus_resume(
+    pause: usize,
+    retry_ms: u64,
+    update: impl FnMut(&[Input], u64) -> Frame,
+) -> Result<(), String> {
+    focus_cycle(pause, Some(retry_ms), update)
+}
+
+#[cfg(feature = "menu-test")]
+fn focus_cycle(
+    pause: usize,
+    resume_delay: Option<u64>,
     mut update: impl FnMut(&[Input], u64) -> Frame,
 ) -> Result<(), String> {
     let key = |code| {
@@ -1201,14 +1220,19 @@ pub fn exercise_focus_cycle(
             shift: false,
         }]
     };
+    // Keep eight frames so the focus messages stay on frames two and four.
+    let (transport, next, delay, last) = match resume_delay {
+        Some(ms) => (key(pause), key(37), ms, 1),
+        None => (key(82), vec![], 1, 0),
+    };
     let steps = vec![
         key(pause),
         vec![],
         vec![],
         vec![],
         key(37),
-        key(82),
-        vec![],
+        transport,
+        next,
         key(37),
     ];
     let mut frames = [
@@ -1218,8 +1242,8 @@ pub fn exercise_focus_cycle(
         (1000, WM_SETFOCUS),
         (1000, 0),
         (9000, 0),
-        (1, 0),
-        (0, 0),
+        (delay, 0),
+        (last, 0),
     ]
     .into_iter();
     FOCUS_MESSAGE.set(0);

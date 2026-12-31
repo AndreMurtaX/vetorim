@@ -2,6 +2,10 @@
 
 Vetorim is a Rust environment for authoring 2D games and interactive vector animations. A creator should be able to distribute a project to a standalone player without including the editor or compiler.
 
+## VS165 - Collection after focus returns and playback resumes
+
+The hidden Windows focus test now supports both restart and resume. Studio and Player pause at 5999 ms with zero or one point, receive focus loss and return, and ignore Left while paused. A separate resume frame must preserve the last millisecond without replaying Left. A new Left at 5999 ms scores and can win. At 6000 ms timeout takes precedence. A further key and click cannot change the terminal score. Node uses equivalent synthetic window events and a controlled clock. These tests do not measure physical foreground switching or native focus handling outside Windows.
+
 ## VS164 - Focus notifications during a final-millisecond pause
 
 The Windows menu-test feature drives a hidden window through the existing message loop. It sends WM_KILLFOCUS and WM_SETFOCUS synchronously on separate frames and checks delivery in the window procedure. Synthetic keys reach Studio and Player through the regular key mapping. Test deltas replace wall time. Node dispatches blur and focus on the exported player's simulated window. Both paths check that focus changes preserve pause, a suppressed Left does not score, and restart clears the old round. These checks do not switch foreground applications or establish native focus behavior on other platforms. No release input or replay interface changes.
