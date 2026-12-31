@@ -2,6 +2,10 @@
 
 Vetorim is a Rust environment for authoring 2D games and interactive vector animations. A creator should be able to distribute a project to a standalone player without including the editor or compiler.
 
+## VS170 - Switching sliders after capture transfer
+
+The Windows test helper can start the recovery drag on a different track. Both Mixer directions run with a missing or delayed release before the next press. The first slider stays at 50 percent while the second starts at 70 percent and reaches 100 percent as the pointer crosses the original track. A final click returns the first slider to zero without moving the second. Player checks both thumb positions. Studio and the Node export also check the pace and glow counters. Windows uses two hidden windows on one thread. Node simulates capture loss and reuses the pointer ID. No runtime or format changes.
+
 ## VS169 - Windows slider capture transfer
 
 The Windows thread queue can contain mouse messages for several windows. The stage now dispatches another window's mouse messages directly to that window. It forwards a held left-button move as a drag only while it owns capture. A late button-up can end the local gesture but must never release the new owner's capture. This preserves existing input and scene formats. A fresh press initializes the next slider interaction even when no release arrives.

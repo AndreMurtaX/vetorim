@@ -349,12 +349,80 @@ fn collection_engine() -> Engine {
 
 #[test]
 #[cfg(windows)]
-fn windows_slider_transfer() {
-    let data = br##"{"version":1,"background":"#FFFFFF","sliders":[["speed","speedKnob"]],"objects":[
+fn windows_slider_switch() {
+    let speed = ("speedKnob", "pace", 170);
+    let light = ("lightKnob", "glow", 305);
+    for (first, second) in [(speed, light), (light, speed)] {
+        for late_release in [false, true] {
+            let mut engine = slider_engine();
+            let mut paused = false;
+            let mut expected = [
+                (20, 0),
+                (50, 0),
+                (50, 0),
+                (50, 0),
+                (50, 0),
+                (50, 70),
+                (50, 100),
+                (50, 100),
+                (0, 100),
+            ]
+            .into_iter()
+            .enumerate();
+            vetorim_render::exercise_slider_tracks(late_release, first.2, second.2, |inputs| {
+                let (step, (a, b)) = expected.next().unwrap();
+                match step {
+                    2 | 4 => assert!(inputs.is_empty()),
+                    3 if !late_release => assert!(inputs.is_empty()),
+                    3 | 7 => assert_eq!(inputs, &[Input::Up]),
+                    5 => assert_eq!(
+                        inputs,
+                        &[Input::Down(vetorim_format::Point {
+                            x: 550,
+                            y: second.2
+                        })]
+                    ),
+                    6 => assert_eq!(
+                        inputs,
+                        &[Input::Drag(vetorim_format::Point { x: 700, y: first.2 })]
+                    ),
+                    _ => {}
+                }
+                let frame = update(&mut engine, &mut paused, inputs, 0);
+                let state = &engine;
+                for ((thumb, _, y), value) in [(first, a), (second, b)] {
+                    assert_eq!(
+                        state.active_position(thumb),
+                        Some(vetorim_format::Point {
+                            x: 180 + 5 * value,
+                            y: y - 20
+                        }),
+                        "{thumb} at step {step}, late release={late_release}"
+                    );
+                }
+                frame
+            })
+            .unwrap();
+            assert!(expected.next().is_none());
+        }
+    }
+}
+
+#[cfg(all(test, windows))]
+fn slider_engine() -> Engine {
+    let data = br##"{"version":1,"background":"#FFFFFF","sliders":[["speed","speedKnob"],["light","lightKnob"]],"objects":[
  {"id":"speed","shape":"rect","pos":{"x":180,"y":150},"size":{"x":540,"y":40},"color":"#295066","code":{"op":"togglevisible","target":"lamp"}},
  {"id":"speedKnob","parent":"speed","shape":"ellipse","pos":{"x":0,"y":0},"size":{"x":40,"y":40},"color":"#66D9C2"},
+ {"id":"light","shape":"rect","pos":{"x":180,"y":285},"size":{"x":540,"y":40},"color":"#295066","code":{"op":"togglevisible","target":"lamp"}},
+ {"id":"lightKnob","parent":"light","shape":"ellipse","pos":{"x":0,"y":0},"size":{"x":40,"y":40},"color":"#F4A261"},
  {"id":"lamp","shape":"rect","pos":{"x":50,"y":50},"size":{"x":20,"y":20},"color":"#000000"}]}"##;
-    let mut engine = Engine::new(Scene::parse(data).unwrap()).unwrap();
+    Engine::new(Scene::parse(data).unwrap()).unwrap()
+}
+
+#[test]
+#[cfg(windows)]
+fn windows_slider_transfer() {
+    let mut engine = slider_engine();
     let mut paused = false;
     for late_release in [false, true] {
         let mut positions = [280, 430, 430, 430, 430, 530, 680, 680, 180]

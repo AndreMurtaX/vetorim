@@ -2,14 +2,14 @@
 
 Maintainer action - None required.  
 Desktop priority — Windows first, then native macOS, Debian and Ubuntu checks. Mobile deferred.  
-Current work - VS169 slider transfer fix passed locally. Hosted Safari limitation remains open.
-Next - Test a native slider drag that starts on a different control after capture transfer.
-Last approval - VS169 native slider transfer and recovery.
+Current work - VS170 slider switch checks passed locally. Hosted Safari limitation remains open.
+Next - Test a second capture transfer during the recovery drag and verify both sliders remain independent.
+Last approval - VS170 recovery on a different slider.
 Workspace Studio — target/debug/vetorim-studio.exe. The portable VS66 copy predates VS68 and later language work.
 Latest approved Windows kit — target/VS138-bf39f62b6ea64e5297aee90592bc394d/START.md.  
-VS169 functional review - APPROVED. Integrity review - APPROVED.
+VS170 functional review - APPROVED. Integrity review - APPROVED.
 Latest workspace verification - All six checks passed, including 348 assertions from 23 retrieved workflows.  
-Public baseline - [9a74837](https://github.com/AndreMurtaX/vetorim/commit/9a7483719979c0010581ce711f4b106a74ab10d9) through VS168. Last fully green hosted baseline - c78a614.
+Public baseline - [d027571](https://github.com/AndreMurtaX/vetorim/commit/d02757167d6b7010a8f23d339ed2cba7b38567cd) through VS169. Last fully green hosted baseline - c78a614.
 
 ## Protocol
 
@@ -2304,3 +2304,11 @@ VS168 hosted follow-up - [Run 53038612517](https://github.com/AndreMurtaX/vetori
 Transfer capture during a native slider drag. Verify the second window owns capture, peer input stays isolated, stale moves leave the thumb and value unchanged and a late release cannot revoke peer capture. Test recovery with and without that release. Require a fresh drag, normal release and subsequent click in both Studio and Player.
 
 Studio reproduced a stale move taking the slider from 50 to 100 percent. The Player fixture initially used a motion operation on a static lamp. Changing it to toggle visibility fixed parsing. After filtering unowned drags, both applications still released the peer's capture on a delayed button-up. The Windows loop now checks ownership before release and routes peer mouse messages to their own window. Functional review APPROVED recovery in both release cases. Integrity review APPROVED isolation and prior guards. All 22 named Studio and ten Player checks passed on Windows. Each guard rejected its new test's omission. All six local checks passed, including 468 Rust tests with 14 ignored and 348 assertions across 23 retrieved examples. Two hidden windows shared one thread. Physical and cross-process transfers remain unverified. No maintainer action required. See the [Actions history](https://github.com/AndreMurtaX/vetorim/actions/workflows/vs67.yml) for hosted results.
+
+VS169 hosted follow-up - [Run 53043404928](https://github.com/AndreMurtaX/vetorim/actions/runs/53043404928) passed Windows and Ubuntu. macOS Chrome passed and Safari reproduced the Starlock and Tidepost screenshot failures.
+
+## VS170 - Recover on a different slider
+
+Test speed to light and light to speed after capture transfer, with and without a late release. Require isolation during stale movement, correct ownership while crossing the first track, normal release and independent reuse of the original slider. Preserve the previous same-track checks and all workflow guards.
+
+Functional review APPROVED both directions, missing and delayed release before a new press, and independent reuse. Integrity review APPROVED test isolation and preservation of same-track coverage. All 23 named Studio and eleven Player checks passed on Windows. Independently omitting either new test failed its guard. The full template suite passed, including four Node recovery cases. All six local checks passed, including 470 Rust tests with 14 ignored and 348 assertions across 23 retrieved examples. Physical input, cross-process transfers and delayed releases after the new press remain unverified. No production changes or maintainer action required. See the [Actions history](https://github.com/AndreMurtaX/vetorim/actions/workflows/vs67.yml) for hosted results.

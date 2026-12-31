@@ -1356,6 +1356,17 @@ pub fn exercise_capture_loss(
 #[cfg(feature = "menu-test")]
 pub fn exercise_slider_transfer(
     late_release: bool,
+    update: impl FnMut(&[Input]) -> Frame,
+) -> Result<(), String> {
+    exercise_slider_tracks(late_release, 170, 170, update)
+}
+
+/// Start a new drag on the second track and move back over the original track.
+#[cfg(feature = "menu-test")]
+pub fn exercise_slider_tracks(
+    late_release: bool,
+    first_y: i32,
+    second_y: i32,
     mut update: impl FnMut(&[Input]) -> Frame,
 ) -> Result<(), String> {
     use WorkspaceStep::{Click, HeldMove, Press, Release};
@@ -1389,7 +1400,7 @@ pub fn exercise_slider_transfer(
         return Err(std::io::Error::last_os_error().to_string());
     }
     let peer = Peer(hwnd);
-    let p = |x| Point { x, y: 170 };
+    let p = |x| Point { x, y: first_y };
     let steps = vec![
         vec![Press(p(300))],
         vec![HeldMove(p(450))],
@@ -1400,7 +1411,10 @@ pub fn exercise_slider_transfer(
             vec![]
         },
         vec![HeldMove(p(600))],
-        vec![Press(p(550))],
+        vec![Press(Point {
+            x: 550,
+            y: second_y,
+        })],
         vec![HeldMove(p(700))],
         vec![Release(p(700))],
         vec![Click(p(200))],

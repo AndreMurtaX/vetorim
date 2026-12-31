@@ -745,8 +745,8 @@ def check(work, browser=None, compare=False, binary_dir=ROOT / "target/debug", *
     assert execute(work, player, "--replay", release / "project.vplay", replay).strip() == "Replay passed: 19 assertions"
     held = """
 {
-    const send = (type,x,id=7) => canvas.dispatchEvent(new MouseEvent(type,{
-        button:0, pointerId:id, clientX:x, clientY:170
+    const send = (type,x,id=7,y=170) => canvas.dispatchEvent(new MouseEvent(type,{
+        button:0, pointerId:id, clientX:x, clientY:y
     }));
     send("pointerdown",450);
     if (sliderDrag?.id !== 7 || counters.get("pace") !== 50) throw Error("Missing initial drag");
@@ -759,6 +759,36 @@ def check(work, browser=None, compare=False, binary_dir=ROOT / "target/debug", *
     send("pointerup",700);
     send("click",700);
     if (sliderDrag !== null || counters.get("pace") !== 100) throw Error("Fresh slider click failed");
+    const speed = ["speedKnob","pace",170], light = ["lightKnob","glow",305];
+    for (const [first,second] of [[speed,light],[light,speed]]) for (const late of [false,true]) {
+        restart();
+        const checkTracks = (a,b) => {
+            for (const [[thumb,field,y],value] of [[first,a],[second,b]]) {
+                const pose = byId.get(thumb).world;
+                if (pose.x !== 180 + 5*value || pose.y !== y-20 || counters.get(field) !== value)
+                    throw Error("Wrong slider state for " + field + " expected " + value);
+            }
+        };
+        send("pointerdown",300,7,first[2]);
+        send("pointermove",450,7,first[2]);
+        checkTracks(50,0);
+        send("lostpointercapture",450,7,first[2]);
+        send("pointermove",700,7,first[2]);
+        if (late) send("pointerup",700,7,first[2]);
+        checkTracks(50,0);
+        send("pointerdown",550,7,second[2]);
+        checkTracks(50,70);
+        send("pointermove",700,7,first[2]);
+        checkTracks(50,100);
+        send("pointerup",700,7,first[2]);
+        send("click",700,7,first[2]);
+        if (sliderDrag !== null) throw Error("Second slider still dragging");
+        checkTracks(50,100);
+        send("pointerdown",200,7,first[2]);
+        send("pointerup",200,7,first[2]);
+        send("click",200,7,first[2]);
+        checkTracks(0,100);
+    }
     restart();
     const pointer = (type,x) => canvas.dispatchEvent(new MouseEvent(type,{button:0,clientX:x,clientY:170}));
     const lock = () => window.dispatchEvent(new KeyboardEvent("keydown",{key:"ArrowLeft",code:"ArrowLeft"}));
@@ -775,6 +805,7 @@ def check(work, browser=None, compare=False, binary_dir=ROOT / "target/debug", *
     web.check_node(Path(node), release / "Web", web.replay_rows(replay.read_text()), 19, override=held)
     samples = drawing.with_name("mixer-pixels.replay")
     web.check_node(Path(node), release / "Web", web.replay_rows(samples.read_text()), 10, pixels=True)
+    print("Four cross-slider recovery cases passed in Node")
     print("Mixer sliders passed 19 behavior and 10 simulated pixel assertions")
     drawing = ROOT / "examples/manifest.json"
     controller = drawing.with_suffix(".vts")

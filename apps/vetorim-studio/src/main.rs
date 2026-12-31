@@ -6509,7 +6509,72 @@ mod tests {
 
     #[test]
     #[cfg(windows)]
-    fn windows_slider_transfer() {
+    fn windows_slider_switch() {
+        let speed = ("speedKnob", "pace", 170);
+        let light = ("lightKnob", "glow", 305);
+        for (first, second) in [(speed, light), (light, speed)] {
+            for late_release in [false, true] {
+                let mut studio = mixer_preview();
+                let mut expected = [
+                    (20, 0),
+                    (50, 0),
+                    (50, 0),
+                    (50, 0),
+                    (50, 0),
+                    (50, 70),
+                    (50, 100),
+                    (50, 100),
+                    (0, 100),
+                ]
+                .into_iter()
+                .enumerate();
+                vetorim_render::exercise_slider_tracks(late_release, first.2, second.2, |inputs| {
+                    let (step, (a, b)) = expected.next().unwrap();
+                    match step {
+                        2 | 4 => assert!(inputs.is_empty()),
+                        3 if !late_release => assert!(inputs.is_empty()),
+                        3 | 7 => assert_eq!(inputs, &[Input::Up]),
+                        5 => assert_eq!(
+                            inputs,
+                            &[Input::Down(vetorim_format::Point {
+                                x: 550,
+                                y: second.2
+                            })]
+                        ),
+                        6 => assert_eq!(
+                            inputs,
+                            &[Input::Drag(vetorim_format::Point { x: 700, y: first.2 })]
+                        ),
+                        _ => {}
+                    }
+                    let frame = studio.update(inputs, 0);
+                    let state = &studio.engine;
+                    for ((thumb, field, y), value) in [(first, a), (second, b)] {
+                        assert_eq!(
+                            state.active_position(thumb),
+                            Some(vetorim_format::Point {
+                                x: 180 + 5 * value,
+                                y: y - 20
+                            }),
+                            "{thumb} at step {step}, late release={late_release}"
+                        );
+                        assert!(
+                            state
+                                .script_fields()
+                                .any(|f| f == (field, vetorim_engine::ScriptValue::Int(value))),
+                            "{field} at step {step}"
+                        );
+                    }
+                    frame
+                })
+                .unwrap();
+                assert!(expected.next().is_none());
+            }
+        }
+    }
+
+    #[cfg(all(test, windows))]
+    fn mixer_preview() -> Studio {
         let scene = Scene::parse(include_bytes!("../../../examples/mixer.json")).unwrap();
         let mut studio = Studio::new(scene)
             .unwrap()
@@ -6520,6 +6585,13 @@ mod tests {
             .unwrap();
         studio.update(&[Input::Key(32)], 0);
         assert!(studio.preview);
+        studio
+    }
+
+    #[test]
+    #[cfg(windows)]
+    fn windows_slider_transfer() {
+        let mut studio = mixer_preview();
         for late_release in [false, true] {
             let mut positions = [280, 430, 430, 430, 430, 530, 680, 680, 180]
                 .into_iter()
