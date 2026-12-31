@@ -415,8 +415,15 @@ fn dialog_channels() {
     assert_eq!(pick_with(0, |_| Ok(false)).unwrap(), None);
     assert!(pick_with(0, |_| Err("test".into())).is_err());
 }
+#[cfg(feature = "menu-test")]
+thread_local! {static FOCUS_MESSAGE:std::cell::Cell<u32>=const {std::cell::Cell::new(0)};}
+
 unsafe extern "system" fn window(hwnd: HWND, msg: u32, w: WPARAM, l: LPARAM) -> LRESULT {
     unsafe {
+        #[cfg(feature = "menu-test")]
+        if matches!(msg, WM_KILLFOCUS | WM_SETFOCUS) {
+            FOCUS_MESSAGE.set(msg);
+        }
         // Native menu selection can arrive synchronously inside DispatchMessageW.
         if msg == WM_COMMAND && l == 0 && w <= u16::MAX as usize {
             PostMessageW(hwnd, MENU_EVENT, w, 0);
@@ -1180,7 +1187,60 @@ unsafe fn exercise_step(
     }
 }
 
+/// Send focus notifications to an isolated hidden window without activating it.
+/// Each notification occupies a separate frame, with an idle frame while away.
+#[cfg(feature = "menu-test")]
+pub fn exercise_focus_cycle(
+    pause: usize,
+    mut update: impl FnMut(&[Input], u64) -> Frame,
+) -> Result<(), String> {
+    let key = |code| {
+        vec![WorkspaceStep::Key {
+            code,
+            ctrl: false,
+            shift: false,
+        }]
+    };
+    let steps = vec![
+        key(pause),
+        vec![],
+        vec![],
+        vec![],
+        key(37),
+        key(82),
+        vec![],
+        key(37),
+    ];
+    let mut frames = [
+        (5999, 0),
+        (1000, WM_KILLFOCUS),
+        (8000, 0),
+        (1000, WM_SETFOCUS),
+        (1000, 0),
+        (9000, 0),
+        (1, 0),
+        (0, 0),
+    ]
+    .into_iter();
+    FOCUS_MESSAGE.set(0);
+    window_loop(
+        "Vetorim focus check",
+        &[],
+        |inputs, _| {
+            let (ms, expected) = frames.next().unwrap();
+            assert_eq!(FOCUS_MESSAGE.replace(0), expected);
+            update(inputs, ms)
+        },
+        WindowMode::Focus(steps.into_iter()),
+        &mut None,
+    )?;
+    assert!(frames.next().is_none());
+    Ok(())
+}
+
 enum WindowMode {
+    #[cfg(feature = "menu-test")]
+    Focus(std::vec::IntoIter<Vec<WorkspaceStep>>),
     #[cfg(feature = "menu-test")]
     Exercise(std::vec::IntoIter<Vec<WorkspaceStep>>),
     Visible,
@@ -1414,7 +1474,21 @@ fn workspace_loop(
         let mut secondary_release = None;
         'frames: loop {
             #[cfg(feature = "menu-test")]
-            let mut keys = if let WindowMode::Exercise(steps) = &mut mode {
+            if let WindowMode::Focus(steps) = &mode {
+                assert_eq!(IsWindowVisible(hwnd), 0);
+                match steps.len() {
+                    7 => {
+                        SendMessageW(hwnd, WM_KILLFOCUS, 0, 0);
+                    }
+                    5 => {
+                        SendMessageW(hwnd, WM_SETFOCUS, 0, 0);
+                    }
+                    _ => {}
+                }
+            }
+            #[cfg(feature = "menu-test")]
+            let mut keys = if let WindowMode::Exercise(steps) | WindowMode::Focus(steps) = &mut mode
+            {
                 let Some(batch) = steps.next() else {
                     assert_ne!(DestroyWindow(hwnd), 0);
                     let mut quit = MSG::default();
@@ -1877,7 +1951,7 @@ fn workspace_loop(
             #[cfg(not(test))]
             let close = true;
             #[cfg(feature = "menu-test")]
-            let close = close && !matches!(mode, WindowMode::Exercise(_));
+            let close = close && !matches!(mode, WindowMode::Exercise(_) | WindowMode::Focus(_));
             if smoke && close {
                 SendMessageW(hwnd, WM_SYSCOMMAND, SC_CLOSE as usize, 0);
             }

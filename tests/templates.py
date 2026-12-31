@@ -389,9 +389,41 @@ def check_combined_collection(work, cli, player, node, scene, script):
             first();
             check("fresh win", false, 1, 2);
         }
+
+        if (x === 700 && !keyFirst) for (const partial of [false,true]) {
+            restart();
+            if (partial) click(700);
+            now += 5999;
+            pauseButton.click();
+            const events = [];
+            const record = event => events.push(event.type);
+            window.addEventListener("blur", record, {once:true});
+            window.addEventListener("focus", record, {once:true});
+            for (const [delay, event] of [[1000,"blur"],[8000,null],[1000,"focus"],[1000,"keydown"]]) {
+                now += delay;
+                if (event === "keydown") key();
+                else if (event) window.dispatchEvent(new Event(event));
+                sync();
+                check(event || "away", true, 5999, Number(partial));
+                if (collected.has("peak3") !== partial) throw Error("Focus changed target");
+            }
+            if (events.join(",") !== "blur,focus") throw Error("Missing focus transition");
+            now += 9000;
+            reset();
+            check("restart after focus", false, 0, 0);
+            now++;
+            sync();
+            check("idle after focus", false, 1, 0);
+            key();
+            check("new key after focus", false, 1, 1);
+            if (!collected.has("peak1")) throw Error("Wrong target after focus");
+            click(700);
+            check("win after focus", false, 1, 2);
+        }
     }
 }
 """)
+    print("2 paused focus cycles passed in Node")
     print("8 paused restart cases passed in Node")
     print("Paused collection, 12 interleaved pause cases and 16 interleaved restart cases passed in Node")
 

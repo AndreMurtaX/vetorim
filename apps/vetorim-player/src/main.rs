@@ -348,6 +348,63 @@ fn collection_engine() -> Engine {
 }
 
 #[test]
+#[cfg(windows)]
+fn windows_paused_focus_restart() {
+    let mut engine = collection_engine();
+    let mut paused = false;
+    let left = Input::Arrow("left".parse().unwrap());
+    let click = [
+        Input::Down(vetorim_format::Point { x: 700, y: 350 }),
+        Input::Up,
+    ];
+    for partial in [false, true] {
+        if partial {
+            update(&mut engine, &mut paused, &click, 0);
+        }
+        let mut expected = [
+            Some(Input::Key(32)),
+            None,
+            None,
+            None,
+            Some(left),
+            Some(Input::Key(82)),
+            None,
+            Some(left),
+        ]
+        .into_iter()
+        .enumerate();
+        vetorim_render::exercise_focus_cycle(32, |inputs, ms| {
+            let (step, event) = expected.next().unwrap();
+            assert_eq!(inputs, event.as_slice());
+            let frame = update(&mut engine, &mut paused, inputs, ms);
+            let state = &engine;
+            assert_eq!(paused, step < 5);
+            assert!(!state.won() && !state.timed_out());
+            if step < 5 {
+                assert_eq!(state.elapsed_ms(), 5999);
+                assert_eq!(state.remaining_ms(), Some(1));
+                assert_eq!(state.score(), (usize::from(partial), 2));
+                assert!(state.active_position("peak1").is_some());
+                assert_eq!(state.active_position("peak3").is_none(), partial);
+            } else {
+                let elapsed = u64::from(step > 5);
+                assert_eq!(state.elapsed_ms(), elapsed);
+                assert_eq!(state.remaining_ms(), Some(6000 - elapsed));
+                assert_eq!(state.score(), (usize::from(step == 7), 2));
+                assert_eq!(state.active_position("peak1").is_none(), step == 7);
+                assert!(state.active_position("peak3").is_some());
+            }
+            frame
+        })
+        .unwrap();
+        assert!(expected.next().is_none());
+        update(&mut engine, &mut paused, &click, 0);
+        assert!(engine.won());
+        update(&mut engine, &mut paused, &[Input::Key(82)], 0);
+    }
+}
+
+#[test]
 fn timed_paused_restart() {
     let mut engine = collection_engine();
     let mut paused = false;
