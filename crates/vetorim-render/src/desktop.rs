@@ -1438,6 +1438,7 @@ pub fn exercise_slider_focus(
     first_y: i32,
     second_y: i32,
     late: bool,
+    move_before_loss: bool,
     mut update: impl FnMut(&[Input]) -> Frame,
 ) -> Result<(), String> {
     FOCUS_MESSAGE.set(0);
@@ -1446,7 +1447,10 @@ pub fn exercise_slider_focus(
         first_y,
         second_y,
         false,
-        Recovery::Focus { late },
+        Recovery::Focus {
+            late,
+            move_before_loss,
+        },
         |inputs| {
             let expected = match step {
                 3 | 5 => WM_KILLFOCUS,
@@ -1464,6 +1468,7 @@ pub fn exercise_slider_focus(
 enum Recovery {
     Focus {
         late: bool,
+        move_before_loss: bool,
     },
     Batch {
         release_first: bool,
@@ -1540,13 +1545,22 @@ fn slider_transfers(
         ),
         (DropOther, vec![HeldMove(p(600))]),
     ];
-    if let Recovery::Focus { late } = recovery {
+    if let Recovery::Focus {
+        late,
+        move_before_loss,
+    } = recovery
+    {
         use WorkspaceStep::{LoseFocus, RestoreFocus};
         // The first focus loss must leave the peer's capture untouched.
         frames[3].1.push(LoseFocus);
         frames[4].1.insert(0, RestoreFocus);
+        let mut batch = vec![Press(q(550))];
+        if move_before_loss {
+            batch.push(HeldMove(q(625)));
+        }
+        batch.extend([LoseFocus, HeldMove(p(500))]);
         frames.extend([
-            (Free, vec![Press(q(550)), LoseFocus, HeldMove(p(500))]),
+            (Free, batch),
             (Free, vec![RestoreFocus, HeldMove(q(700))]),
             (Free, if late { vec![Release(p(350))] } else { vec![] }),
             (Free, vec![Press(q(400))]),

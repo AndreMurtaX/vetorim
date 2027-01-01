@@ -2,14 +2,14 @@
 
 Maintainer action - None required.  
 Desktop priority — Windows first, then native macOS, Debian and Ubuntu checks. Mobile deferred.  
-Current work - VS175 slider focus recovery checks passed locally. Hosted Safari limitation remains open.
-Next - Test focus loss between two held moves in one batch and preserve only the movement before focus loss.
-Last approval - VS175 slider recovery after focus loss.
+Current work - VS176 focus between moves checks passed locally. Hosted Safari limitation remains open.
+Next - Test focus loss and restoration between two held moves in one batch without a new press.
+Last approval - VS176 focus loss between held moves.
 Workspace Studio — target/debug/vetorim-studio.exe. The portable VS66 copy predates VS68 and later language work.
 Latest approved Windows kit — target/VS138-bf39f62b6ea64e5297aee90592bc394d/START.md.  
-VS175 functional review - APPROVED. Integrity review - APPROVED.
+VS176 functional review - APPROVED. Integrity review - APPROVED.
 Latest workspace verification - All six checks passed, including 348 assertions from 23 retrieved workflows.  
-Public baseline - [c37ef88](https://github.com/AndreMurtaX/vetorim/commit/c37ef888e64595e83b26ae91933ea9fe8fda2429) through VS175. Last fully green hosted baseline - c78a614.
+Public baseline - [fd4226f](https://github.com/AndreMurtaX/vetorim/commit/fd4226fae384550b5fc86321e5e69af2de4d008e) through VS175. Last fully green hosted baseline - c78a614.
 
 ## Protocol
 
@@ -2360,3 +2360,11 @@ Functional review APPROVED both directions, suppression of stale movement and fr
 [Run 53209526092](https://github.com/AndreMurtaX/vetorim/actions/runs/53209526092) passed both native focus tests and the four Node cases. Two attempts timed out on Chrome's first Components export at 15 seconds. Edge matched all six cases. Windows Chrome now has a bounded 60 seconds per fresh template profile. Other commands keep the 15 second default. Require the same DOM verdicts, browser identity, assertions and export hashes. A timeout must still abort without evidence.
 
 Functional and integrity re-reviews APPROVED the bounded timeout and unchanged evidence requirements. All 28 report tests and the template suite passed. Three Windows renderer checks (hidden window, menu and toolbar) failed once with timing and key discrepancies. All 49 enabled renderer checks passed serially, then the full six checks passed unchanged with 480 Rust tests passed and 14 ignored. The cause of the transient failures remains unconfirmed.
+
+VS175 hosted follow-up - [Run 53210783519](https://github.com/AndreMurtaX/vetorim/actions/runs/53210783519) passed Windows and Ubuntu. macOS Chrome passed and Safari reproduced the Starlock and Tidepost screenshot failures.
+
+## VS176 - Focus loss between two held moves
+
+In one native batch, press the second slider, move it to 85 percent, lose focus and move over the first slider at 60 percent. Require exactly Down and the first Drag. Preserve both positions through focus return and a stale move, with and without a late release. Check independent recovery in both directions. Preserve VS175 and verify intermediate values in Node.
+
+Functional review APPROVED exact ordered input, both slider directions, retained values and independent reuse. Integrity review APPROVED isolation, compatibility, exact workflow guards and preservation of VS175. All 29 named Studio and 17 Player checks passed on Windows. Omitting either new test failed its guard. The template suite passed including four new Node cases. All six local checks passed with 482 Rust tests passed, 14 ignored and 348 assertions across 23 retrieved examples. Physical input, cross-process capture and browser queue scheduling remain unverified. No production changes or maintainer action required. See the [Actions history](https://github.com/AndreMurtaX/vetorim/actions/workflows/vs67.yml) for hosted results.

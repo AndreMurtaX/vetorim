@@ -6608,6 +6608,18 @@ mod tests {
     #[test]
     #[cfg(windows)]
     fn windows_slider_focus() {
+        check_slider_focus(false);
+    }
+
+    #[test]
+    #[cfg(windows)]
+    fn windows_slider_focus_between_moves() {
+        check_slider_focus(true);
+    }
+
+    #[cfg(all(test, windows))]
+    fn check_slider_focus(move_before_loss: bool) {
+        let retained = if move_before_loss { 85 } else { 70 };
         let speed = ("speedKnob", "pace", 170);
         let light = ("lightKnob", "glow", 305);
         for (first, second) in [(speed, light), (light, speed)] {
@@ -6619,9 +6631,9 @@ mod tests {
                     (50, 0),
                     (50, 0),
                     (50, 0),
-                    (50, 70),
-                    (50, 70),
-                    (50, 70),
+                    (50, retained),
+                    (50, retained),
+                    (50, retained),
                     (50, 40),
                     (50, 60),
                     (50, 60),
@@ -6630,52 +6642,71 @@ mod tests {
                 ]
                 .into_iter()
                 .enumerate();
-                vetorim_render::exercise_slider_focus(first.2, second.2, late, |inputs| {
-                    let (step, (a, b)) = expected.next().unwrap();
-                    match step {
-                        2..=4 | 6 | 11 => assert!(inputs.is_empty()),
-                        5 => assert_eq!(
-                            inputs,
-                            &[Input::Down(vetorim_format::Point {
-                                x: 550,
-                                y: second.2
-                            })]
-                        ),
-                        7 if !late => assert!(inputs.is_empty()),
-                        7 | 10 => assert_eq!(inputs, &[Input::Up]),
-                        8 => assert_eq!(
-                            inputs,
-                            &[Input::Down(vetorim_format::Point {
-                                x: 400,
-                                y: second.2
-                            })]
-                        ),
-                        9 => assert_eq!(
-                            inputs,
-                            &[Input::Drag(vetorim_format::Point { x: 500, y: first.2 })]
-                        ),
-                        _ => {}
-                    }
-                    let frame = studio.update(inputs, 0);
-                    let state = &studio.engine;
-                    for ((thumb, field, y), value) in [(first, a), (second, b)] {
-                        assert_eq!(
-                            state.active_position(thumb),
-                            Some(vetorim_format::Point {
-                                x: 180 + 5 * value,
-                                y: y - 20
-                            }),
-                            "{thumb} at step {step}, late={late}"
-                        );
-                        assert!(
-                            state
-                                .script_fields()
-                                .any(|f| f == (field, vetorim_engine::ScriptValue::Int(value))),
-                            "{field} at step {step}, late={late}"
-                        );
-                    }
-                    frame
-                })
+                vetorim_render::exercise_slider_focus(
+                    first.2,
+                    second.2,
+                    late,
+                    move_before_loss,
+                    |inputs| {
+                        let (step, (a, b)) = expected.next().unwrap();
+                        match step {
+                            2..=4 | 6 | 11 => assert!(inputs.is_empty()),
+                            5 if move_before_loss => assert_eq!(
+                                inputs,
+                                &[
+                                    Input::Down(vetorim_format::Point {
+                                        x: 550,
+                                        y: second.2
+                                    }),
+                                    Input::Drag(vetorim_format::Point {
+                                        x: 625,
+                                        y: second.2
+                                    }),
+                                ]
+                            ),
+                            5 => assert_eq!(
+                                inputs,
+                                &[Input::Down(vetorim_format::Point {
+                                    x: 550,
+                                    y: second.2
+                                })]
+                            ),
+                            7 if !late => assert!(inputs.is_empty()),
+                            7 | 10 => assert_eq!(inputs, &[Input::Up]),
+                            8 => assert_eq!(
+                                inputs,
+                                &[Input::Down(vetorim_format::Point {
+                                    x: 400,
+                                    y: second.2
+                                })]
+                            ),
+                            9 => assert_eq!(
+                                inputs,
+                                &[Input::Drag(vetorim_format::Point { x: 500, y: first.2 })]
+                            ),
+                            _ => {}
+                        }
+                        let frame = studio.update(inputs, 0);
+                        let state = &studio.engine;
+                        for ((thumb, field, y), value) in [(first, a), (second, b)] {
+                            assert_eq!(
+                                state.active_position(thumb),
+                                Some(vetorim_format::Point {
+                                    x: 180 + 5 * value,
+                                    y: y - 20
+                                }),
+                                "{thumb} at step {step}, late={late}"
+                            );
+                            assert!(
+                                state
+                                    .script_fields()
+                                    .any(|f| f == (field, vetorim_engine::ScriptValue::Int(value))),
+                                "{field} at step {step}, late={late}"
+                            );
+                        }
+                        frame
+                    },
+                )
                 .unwrap();
                 assert!(expected.next().is_none());
             }
