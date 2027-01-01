@@ -246,6 +246,20 @@ class ReportTests(unittest.TestCase):
                  verdict=f"pass-{web.page_count(name)}") for name in web.CASES
         ])
 
+    def test_template_browser_timeout(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            site = Path(tmp)
+            for name in ("index.html", "player.js", "style.css"):
+                (site / name).write_text("<head></head>", encoding="ascii")
+            for exe, limit in [("chrome.exe", 60 if sys.platform == "win32" else 15), ("msedge.exe", 15)]:
+                results = []
+                with patch.object(subprocess, "run", side_effect=subprocess.TimeoutExpired(exe, limit)) as run:
+                    with self.assertRaises(subprocess.TimeoutExpired):
+                        templates.check_browser(Path(exe), results, site, [], 4, "Components")
+                run.assert_called_once()
+                self.assertEqual(run.call_args.kwargs["timeout"], limit)
+                self.assertEqual(results, [])
+
     @patch("builtins.print")
     def test_template_evidence(self, _output):
         with tempfile.TemporaryDirectory() as tmp:

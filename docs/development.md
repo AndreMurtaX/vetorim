@@ -9,7 +9,7 @@ Workspace Studio — target/debug/vetorim-studio.exe. The portable VS66 copy pre
 Latest approved Windows kit — target/VS138-bf39f62b6ea64e5297aee90592bc394d/START.md.  
 VS175 functional review - APPROVED. Integrity review - APPROVED.
 Latest workspace verification - All six checks passed, including 348 assertions from 23 retrieved workflows.  
-Public baseline - [7e703c1](https://github.com/AndreMurtaX/vetorim/commit/7e703c142cd56f9008859a3528dde6a61304b879) through VS174. Last fully green hosted baseline - c78a614.
+Public baseline - [c37ef88](https://github.com/AndreMurtaX/vetorim/commit/c37ef888e64595e83b26ae91933ea9fe8fda2429) through VS175. Last fully green hosted baseline - c78a614.
 
 ## Protocol
 
@@ -2354,3 +2354,9 @@ After capture transfer, press the second slider, lose focus and move across the 
 Before the fix, Player delivered Down and Drag in the focus-loss batch. Node reported that the recovery drag survived blur. Windows now releases owned capture on focus loss and checks ownership on right-button movement as well. The web player clears the slider drag on blur and releases any owned pointer capture.
 
 Functional review APPROVED both directions, suppression of stale movement and fresh drags with or without a delayed release. Integrity review APPROVED capture ownership, compatibility and exact workflow guards. All 28 named Studio and 16 Player checks passed on Windows. Omitting either new test failed its guard. Rebuilding the CLI embedded the updated web player and the full template suite passed including four new Node cases. All six local checks passed with 480 Rust tests passed, 14 ignored and 348 assertions across 23 retrieved examples. Synthetic Windows notifications and simulated Node capture do not establish physical input, cross-process behavior or browser scheduling. No maintainer action required. See the [Actions history](https://github.com/AndreMurtaX/vetorim/actions/workflows/vs67.yml) for hosted results.
+
+### VS175 - Hosted Chrome timeout
+
+[Run 53209526092](https://github.com/AndreMurtaX/vetorim/actions/runs/53209526092) passed both native focus tests and the four Node cases. Two attempts timed out on Chrome's first Components export at 15 seconds. Edge matched all six cases. Windows Chrome now has a bounded 60 seconds per fresh template profile. Other commands keep the 15 second default. Require the same DOM verdicts, browser identity, assertions and export hashes. A timeout must still abort without evidence.
+
+Functional and integrity re-reviews APPROVED the bounded timeout and unchanged evidence requirements. All 28 report tests and the template suite passed. Three Windows renderer checks (hidden window, menu and toolbar) failed once with timing and key discrepancies. All 49 enabled renderer checks passed serially, then the full six checks passed unchanged with 480 Rust tests passed and 14 ignored. The cause of the transient failures remains unconfirmed.

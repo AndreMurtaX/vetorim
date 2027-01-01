@@ -146,9 +146,11 @@ def check_browser(browser, results, site, rows, count, label):
         verdicts = [browser(page)]
     else:
         command = browser if isinstance(browser, tuple) else (browser,)
+        # Each Windows Chrome export starts with a fresh profile on hosted runners.
+        timeout = 60 if os.name == "nt" and Path(command[0]).name.lower() == "chrome.exe" else 15
         dom = web.run(*command, "--headless", "--no-first-run", "--no-default-browser-check",
                       "--window-size=1250,950", f"--user-data-dir={site.parent / 'profile'}",
-                      "--dump-dom", page.as_uri())
+                      "--dump-dom", page.as_uri(), timeout=timeout)
         verdicts = re.findall(r'<body data-verdict="([^"]*)" data-agent="([^"]+)">', dom)
     if len(verdicts) != 1 or verdicts[0][0] != f"pass-{count}":
         raise RuntimeError(f"{label}: unexpected browser verdict {verdicts!r}")

@@ -147,8 +147,8 @@ document.body.prepend(verdict);
 """
 
 
-def run(*args, fail=False):
-    result = subprocess.run(args, cwd=ROOT, capture_output=True, timeout=15)
+def run(*args, fail=False, timeout=15):
+    result = subprocess.run(args, cwd=ROOT, capture_output=True, timeout=timeout)
     if bool(result.returncode) != fail:
         raise RuntimeError(result.stderr.decode(errors="replace")[:500])
     return result.stdout.decode("utf-8", errors="replace")
