@@ -350,11 +350,27 @@ fn collection_engine() -> Engine {
 #[test]
 #[cfg(windows)]
 fn windows_slider_batch() {
+    check_slider_batch(false);
+}
+
+#[test]
+#[cfg(windows)]
+fn windows_slider_batch_move() {
+    check_slider_batch(true);
+}
+
+#[cfg(all(test, windows))]
+fn check_slider_batch(interleave_move: bool) {
     let speed = ("speedKnob", "pace", 170);
     let light = ("lightKnob", "glow", 305);
     for (first, second) in [(speed, light), (light, speed)] {
         for release_first in [true, false] {
-            let moved = if release_first { 100 } else { 70 };
+            let after_batch = if interleave_move && !release_first {
+                60
+            } else {
+                70
+            };
+            let moved = if release_first { 100 } else { after_batch };
             let mut engine = slider_engine();
             let mut paused = false;
             let mut expected = [
@@ -363,7 +379,7 @@ fn windows_slider_batch() {
                 (50, 0),
                 (50, 0),
                 (50, 0),
-                (50, 70),
+                (50, after_batch),
                 (50, moved),
                 (50, moved),
                 (50, moved),
@@ -372,38 +388,52 @@ fn windows_slider_batch() {
             ]
             .into_iter()
             .enumerate();
-            vetorim_render::exercise_slider_batch(first.2, second.2, release_first, |inputs| {
-                let (step, (a, b)) = expected.next().unwrap();
-                let down = Input::Down(vetorim_format::Point {
-                    x: 550,
-                    y: second.2,
-                });
-                match step {
-                    2..=4 | 8 => assert!(inputs.is_empty()),
-                    5 if release_first => assert_eq!(inputs, &[Input::Up, down]),
-                    5 => assert_eq!(inputs, &[down, Input::Up]),
-                    6 if release_first => assert_eq!(
-                        inputs,
-                        &[Input::Drag(vetorim_format::Point { x: 700, y: first.2 })]
-                    ),
-                    6 => assert!(inputs.is_empty()),
-                    7 => assert_eq!(inputs, &[Input::Up]),
-                    _ => {}
-                }
-                let frame = update(&mut engine, &mut paused, inputs, 0);
-                let state = &engine;
-                for ((thumb, _, y), value) in [(first, a), (second, b)] {
-                    assert_eq!(
-                        state.active_position(thumb),
-                        Some(vetorim_format::Point {
-                            x: 180 + 5 * value,
-                            y: y - 20
-                        }),
-                        "{thumb} at step {step}, release first={release_first}"
-                    );
-                }
-                frame
-            })
+            vetorim_render::exercise_slider_batch(
+                first.2,
+                second.2,
+                release_first,
+                interleave_move,
+                |inputs| {
+                    let (step, (a, b)) = expected.next().unwrap();
+                    let down = Input::Down(vetorim_format::Point {
+                        x: 550,
+                        y: second.2,
+                    });
+                    match step {
+                        2..=4 | 8 => assert!(inputs.is_empty()),
+                        5 if release_first => assert_eq!(inputs, &[Input::Up, down]),
+                        5 if interleave_move => assert_eq!(
+                            inputs,
+                            &[
+                                down,
+                                Input::Drag(vetorim_format::Point { x: 500, y: first.2 }),
+                                Input::Up
+                            ]
+                        ),
+                        5 => assert_eq!(inputs, &[down, Input::Up]),
+                        6 if release_first => assert_eq!(
+                            inputs,
+                            &[Input::Drag(vetorim_format::Point { x: 700, y: first.2 })]
+                        ),
+                        6 => assert!(inputs.is_empty()),
+                        7 => assert_eq!(inputs, &[Input::Up]),
+                        _ => {}
+                    }
+                    let frame = update(&mut engine, &mut paused, inputs, 0);
+                    let state = &engine;
+                    for ((thumb, _, y), value) in [(first, a), (second, b)] {
+                        assert_eq!(
+                            state.active_position(thumb),
+                            Some(vetorim_format::Point {
+                                x: 180 + 5 * value,
+                                y: y - 20
+                            }),
+                            "{thumb} at step {step}, release first={release_first}"
+                        );
+                    }
+                    frame
+                },
+            )
             .unwrap();
             assert!(expected.next().is_none());
         }

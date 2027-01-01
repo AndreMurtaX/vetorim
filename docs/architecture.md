@@ -2,6 +2,10 @@
 
 Vetorim is a Rust environment for authoring 2D games and interactive vector animations. A creator should be able to distribute a project to a standalone player without including the editor or compiler.
 
+## VS174 - Mouse movement inside the recovery batch
+
+The Windows test inserts a held move over the first track at x = 500. Release, move, press produces only Up and Down because the move has no capture. The second slider starts at 70 percent and reaches 100 percent on the following move. Press, move, release produces Down, Drag and Up in one update. The second slider ends at 60 percent and ignores the following move. The first stays at 50 percent in both orders. Node checks intermediate values synchronously with a reused pointer ID. No runtime or format changes.
+
 ## VS173 - Slider recovery within a single input batch
 
 After the peer releases capture, the stage receives the delayed release and the second track press in the same update. Both orders set the second slider to 70 percent. Only a final press leaves capture on the stage and allows the following move to reach 100 percent. A final release leaves it at 70 percent. The first slider stays at 50 percent until explicitly clicked. Node dispatches adjacent events with one pointer ID without yielding. This checks handler order, not browser queue scheduling. No production or format changes.

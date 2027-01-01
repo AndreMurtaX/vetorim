@@ -2,14 +2,14 @@
 
 Maintainer action - None required.  
 Desktop priority — Windows first, then native macOS, Debian and Ubuntu checks. Mobile deferred.  
-Current work - VS173 batched release checks passed locally. Hosted Safari limitation remains open.
-Next - Test a held move between the late release and the new slider press in the same batch, in both orders.
-Last approval - VS173 batched release and press.
+Current work - VS174 interleaved movement checks passed locally. Hosted Safari limitation remains open.
+Next - Test focus loss between the second slider press and the held move within one batch, followed by a fresh drag.
+Last approval - VS174 movement between release and press.
 Workspace Studio — target/debug/vetorim-studio.exe. The portable VS66 copy predates VS68 and later language work.
 Latest approved Windows kit — target/VS138-bf39f62b6ea64e5297aee90592bc394d/START.md.  
-VS173 functional review - APPROVED. Integrity review - APPROVED.
+VS174 functional review - APPROVED. Integrity review - APPROVED.
 Latest workspace verification - All six checks passed, including 348 assertions from 23 retrieved workflows.  
-Public baseline - [043ee0f](https://github.com/AndreMurtaX/vetorim/commit/043ee0f21c70b7c5bd2c149fe926620569a2506e) through VS172. Last fully green hosted baseline - c78a614.
+Public baseline - [c535cee](https://github.com/AndreMurtaX/vetorim/commit/c535cee361a5c550c6f781fe7b7aafbf216b333b) through VS173. Last fully green hosted baseline - c78a614.
 
 ## Protocol
 
@@ -2336,3 +2336,11 @@ VS172 hosted follow-up - [Run 53054070721](https://github.com/AndreMurtaX/vetori
 Require exactly two ordered inputs in a single native update after capture transfer. In both slider directions, release then press must retain capture and drag only the second slider. Press then release must leave capture free and ignore the next held move. Check release, stale movement and independent reuse. Mirror both orders in one synchronous Node turn.
 
 Functional review APPROVED exact input order, capture ownership, both slider directions and independent reuse. Integrity review APPROVED isolation, compatibility and preservation of previous coverage. All 26 named Studio and 14 Player checks passed on Windows. Omitting either new test failed its workflow guard. The template suite passed including four new Node cases. All six local checks passed with 476 Rust tests passed, 14 ignored and 348 assertions across 23 retrieved examples. Physical input, cross-process capture and browser queue scheduling remain unverified. No production changes or maintainer action required. See the [Actions history](https://github.com/AndreMurtaX/vetorim/actions/workflows/vs67.yml) for hosted results.
+
+VS173 hosted follow-up - [Run 53199245336](https://github.com/AndreMurtaX/vetorim/actions/runs/53199245336) passed Windows and Ubuntu. macOS Chrome passed and Safari reproduced the Starlock and Tidepost screenshot failures.
+
+## VS174 - Held move between a late release and a new press
+
+Post three messages in one batch in both orders and both slider directions. Require the uncaptured move to be filtered between release and press. Require the captured move between press and release to reach the second slider over the first track. Check exact native input sequences, capture ownership, both values, subsequent movement and independent reuse. Preserve VS173 and mirror both orders in Node.
+
+Functional review APPROVED ordered inputs, capture ownership, both slider directions and independent reuse. Integrity review APPROVED isolation, compatibility, exact workflow guards and preservation of VS173. All 27 named Studio and 15 Player checks passed on Windows. Omitting either new test failed its guard. The template suite passed including four new Node cases. All six local checks passed with 478 Rust tests passed, 14 ignored and 348 assertions across 23 retrieved examples. Physical input, cross-process capture and browser queue scheduling remain unverified. No production changes or maintainer action required. See the [Actions history](https://github.com/AndreMurtaX/vetorim/actions/workflows/vs67.yml) for hosted results.

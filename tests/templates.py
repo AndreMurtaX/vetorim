@@ -768,6 +768,7 @@ def check(work, browser=None, compare=False, binary_dir=ROOT / "target/debug", *
                     throw Error("Wrong slider state for " + field + " expected " + value);
             }
         };
+        for (const interleaveMove of [false,true])
         for (const releaseFirst of [true,false]) {
             restart();
             send("pointerdown",300,7,first[2]);
@@ -777,12 +778,20 @@ def check(work, browser=None, compare=False, binary_dir=ROOT / "target/debug", *
             checkTracks(50,0);
             const up = () => send("pointerup",350,7,first[2]);
             const down = () => send("pointerdown",550,7,second[2]);
-            for (const dispatch of (releaseFirst ? [up,down] : [down,up])) dispatch();
-            checkTracks(50,70);
+            const [start,end] = releaseFirst ? [up,down] : [down,up];
+            start();
+            if (interleaveMove) {
+                checkTracks(50,releaseFirst ? 0 : 70);
+                send("pointermove",500,7,first[2]);
+                checkTracks(50,releaseFirst ? 0 : 60);
+            }
+            end();
+            const afterBatch = interleaveMove && !releaseFirst ? 60 : 70;
+            checkTracks(50,afterBatch);
             if (releaseFirst ? sliderDrag?.id !== 7 : sliderDrag !== null)
                 throw Error("Wrong drag after batched release and press");
             send("pointermove",700,7,first[2]);
-            const moved = releaseFirst ? 100 : 70;
+            const moved = releaseFirst ? 100 : afterBatch;
             checkTracks(50,moved);
             send("pointerup",200,7,second[2]);
             if (sliderDrag !== null) throw Error("Unreleased slider after batch");
@@ -885,6 +894,7 @@ def check(work, browser=None, compare=False, binary_dir=ROOT / "target/debug", *
     samples = drawing.with_name("mixer-pixels.replay")
     web.check_node(Path(node), release / "Web", web.replay_rows(samples.read_text()), 10, pixels=True)
     print("Four cross-slider recovery cases passed in Node")
+    print("Four interleaved move cases passed in Node")
     print("Four batched release cases passed in Node")
     print("Four late release cases passed in Node")
     print("Eight double capture loss cases passed in Node")

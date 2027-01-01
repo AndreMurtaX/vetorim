@@ -1403,20 +1403,27 @@ pub fn exercise_slider_batch(
     first_y: i32,
     second_y: i32,
     release_first: bool,
+    interleave_move: bool,
     update: impl FnMut(&[Input]) -> Frame,
 ) -> Result<(), String> {
     slider_transfers(
         first_y,
         second_y,
         false,
-        Recovery::Batch { release_first },
+        Recovery::Batch {
+            release_first,
+            interleave_move,
+        },
         update,
     )
 }
 
 #[cfg(feature = "menu-test")]
 enum Recovery {
-    Batch { release_first: bool },
+    Batch {
+        release_first: bool,
+        interleave_move: bool,
+    },
     Normal,
     Transfer(bool),
     LateRelease,
@@ -1488,15 +1495,22 @@ fn slider_transfers(
         ),
         (DropOther, vec![HeldMove(p(600))]),
     ];
-    if let Recovery::Batch { release_first } = recovery {
-        let pair = if release_first {
+    if let Recovery::Batch {
+        release_first,
+        interleave_move,
+    } = recovery
+    {
+        let mut batch = if release_first {
             vec![Release(p(350)), Press(q(550))]
         } else {
             vec![Press(q(550)), Release(p(350))]
         };
+        if interleave_move {
+            batch.insert(1, HeldMove(p(500)));
+        }
         let owner = || if release_first { Stage } else { Free };
         frames.extend([
-            (Free, pair),
+            (Free, batch),
             (owner(), vec![HeldMove(p(700))]),
             (owner(), vec![Release(q(200))]),
             (Free, vec![HeldMove(q(300))]),
