@@ -760,9 +760,7 @@ def check(work, browser=None, compare=False, binary_dir=ROOT / "target/debug", *
     send("click",700);
     if (sliderDrag !== null || counters.get("pace") !== 100) throw Error("Fresh slider click failed");
     const speed = ["speedKnob","pace",170], light = ["lightKnob","glow",305];
-    for (const [first,second] of [[speed,light],[light,speed]]) for (const late of [false,true])
-    for (const secondLate of (late ? [null,false,true] : [null,false,true,"same","distinct"])) {
-        restart();
+    for (const [first,second] of [[speed,light],[light,speed]]) {
         const checkTracks = (a,b) => {
             for (const [[thumb,field,y],value] of [[first,a],[second,b]]) {
                 const pose = byId.get(thumb).world;
@@ -770,74 +768,105 @@ def check(work, browser=None, compare=False, binary_dir=ROOT / "target/debug", *
                     throw Error("Wrong slider state for " + field + " expected " + value);
             }
         };
-        send("pointerdown",300,7,first[2]);
-        send("pointermove",450,7,first[2]);
-        checkTracks(50,0);
-        send("lostpointercapture",450,7,first[2]);
-        send("pointermove",700,7,first[2]);
-        if (late) send("pointerup",700,7,first[2]);
-        checkTracks(50,0);
-        const id = secondLate === "distinct" ? 8 : 7;
-        send("pointerdown",550,id,second[2]);
-        checkTracks(50,70);
-        send("pointermove",700,id,first[2]);
-        checkTracks(50,100);
-        if (secondLate === "same" || secondLate === "distinct") {
-            send("pointerup",350,7,first[2]);
-            checkTracks(50,100);
-            if (id === 7 ? sliderDrag !== null : sliderDrag?.id !== id)
-                throw Error("Wrong drag after late release");
-            send("pointermove",200,id,second[2]);
-            checkTracks(50,id === 7 ? 100 : 0);
-            send("pointerup",200,id,second[2]);
-            if (sliderDrag !== null) throw Error("Current release did not end drag");
-            send("pointermove",300,id,first[2]);
-            checkTracks(50,id === 7 ? 100 : 0);
-            send("pointerdown",400,id,second[2]);
-            checkTracks(50,40);
-            send("pointermove",500,id,first[2]);
-            checkTracks(50,60);
-            send("pointerup",500,id,first[2]);
-            send("click",500,id,first[2]);
-            checkTracks(50,60);
-            send("pointerdown",200,id,first[2]);
-            send("pointerup",200,id,first[2]);
-            send("click",200,id,first[2]);
-            checkTracks(0,60);
-            continue;
-        }
-        if (secondLate !== null) {
-            send("lostpointercapture",700,7,first[2]);
-            if (sliderDrag !== null) throw Error("Second drag survived capture loss");
-            send("pointermove",200,7,second[2]);
-            checkTracks(50,100);
-            if (secondLate) send("pointerup",200,7,second[2]);
-            send("pointermove",350,7,first[2]);
-            checkTracks(50,100);
-            send("pointerdown",400,7,first[2]);
-            checkTracks(40,100);
-            send("pointermove",500,7,second[2]);
-            checkTracks(60,100);
-            send("pointerup",500,7,second[2]);
-            send("click",500,7,second[2]);
-            if (sliderDrag !== null) throw Error("Recovery drag survived release");
-            checkTracks(60,100);
-            for (const [track,x,a,b] of [[second,300,60,20],[first,200,0,20]]) {
+        for (const releaseFirst of [true,false]) {
+            restart();
+            send("pointerdown",300,7,first[2]);
+            send("pointermove",450,7,first[2]);
+            send("lostpointercapture",450,7,first[2]);
+            if (sliderDrag !== null) throw Error("Drag survived transfer");
+            checkTracks(50,0);
+            const up = () => send("pointerup",350,7,first[2]);
+            const down = () => send("pointerdown",550,7,second[2]);
+            for (const dispatch of (releaseFirst ? [up,down] : [down,up])) dispatch();
+            checkTracks(50,70);
+            if (releaseFirst ? sliderDrag?.id !== 7 : sliderDrag !== null)
+                throw Error("Wrong drag after batched release and press");
+            send("pointermove",700,7,first[2]);
+            const moved = releaseFirst ? 100 : 70;
+            checkTracks(50,moved);
+            send("pointerup",200,7,second[2]);
+            if (sliderDrag !== null) throw Error("Unreleased slider after batch");
+            send("pointermove",300,7,second[2]);
+            checkTracks(50,moved);
+            for (const [track,x,a,b] of [[first,200,0,moved],[second,400,0,40]]) {
                 send("pointerdown",x,7,track[2]);
                 send("pointerup",x,7,track[2]);
                 send("click",x,7,track[2]);
                 checkTracks(a,b);
             }
-            continue;
         }
-        send("pointerup",700,7,first[2]);
-        send("click",700,7,first[2]);
-        if (sliderDrag !== null) throw Error("Second slider still dragging");
-        checkTracks(50,100);
-        send("pointerdown",200,7,first[2]);
-        send("pointerup",200,7,first[2]);
-        send("click",200,7,first[2]);
-        checkTracks(0,100);
+        for (const late of [false,true])
+        for (const secondLate of (late ? [null,false,true] : [null,false,true,"same","distinct"])) {
+            restart();
+            send("pointerdown",300,7,first[2]);
+            send("pointermove",450,7,first[2]);
+            checkTracks(50,0);
+            send("lostpointercapture",450,7,first[2]);
+            send("pointermove",700,7,first[2]);
+            if (late) send("pointerup",700,7,first[2]);
+            checkTracks(50,0);
+            const id = secondLate === "distinct" ? 8 : 7;
+            send("pointerdown",550,id,second[2]);
+            checkTracks(50,70);
+            send("pointermove",700,id,first[2]);
+            checkTracks(50,100);
+            if (secondLate === "same" || secondLate === "distinct") {
+                send("pointerup",350,7,first[2]);
+                checkTracks(50,100);
+                if (id === 7 ? sliderDrag !== null : sliderDrag?.id !== id)
+                    throw Error("Wrong drag after late release");
+                send("pointermove",200,id,second[2]);
+                checkTracks(50,id === 7 ? 100 : 0);
+                send("pointerup",200,id,second[2]);
+                if (sliderDrag !== null) throw Error("Current release did not end drag");
+                send("pointermove",300,id,first[2]);
+                checkTracks(50,id === 7 ? 100 : 0);
+                send("pointerdown",400,id,second[2]);
+                checkTracks(50,40);
+                send("pointermove",500,id,first[2]);
+                checkTracks(50,60);
+                send("pointerup",500,id,first[2]);
+                send("click",500,id,first[2]);
+                checkTracks(50,60);
+                send("pointerdown",200,id,first[2]);
+                send("pointerup",200,id,first[2]);
+                send("click",200,id,first[2]);
+                checkTracks(0,60);
+                continue;
+            }
+            if (secondLate !== null) {
+                send("lostpointercapture",700,7,first[2]);
+                if (sliderDrag !== null) throw Error("Second drag survived capture loss");
+                send("pointermove",200,7,second[2]);
+                checkTracks(50,100);
+                if (secondLate) send("pointerup",200,7,second[2]);
+                send("pointermove",350,7,first[2]);
+                checkTracks(50,100);
+                send("pointerdown",400,7,first[2]);
+                checkTracks(40,100);
+                send("pointermove",500,7,second[2]);
+                checkTracks(60,100);
+                send("pointerup",500,7,second[2]);
+                send("click",500,7,second[2]);
+                if (sliderDrag !== null) throw Error("Recovery drag survived release");
+                checkTracks(60,100);
+                for (const [track,x,a,b] of [[second,300,60,20],[first,200,0,20]]) {
+                    send("pointerdown",x,7,track[2]);
+                    send("pointerup",x,7,track[2]);
+                    send("click",x,7,track[2]);
+                    checkTracks(a,b);
+                }
+                continue;
+            }
+            send("pointerup",700,7,first[2]);
+            send("click",700,7,first[2]);
+            if (sliderDrag !== null) throw Error("Second slider still dragging");
+            checkTracks(50,100);
+            send("pointerdown",200,7,first[2]);
+            send("pointerup",200,7,first[2]);
+            send("click",200,7,first[2]);
+            checkTracks(0,100);
+        }
     }
     restart();
     const pointer = (type,x) => canvas.dispatchEvent(new MouseEvent(type,{button:0,clientX:x,clientY:170}));
@@ -856,6 +885,7 @@ def check(work, browser=None, compare=False, binary_dir=ROOT / "target/debug", *
     samples = drawing.with_name("mixer-pixels.replay")
     web.check_node(Path(node), release / "Web", web.replay_rows(samples.read_text()), 10, pixels=True)
     print("Four cross-slider recovery cases passed in Node")
+    print("Four batched release cases passed in Node")
     print("Four late release cases passed in Node")
     print("Eight double capture loss cases passed in Node")
     print("Mixer sliders passed 19 behavior and 10 simulated pixel assertions")

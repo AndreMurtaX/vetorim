@@ -6509,6 +6509,74 @@ mod tests {
 
     #[test]
     #[cfg(windows)]
+    fn windows_slider_batch() {
+        let speed = ("speedKnob", "pace", 170);
+        let light = ("lightKnob", "glow", 305);
+        for (first, second) in [(speed, light), (light, speed)] {
+            for release_first in [true, false] {
+                let moved = if release_first { 100 } else { 70 };
+                let mut studio = mixer_preview();
+                let mut expected = [
+                    (20, 0),
+                    (50, 0),
+                    (50, 0),
+                    (50, 0),
+                    (50, 0),
+                    (50, 70),
+                    (50, moved),
+                    (50, moved),
+                    (50, moved),
+                    (0, moved),
+                    (0, 40),
+                ]
+                .into_iter()
+                .enumerate();
+                vetorim_render::exercise_slider_batch(first.2, second.2, release_first, |inputs| {
+                    let (step, (a, b)) = expected.next().unwrap();
+                    let down = Input::Down(vetorim_format::Point {
+                        x: 550,
+                        y: second.2,
+                    });
+                    match step {
+                        2..=4 | 8 => assert!(inputs.is_empty()),
+                        5 if release_first => assert_eq!(inputs, &[Input::Up, down]),
+                        5 => assert_eq!(inputs, &[down, Input::Up]),
+                        6 if release_first => assert_eq!(
+                            inputs,
+                            &[Input::Drag(vetorim_format::Point { x: 700, y: first.2 })]
+                        ),
+                        6 => assert!(inputs.is_empty()),
+                        7 => assert_eq!(inputs, &[Input::Up]),
+                        _ => {}
+                    }
+                    let frame = studio.update(inputs, 0);
+                    let state = &studio.engine;
+                    for ((thumb, field, y), value) in [(first, a), (second, b)] {
+                        assert_eq!(
+                            state.active_position(thumb),
+                            Some(vetorim_format::Point {
+                                x: 180 + 5 * value,
+                                y: y - 20
+                            }),
+                            "{thumb} at step {step}, release first={release_first}"
+                        );
+                        assert!(
+                            state
+                                .script_fields()
+                                .any(|f| f == (field, vetorim_engine::ScriptValue::Int(value))),
+                            "{field} at step {step}, release first={release_first}"
+                        );
+                    }
+                    frame
+                })
+                .unwrap();
+                assert!(expected.next().is_none());
+            }
+        }
+    }
+
+    #[test]
+    #[cfg(windows)]
     fn windows_slider_late_release() {
         let speed = ("speedKnob", "pace", 170);
         let light = ("lightKnob", "glow", 305);

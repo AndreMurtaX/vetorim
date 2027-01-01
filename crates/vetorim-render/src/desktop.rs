@@ -1399,7 +1399,24 @@ pub fn exercise_slider_late_release(
 }
 
 #[cfg(feature = "menu-test")]
+pub fn exercise_slider_batch(
+    first_y: i32,
+    second_y: i32,
+    release_first: bool,
+    update: impl FnMut(&[Input]) -> Frame,
+) -> Result<(), String> {
+    slider_transfers(
+        first_y,
+        second_y,
+        false,
+        Recovery::Batch { release_first },
+        update,
+    )
+}
+
+#[cfg(feature = "menu-test")]
 enum Recovery {
+    Batch { release_first: bool },
     Normal,
     Transfer(bool),
     LateRelease,
@@ -1470,33 +1487,49 @@ fn slider_transfers(
             },
         ),
         (DropOther, vec![HeldMove(p(600))]),
-        (Free, vec![Press(q(550))]),
-        (Stage, vec![HeldMove(p(700))]),
     ];
-    if let Recovery::LateRelease = recovery {
+    if let Recovery::Batch { release_first } = recovery {
+        let pair = if release_first {
+            vec![Release(p(350)), Press(q(550))]
+        } else {
+            vec![Press(q(550)), Release(p(350))]
+        };
+        let owner = || if release_first { Stage } else { Free };
         frames.extend([
-            (Stage, vec![Release(p(350))]),
-            (Free, vec![HeldMove(q(200))]),
-            (Free, vec![Release(q(200))]),
-            (Free, vec![HeldMove(p(300))]),
-            (Free, vec![Press(q(400))]),
-            (Stage, vec![HeldMove(p(500))]),
-            (Stage, vec![Release(p(500))]),
+            (Free, pair),
+            (owner(), vec![HeldMove(p(700))]),
+            (owner(), vec![Release(q(200))]),
+            (Free, vec![HeldMove(q(300))]),
             (Free, vec![Click(p(200))]),
-        ]);
-    } else if let Recovery::Transfer(late) = recovery {
-        frames.extend([
-            (Transfer, vec![HeldMove(q(200))]),
-            (Other, if late { vec![Release(q(200))] } else { vec![] }),
-            (DropOther, vec![HeldMove(p(350))]),
-            (Free, vec![Press(p(400))]),
-            (Stage, vec![HeldMove(q(500))]),
-            (Stage, vec![Release(q(500))]),
-            (Free, vec![Click(q(300))]),
-            (Free, vec![Click(p(200))]),
+            (Free, vec![Click(q(400))]),
         ]);
     } else {
-        frames.extend([(Stage, vec![Release(p(700))]), (Free, vec![Click(p(200))])]);
+        frames.extend([(Free, vec![Press(q(550))]), (Stage, vec![HeldMove(p(700))])]);
+        if let Recovery::LateRelease = recovery {
+            frames.extend([
+                (Stage, vec![Release(p(350))]),
+                (Free, vec![HeldMove(q(200))]),
+                (Free, vec![Release(q(200))]),
+                (Free, vec![HeldMove(p(300))]),
+                (Free, vec![Press(q(400))]),
+                (Stage, vec![HeldMove(p(500))]),
+                (Stage, vec![Release(p(500))]),
+                (Free, vec![Click(p(200))]),
+            ]);
+        } else if let Recovery::Transfer(late) = recovery {
+            frames.extend([
+                (Transfer, vec![HeldMove(q(200))]),
+                (Other, if late { vec![Release(q(200))] } else { vec![] }),
+                (DropOther, vec![HeldMove(p(350))]),
+                (Free, vec![Press(p(400))]),
+                (Stage, vec![HeldMove(q(500))]),
+                (Stage, vec![Release(q(500))]),
+                (Free, vec![Click(q(300))]),
+                (Free, vec![Click(p(200))]),
+            ]);
+        } else {
+            frames.extend([(Stage, vec![Release(p(700))]), (Free, vec![Click(p(200))])]);
+        }
     }
     let (mut checks, steps): (Vec<_>, Vec<_>) = frames.into_iter().unzip();
     checks.push(Free); // Check ownership once more before window destruction.

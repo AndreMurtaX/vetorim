@@ -2,14 +2,14 @@
 
 Maintainer action - None required.  
 Desktop priority — Windows first, then native macOS, Debian and Ubuntu checks. Mobile deferred.  
-Current work - VS172 late release checks passed locally. Hosted Safari limitation remains open.
-Next - Test late release in the same input batch as the second slider press, in both event orders.
-Last approval - VS172 late release during slider recovery.
+Current work - VS173 batched release checks passed locally. Hosted Safari limitation remains open.
+Next - Test a held move between the late release and the new slider press in the same batch, in both orders.
+Last approval - VS173 batched release and press.
 Workspace Studio — target/debug/vetorim-studio.exe. The portable VS66 copy predates VS68 and later language work.
 Latest approved Windows kit — target/VS138-bf39f62b6ea64e5297aee90592bc394d/START.md.  
-VS172 functional review - APPROVED. Integrity review - APPROVED.
+VS173 functional review - APPROVED. Integrity review - APPROVED.
 Latest workspace verification - All six checks passed, including 348 assertions from 23 retrieved workflows.  
-Public baseline - [fafe709](https://github.com/AndreMurtaX/vetorim/commit/fafe7092ff33a3fef40f0cf9eb95d981cc5eda30) through VS171. Last fully green hosted baseline - c78a614.
+Public baseline - [043ee0f](https://github.com/AndreMurtaX/vetorim/commit/043ee0f21c70b7c5bd2c149fe926620569a2506e) through VS172. Last fully green hosted baseline - c78a614.
 
 ## Protocol
 
@@ -2328,3 +2328,11 @@ VS171 hosted follow-up - [Run 53049880854](https://github.com/AndreMurtaX/vetori
 After a transfer, start dragging the other slider. Deliver the original release over the first track after a cross-track move. With one mouse, require capture to end without changing either value. Reject subsequent held moves and tolerate a duplicate release. Require another drag and independent click in both orders. In Node also require an unrelated pointer release to leave the new drag active.
 
 Functional review APPROVED both slider orders, duplicate release, stale moves, fresh drag and separate pointer IDs. Integrity review APPROVED isolation, exact workflow guards and compatibility. All 25 named Studio and 13 Player checks passed on Windows. Removing either new test from the selection failed its guard. The template suite passed including four new Node cases. Six local checks passed with 474 Rust tests passed, 14 ignored and 348 assertions across 23 retrieved examples. Physical mouse behavior, cross-process capture and browser event ordering remain unverified. No production changes or maintainer action required. See the [Actions history](https://github.com/AndreMurtaX/vetorim/actions/workflows/vs67.yml) for hosted results.
+
+VS172 hosted follow-up - [Run 53054070721](https://github.com/AndreMurtaX/vetorim/actions/runs/53054070721) passed Windows and Ubuntu. macOS Chrome passed and Safari reproduced the Starlock and Tidepost screenshot failures.
+
+## VS173 - Late release and new press in one batch
+
+Require exactly two ordered inputs in a single native update after capture transfer. In both slider directions, release then press must retain capture and drag only the second slider. Press then release must leave capture free and ignore the next held move. Check release, stale movement and independent reuse. Mirror both orders in one synchronous Node turn.
+
+Functional review APPROVED exact input order, capture ownership, both slider directions and independent reuse. Integrity review APPROVED isolation, compatibility and preservation of previous coverage. All 26 named Studio and 14 Player checks passed on Windows. Omitting either new test failed its workflow guard. The template suite passed including four new Node cases. All six local checks passed with 476 Rust tests passed, 14 ignored and 348 assertions across 23 retrieved examples. Physical input, cross-process capture and browser queue scheduling remain unverified. No production changes or maintainer action required. See the [Actions history](https://github.com/AndreMurtaX/vetorim/actions/workflows/vs67.yml) for hosted results.

@@ -2,6 +2,10 @@
 
 Vetorim is a Rust environment for authoring 2D games and interactive vector animations. A creator should be able to distribute a project to a standalone player without including the editor or compiler.
 
+## VS173 - Slider recovery within a single input batch
+
+After the peer releases capture, the stage receives the delayed release and the second track press in the same update. Both orders set the second slider to 70 percent. Only a final press leaves capture on the stage and allows the following move to reach 100 percent. A final release leaves it at 70 percent. The first slider stays at 50 percent until explicitly clicked. Node dispatches adjacent events with one pointer ID without yielding. This checks handler order, not browser queue scheduling. No production or format changes.
+
 ## VS172 - Release identity during slider recovery
 
 Win32 mouse messages carry no gesture identifier. A delayed button release at the old track coordinates ends the current drag at its last value. The next release is harmless. The web test mirrors that behavior for a reused pointer ID and checks that a different ID keeps control until its own release. Both tests use synthetic events. The Windows test checks real capture between hidden windows on one thread. No changes to production input or formats.
