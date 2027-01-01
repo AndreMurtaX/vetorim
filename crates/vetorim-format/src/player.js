@@ -769,6 +769,12 @@ function stagePoint(event) {
             Math.floor((event.clientY-box.top)*540/box.height)];
 }
 if (sliderThumbs.size) {
+    window.addEventListener("blur", () => {
+        if (!sliderDrag) return;
+        const {id} = sliderDrag;
+        sliderDrag = null;
+        if (canvas.hasPointerCapture?.(id)) canvas.releasePointerCapture(id);
+    });
     canvas.addEventListener("pointerdown", event => {
         if (event.button !== 0 || event.isPrimary === false) return;
         sync();

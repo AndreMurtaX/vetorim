@@ -424,6 +424,11 @@ unsafe extern "system" fn window(hwnd: HWND, msg: u32, w: WPARAM, l: LPARAM) -> 
         if matches!(msg, WM_KILLFOCUS | WM_SETFOCUS) {
             FOCUS_MESSAGE.set(msg);
         }
+        // Focus can change synchronously between two queued mouse messages.
+        // Stop forwarding held moves without releasing another window's capture.
+        if msg == WM_KILLFOCUS && GetCapture() == hwnd {
+            ReleaseCapture();
+        }
         // Native menu selection can arrive synchronously inside DispatchMessageW.
         if msg == WM_COMMAND && l == 0 && w <= u16::MAX as usize {
             PostMessageW(hwnd, MENU_EVENT, w, 0);
@@ -1062,6 +1067,8 @@ fn arrow_shortcuts() {
 #[cfg(feature = "menu-test")]
 #[derive(Clone, Copy)]
 pub enum WorkspaceStep {
+    LoseFocus,
+    RestoreFocus,
     HeldMove(Point),
     Press(Point),
     Release(Point),
@@ -1144,6 +1151,14 @@ unsafe fn exercise_step(
     // SAFETY: the workspace loop owns this live window and its menus.
     unsafe {
         match step {
+            WorkspaceStep::LoseFocus | WorkspaceStep::RestoreFocus => {
+                let message = if matches!(step, WorkspaceStep::LoseFocus) {
+                    WM_KILLFOCUS
+                } else {
+                    WM_SETFOCUS
+                };
+                assert_ne!(PostMessageW(hwnd, message, 0, 0), 0);
+            }
             WorkspaceStep::HeldMove(p) => {
                 let point = ((p.y << 16) | (p.x & 0xffff)) as isize;
                 assert_ne!(PostMessageW(hwnd, WM_MOUSEMOVE, 1, point), 0);
@@ -1419,7 +1434,37 @@ pub fn exercise_slider_batch(
 }
 
 #[cfg(feature = "menu-test")]
+pub fn exercise_slider_focus(
+    first_y: i32,
+    second_y: i32,
+    late: bool,
+    mut update: impl FnMut(&[Input]) -> Frame,
+) -> Result<(), String> {
+    FOCUS_MESSAGE.set(0);
+    let mut step = 0;
+    slider_transfers(
+        first_y,
+        second_y,
+        false,
+        Recovery::Focus { late },
+        |inputs| {
+            let expected = match step {
+                3 | 5 => WM_KILLFOCUS,
+                4 | 6 => WM_SETFOCUS,
+                _ => 0,
+            };
+            assert_eq!(FOCUS_MESSAGE.replace(0), expected);
+            step += 1;
+            update(inputs)
+        },
+    )
+}
+
+#[cfg(feature = "menu-test")]
 enum Recovery {
+    Focus {
+        late: bool,
+    },
     Batch {
         release_first: bool,
         interleave_move: bool,
@@ -1495,7 +1540,22 @@ fn slider_transfers(
         ),
         (DropOther, vec![HeldMove(p(600))]),
     ];
-    if let Recovery::Batch {
+    if let Recovery::Focus { late } = recovery {
+        use WorkspaceStep::{LoseFocus, RestoreFocus};
+        // The first focus loss must leave the peer's capture untouched.
+        frames[3].1.push(LoseFocus);
+        frames[4].1.insert(0, RestoreFocus);
+        frames.extend([
+            (Free, vec![Press(q(550)), LoseFocus, HeldMove(p(500))]),
+            (Free, vec![RestoreFocus, HeldMove(q(700))]),
+            (Free, if late { vec![Release(p(350))] } else { vec![] }),
+            (Free, vec![Press(q(400))]),
+            (Stage, vec![HeldMove(p(500))]),
+            (Stage, vec![Release(p(500))]),
+            (Free, vec![HeldMove(q(200))]),
+            (Free, vec![Click(p(200))]),
+        ]);
+    } else if let Recovery::Batch {
         release_first,
         interleave_move,
     } = recovery
@@ -2084,7 +2144,8 @@ fn workspace_loop(
                 if msg.message == WM_LBUTTONDOWN {
                     cancelled = false;
                 }
-                if scrubbing && GetCapture() != hwnd {
+                if (scrubbing || targeting) && GetCapture() != hwnd {
+                    targeting = false;
                     scrubbing = false;
                 }
                 if header > 0 {

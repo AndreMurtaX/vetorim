@@ -2,14 +2,14 @@
 
 Maintainer action - None required.  
 Desktop priority — Windows first, then native macOS, Debian and Ubuntu checks. Mobile deferred.  
-Current work - VS174 interleaved movement checks passed locally. Hosted Safari limitation remains open.
-Next - Test focus loss between the second slider press and the held move within one batch, followed by a fresh drag.
-Last approval - VS174 movement between release and press.
+Current work - VS175 slider focus recovery checks passed locally. Hosted Safari limitation remains open.
+Next - Test focus loss between two held moves in one batch and preserve only the movement before focus loss.
+Last approval - VS175 slider recovery after focus loss.
 Workspace Studio — target/debug/vetorim-studio.exe. The portable VS66 copy predates VS68 and later language work.
 Latest approved Windows kit — target/VS138-bf39f62b6ea64e5297aee90592bc394d/START.md.  
-VS174 functional review - APPROVED. Integrity review - APPROVED.
+VS175 functional review - APPROVED. Integrity review - APPROVED.
 Latest workspace verification - All six checks passed, including 348 assertions from 23 retrieved workflows.  
-Public baseline - [c535cee](https://github.com/AndreMurtaX/vetorim/commit/c535cee361a5c550c6f781fe7b7aafbf216b333b) through VS173. Last fully green hosted baseline - c78a614.
+Public baseline - [7e703c1](https://github.com/AndreMurtaX/vetorim/commit/7e703c142cd56f9008859a3528dde6a61304b879) through VS174. Last fully green hosted baseline - c78a614.
 
 ## Protocol
 
@@ -2344,3 +2344,13 @@ VS173 hosted follow-up - [Run 53199245336](https://github.com/AndreMurtaX/vetori
 Post three messages in one batch in both orders and both slider directions. Require the uncaptured move to be filtered between release and press. Require the captured move between press and release to reach the second slider over the first track. Check exact native input sequences, capture ownership, both values, subsequent movement and independent reuse. Preserve VS173 and mirror both orders in Node.
 
 Functional review APPROVED ordered inputs, capture ownership, both slider directions and independent reuse. Integrity review APPROVED isolation, compatibility, exact workflow guards and preservation of VS173. All 27 named Studio and 15 Player checks passed on Windows. Omitting either new test failed its guard. The template suite passed including four new Node cases. All six local checks passed with 478 Rust tests passed, 14 ignored and 348 assertions across 23 retrieved examples. Physical input, cross-process capture and browser queue scheduling remain unverified. No production changes or maintainer action required. See the [Actions history](https://github.com/AndreMurtaX/vetorim/actions/workflows/vs67.yml) for hosted results.
+
+VS174 hosted follow-up - [Run 53201435703](https://github.com/AndreMurtaX/vetorim/actions/runs/53201435703) passed Windows and Ubuntu. macOS Chrome passed and Safari reproduced the Starlock and Tidepost screenshot failures.
+
+## VS175 - Focus loss inside the recovery batch
+
+After capture transfer, press the second slider, lose focus and move across the first track in one batch. Require only the press to reach the application. Check capture, both positions, stale movement after focus returns and a fresh drag with and without a delayed release before it. Test both directions on Windows and in Node.
+
+Before the fix, Player delivered Down and Drag in the focus-loss batch. Node reported that the recovery drag survived blur. Windows now releases owned capture on focus loss and checks ownership on right-button movement as well. The web player clears the slider drag on blur and releases any owned pointer capture.
+
+Functional review APPROVED both directions, suppression of stale movement and fresh drags with or without a delayed release. Integrity review APPROVED capture ownership, compatibility and exact workflow guards. All 28 named Studio and 16 Player checks passed on Windows. Omitting either new test failed its guard. Rebuilding the CLI embedded the updated web player and the full template suite passed including four new Node cases. All six local checks passed with 480 Rust tests passed, 14 ignored and 348 assertions across 23 retrieved examples. Synthetic Windows notifications and simulated Node capture do not establish physical input, cross-process behavior or browser scheduling. No maintainer action required. See the [Actions history](https://github.com/AndreMurtaX/vetorim/actions/workflows/vs67.yml) for hosted results.

@@ -2,6 +2,12 @@
 
 Vetorim is a Rust environment for authoring 2D games and interactive vector animations. A creator should be able to distribute a project to a standalone player without including the editor or compiler.
 
+## VS175 - Focus loss during slider recovery
+
+The Windows procedure releases capture on WM_KILLFOCUS only if its own window holds it. This also handles synchronous notifications between queued messages. Held moves require capture for either button. The initial press remains valid and no button release is synthesized. A new press resets the engine's previous slider selection. Exported canvases clear the active slider drag on window blur and release the pointer if captured. The next press starts independently.
+
+The hidden Windows test queues a press on the second slider, focus loss and a held move over the first track before one update. Only Down reaches the application. Returning focus cannot resume movement. With or without a delayed release, a fresh drag moves the second slider from 40 to 60 percent while the first remains at 50 percent. Node dispatches the equivalent events synchronously. No format changes.
+
 ## VS174 - Mouse movement inside the recovery batch
 
 The Windows test inserts a held move over the first track at x = 500. Release, move, press produces only Up and Down because the move has no capture. The second slider starts at 70 percent and reaches 100 percent on the following move. Press, move, release produces Down, Drag and Up in one update. The second slider ends at 60 percent and ignores the following move. The first stays at 50 percent in both orders. Node checks intermediate values synchronously with a reused pointer ID. No runtime or format changes.

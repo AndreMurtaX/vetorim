@@ -213,8 +213,8 @@ mod script_editor;
 pub use desktop::{
     WorkspaceStep, dispatch_file_item, exercise_capture_loss, exercise_focus_click,
     exercise_focus_cycle, exercise_focus_resume, exercise_interrupted_click, exercise_slider_batch,
-    exercise_slider_late_release, exercise_slider_retransfer, exercise_slider_tracks,
-    exercise_slider_transfer, exercise_workspace,
+    exercise_slider_focus, exercise_slider_late_release, exercise_slider_retransfer,
+    exercise_slider_tracks, exercise_slider_transfer, exercise_workspace,
 };
 #[cfg(windows)]
 pub use desktop::{
