@@ -2,6 +2,14 @@
 
 Vetorim is a Rust environment for authoring 2D games and interactive vector animations. A creator should be able to distribute a project to a standalone player without including the editor or compiler.
 
+## 3D01 - Ember Run
+
+The [native example](../crates/vetorim-render/examples/ember_run.rs) explores a three-dimensional course with a two-dimensional vector overlay. Its chase camera transforms world coordinates into camera space and divides by forward depth. The example projects the sampled height field, faceted sled and roadside geometry into existing Vetorim figures. It draws distant strips first, then the sled and panel. This keeps the current renderer and its 512-figure budget. Approximate ordering and a near-depth clamp can cause overlap or clipping artifacts. There is no depth buffer or general mesh importer.
+
+A fixed 10 ms simulation samples the slope for acceleration, measures jump clearance relative to the surface and slows the sled after impacts. At most 250 ms are simulated per update. This arcade model favors repeatable control tests over rigid-body simulation. Run `cargo test --locked -p vetorim-render --example ember_run` to check camera perspective, mesh assembly, controls and finish timing. Pass a fresh BMP path to the example executable for a GPU capture of the starting view.
+
+This experiment adds no script types, scene fields, Studio tools or web playback changes. The existing 2D product and V01 through V07 remain intact. A future reusable 3D scene interface will need separate native and browser evidence.
+
 ## AI02 - Receiver and missing-feature checks
 
 The [search tool](assistant.md#ambiguous-or-missing-apis) resolves explicit code references in questions locally before model selection. It preserves all matching receivers when a member is ambiguous. Unknown qualified names and multiple distinct references yield no candidates. This conservative rule avoids substituting a plausible API for an unknown one but can miss a valid request. Keep the list interface and AI01 service boundary. Measure free-form relevance separately from deterministic checks. V01 through V07 remain unchanged.

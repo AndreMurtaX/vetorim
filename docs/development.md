@@ -2,14 +2,14 @@
 
 Maintainer action - None required.  
 Desktop priority — Windows first, then native macOS, Debian and Ubuntu checks. Mobile deferred.  
-Current work - AI02 receiver and missing-feature checks passed local validation and both reviews. Hosted Safari limitation remains open.
-Next - Candidate AI03 - explain ambiguous and empty results with source-backed clarification prompts. The same-batch fresh press test remains queued.
-Last approval - AI02 ambiguous and unsupported API requests.
+Current work - 3D01 Ember Run native example passed local validation and both reviews. Hosted Safari limitation remains open.
+Next - Candidate 3D02 - test near-plane clipping and depth ordering with overlapping terrain and obstacles. AI03 clarification prompts and the same-batch fresh press test remain queued.
+Last approval - 3D01 Ember Run.
 Workspace Studio — target/debug/vetorim-studio.exe. The portable VS66 copy predates VS68 and later language work.
 Latest approved Windows kit — target/VS138-bf39f62b6ea64e5297aee90592bc394d/START.md.  
-AI02 functional review - APPROVED. Integrity review - APPROVED.
-Latest workspace verification - All six checks passed, including 24 offline receiver cases, 483 catalog assertions and 348 workflow assertions.
-Public baseline - [1a50486](https://github.com/AndreMurtaX/vetorim/commit/1a5048622ce7a4bdbc218e5ad68758ef760f9615) through AI01. Last fully green hosted baseline - c78a614.
+3D01 functional review - APPROVED. Integrity review - APPROVED.
+Latest workspace verification - All six checks and five separate Ember Run tests passed.
+Public baseline - [0069375](https://github.com/AndreMurtaX/vetorim/commit/00693758382dc2c8696f1a5153a3c1dad70022c2) through AI02. Last fully green hosted baseline - c78a614.
 
 ## Protocol
 
@@ -2424,3 +2424,13 @@ On Windows, the AI01 baseline matched 10 of 14 expected ID sets. Both languages 
 Both reviewers initially REJECTED spacing failures. The functional review found dropped unknown prefixes. The integrity review also found an unknown spaced call reaching inference and a namespace mismatch. Fixed path and call recognition, included namespaces and covered five regressions. An earlier test exposed a common word being read as Event. Type hints now require exact case. Both reviewers APPROVED the revised implementation. Punctuation and complex expressions can still confuse the heuristic.
 
 All six checks passed with 484 Rust tests passed, 14 ignored, 190 retrieval records, 483 catalog assertions and 348 workflow assertions. The extracted 454-file kit passed the offline checks and three documented lookups. Hosted checks use no live model. No maintainer action required. See the [Actions history](https://github.com/AndreMurtaX/vetorim/actions/workflows/vs67.yml) for hosted results.
+
+AI02 hosted follow-up - [Run 53242631987](https://github.com/AndreMurtaX/vetorim/actions/runs/53242631987) passed Windows and Ubuntu. macOS Chrome passed and Safari reproduced the Starlock and Tidepost screenshot failures.
+
+## 3D01 - Ember Run
+
+Build an original playable downhill example with a perspective chase camera, elevation-dependent speed, steering, braking, jumping, collisions and a vector overlay. Verify the existing geometry limits, pause, restart and repeatable finishes. Keep it isolated from existing scene files and export.
+
+Initial GPU capture exceeded the 512-figure limit and then the per-figure size limit. Reduced the visible strip count, grouped faces and bounded near-camera magnification. Checked assembly at 121 course positions. Two Windows GPU captures of the starting view matched. The native window opened and responded. Interactive play, other desktop hosts and browser rendering of this example remain unverified.
+
+Integrity review APPROVED isolation, source packaging and render limits. Functional review REJECTED a brake check that a later collision could satisfy. Compare speed and travel before impact at 100 ms. Both reviewers APPROVED the revision. Disabling braking in an extracted 455-file source kit failed that assertion. Restoring the code passed all five example tests. The six local checks passed with 484 Rust tests passed, 14 ignored, 190 retrieval records, 483 catalog assertions and 348 workflow assertions. Windows CI runs the separate example tests. No maintainer action required. See the [Actions history](https://github.com/AndreMurtaX/vetorim/actions/workflows/vs67.yml) for hosted results.
