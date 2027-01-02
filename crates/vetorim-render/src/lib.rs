@@ -51,6 +51,7 @@ pub mod bitmap;
 #[cfg(any(windows, test))]
 mod software;
 pub mod svg;
+pub mod three_d;
 use vetorim_core::Point;
 pub use vetorim_vector::Figure;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

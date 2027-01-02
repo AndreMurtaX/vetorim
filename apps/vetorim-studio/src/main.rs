@@ -8,6 +8,7 @@ mod lettering;
 mod menus;
 mod opacity;
 mod pen;
+mod preview3d;
 mod recipe;
 mod recovery;
 mod sound;
@@ -2758,6 +2759,9 @@ fn run() -> Result<(), String> {
         return vetorim_render::check_appkit(true, |inputs, ms| {
             studio.update_with(inputs, ms, |_, _| Err("Unexpected document command".into()))
         });
+    }
+    if args.peek().is_some_and(|p| p == "--preview-3d") {
+        return preview3d::run(args.skip(1).map(Into::into).collect());
     }
     if args.peek().is_some_and(|p| p == "--import-video") {
         args.next();

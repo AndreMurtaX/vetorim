@@ -25,6 +25,10 @@ def inventory():
     yield "crates/vetorim-core/src/affine.rs"
     yield "crates/vetorim-core/src/lettering.rs"
     yield "crates/vetorim-core/src/path.rs"
+    yield "apps/vetorim-studio/src/preview3d.rs"
+    yield "examples/spires.json"
+    yield "examples/spires.vts"
+    yield "crates/vetorim-render/src/three_d.rs"
     yield "crates/vetorim-render/src/software.rs"
     for filename in ("tidepost.json","tidepost.recipe","tidepost.vts","tidepost.replay","tidepost-pixels.replay","sunvault.json","sunvault.recipe","sunvault.vts","sunvault.replay","sunvault-pixels.replay"):
         yield f"examples/{filename}"

@@ -1,0 +1,48 @@
+public class Spires {
+    public var north:Sprite;
+    public var south:Sprite;
+    public var west:Sprite;
+    public var east:Sprite;
+    public var probe:Sprite;
+    private var column:int = 0;
+    private var row:int = 0;
+
+    public function Spires() {
+        north.addEventListener(MouseEvent.CLICK, forward);
+        north.bindKey(Keyboard.UP);
+        south.addEventListener(MouseEvent.CLICK, back);
+        south.bindKey(Keyboard.DOWN);
+        west.addEventListener(MouseEvent.CLICK, left);
+        west.bindKey(Keyboard.LEFT);
+        east.addEventListener(MouseEvent.CLICK, right);
+        east.bindKey(Keyboard.RIGHT);
+    }
+
+    private function forward(event:MouseEvent):void {
+        if (column === 0 && row > -2) {
+            probe.moveBy(0, -92);
+            row--;
+        }
+    }
+
+    private function back(event:MouseEvent):void {
+        if (column === 0 && row < 2) {
+            probe.moveBy(0, 92);
+            row++;
+        }
+    }
+
+    private function left(event:MouseEvent):void {
+        if (row === 0 && column > -1) {
+            probe.moveBy(-92, 0);
+            column--;
+        }
+    }
+
+    private function right(event:MouseEvent):void {
+        if (row === 0 && column < 1) {
+            probe.moveBy(92, 0);
+            column++;
+        }
+    }
+}

@@ -3,7 +3,7 @@
 mod art;
 #[path = "ember_run/sound.rs"]
 mod sound;
-use vetorim_core::{Arrow, ClosedPath, Gradient, GradientAxis, Knot, Point, Shape};
+use vetorim_core::{Arrow, Gradient, GradientAxis, Point, Shape};
 use vetorim_render::{Figure, Frame, Input};
 
 const FINISH: f32 = 720.;
@@ -335,92 +335,33 @@ impl Run {
 const NEAR: f32 = 4.;
 const FOCAL: f32 = 520.;
 
-#[derive(Clone, Copy, Debug)]
-struct Eye {
-    right: f32,
-    up: f32,
-    depth: f32,
-}
-impl Eye {
-    fn crossing(self, other: Self) -> Self {
-        let t = (NEAR - self.depth) / (other.depth - self.depth);
-        Self {
-            right: self.right + t * (other.right - self.right),
-            up: self.up + t * (other.up - self.up),
-            depth: NEAR,
-        }
-    }
-
-    fn screen(self) -> Point {
-        debug_assert!(self.depth >= NEAR);
-        let scale = FOCAL / self.depth;
-        Point {
-            x: (450. + scale * self.right).round() as i32,
-            y: (270. - scale * self.up).round() as i32,
-        }
-    }
-}
-
-fn clipped(face: &[Eye]) -> Vec<Point> {
-    let mut outline = Vec::with_capacity(face.len() + 2);
-    let Some(&last) = face.last() else {
-        return outline;
-    };
-    let mut previous = last;
-    for &vertex in face {
-        if (previous.depth < NEAR) != (vertex.depth < NEAR) {
-            outline.push(previous.crossing(vertex).screen());
-        }
-        if vertex.depth >= NEAR {
-            outline.push(vertex.screen());
-        }
-        previous = vertex;
-    }
-    // Rounding can merge consecutive corners at the clipping boundary.
-    outline.dedup();
-    if outline.len() > 1 && outline.first() == outline.last() {
-        outline.pop();
-    }
-    outline
-}
+use vetorim_render::three_d::{Camera3D, Vector3, polygon};
 
 struct Camera {
     hill: &'static Level,
-    x: f32,
-    y: f32,
-    z: f32,
-    sin: f32,
-    cos: f32,
+    lens: Camera3D,
 }
 impl Camera {
     fn follow(run: &Run) -> Self {
         let (sin, cos) = run.yaw.sin_cos();
+        let position = Vector3::new(
+            run.x - 8. * sin,
+            run.course().ground(run.x, run.z) + 5.8 + run.height * 0.25,
+            run.z - 8. * cos,
+        );
         Self {
             hill: run.course(),
-            x: run.x - 8. * sin,
-            y: run.course().ground(run.x, run.z) + 5.8 + run.height * 0.25,
-            z: run.z - 8. * cos,
-            sin,
-            cos,
+            lens: Camera3D::new(position, Vector3::new(0.42, run.yaw, 0.), FOCAL, NEAR).unwrap(),
         }
     }
-    fn project(&self, x: f32, y: f32, z: f32) -> Eye {
-        let (dx, up, dz) = (x - self.x, y - self.y, z - self.z);
-        let forward = dz * self.cos + dx * self.sin;
-        let (s, c) = 0.42_f32.sin_cos();
-        Eye {
-            right: dx * self.cos - dz * self.sin,
-            up: up * c + forward * s,
-            depth: forward * c - up * s,
-        }
+    fn project(&self, x: f32, y: f32, z: f32) -> Vector3 {
+        self.lens.view(Vector3::new(x, y, z))
     }
-    fn surface(&self, x: f32, z: f32) -> Eye {
+    fn surface(&self, x: f32, z: f32) -> Vector3 {
         self.project(x, self.hill.ground(x, z), z)
     }
 }
-
-#[derive(Default)]
-struct Canvas(Vec<Figure>);
+struct Canvas(Vec<Figure>, Camera3D);
 impl Canvas {
     fn shape(&mut self, shape: Shape, x: i32, y: i32, w: i32, h: i32, rgb: u32) {
         self.0.push(Figure {
@@ -434,28 +375,8 @@ impl Canvas {
         });
     }
     fn poly(&mut self, points: &[Point], color: u32) {
-        let (mut left, mut right, mut top, mut bottom) = (i32::MAX, i32::MIN, i32::MAX, i32::MIN);
-        for p in points {
-            left = left.min(p.x);
-            right = right.max(p.x);
-            top = top.min(p.y);
-            bottom = bottom.max(p.y);
-        }
-        let (w, h) = (right - left, bottom - top);
-        if w == 0 || h == 0 || right < 0 || bottom < 0 || left >= 900 || top >= 540 {
-            return;
-        }
-        let knots = points
-            .iter()
-            .map(|p| {
-                Knot::corner(Point {
-                    x: (p.x - left) * 10000 / w,
-                    y: (p.y - top) * 10000 / h,
-                })
-            })
-            .collect();
-        if let Ok(path) = ClosedPath::new(knots) {
-            self.shape(Shape::Path(path), left, top, w, h, color);
+        if let Some(f) = polygon(points, color) {
+            self.0.push(f);
         }
     }
     fn text(&mut self, x: i32, y: i32, scale: i32, msg: &str, color: u32) {
@@ -468,8 +389,8 @@ impl Canvas {
             color,
         );
     }
-    fn face(&mut self, corners: &[Eye], color: u32) {
-        let points = clipped(corners);
+    fn face(&mut self, corners: &[Vector3], color: u32) {
+        let points = self.1.outline(corners);
         if points.len() >= 3 {
             self.poly(&points, color);
         }
@@ -676,11 +597,11 @@ impl Canvas {
 }
 
 fn frame(r: &Run) -> Frame {
-    let mut canvas = Canvas::default();
     let mut camera = Camera::follow(r);
     if r.mode == Mode::Ready {
-        camera.x -= 3.;
+        camera.lens.position.x -= 3.;
     }
+    let mut canvas = Canvas(Vec::new(), camera.lens);
     canvas.sky(r);
     canvas.course(r, &camera);
     canvas.hud(r);
@@ -837,9 +758,14 @@ fn main() -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    fn screen(p: Vector3) -> Option<Point> {
+        Camera::follow(&Run::default()).lens.screen(p)
+    }
     #[test]
     fn near_plane_cuts_edges_before_projection() {
-        let v = |right, up, depth| Eye { right, up, depth };
+        let v = Vector3::new;
+        let lens = Camera::follow(&Run::default()).lens;
+        let clipped = |p: &[Vector3]| lens.outline(p);
         let a = v(-2., 0., 2.);
         let b = v(2., 0., 6.);
         let c = v(0., 2., 6.);
@@ -849,14 +775,18 @@ mod tests {
             vec![
                 Point { x: 320, y: 140 },
                 Point { x: 450, y: 270 },
-                b.screen(),
-                c.screen()
+                screen(b).unwrap(),
+                screen(c).unwrap()
             ]
         );
         let edge = v(0., 0., NEAR);
         assert_eq!(
             clipped(&[edge, b, c]),
-            vec![edge.screen(), b.screen(), c.screen()]
+            vec![
+                screen(edge).unwrap(),
+                screen(b).unwrap(),
+                screen(c).unwrap()
+            ]
         );
         assert_eq!(clipped(&[a, edge, c]).len(), 3);
         assert_eq!(clipped(&[a, v(0., 1., 2.), b]).len(), 3);
@@ -873,9 +803,9 @@ mod tests {
                 ..Run::default()
             };
             let camera = Camera::follow(&r);
-            let anchor = camera.surface(r.x, r.z).screen();
+            let anchor = screen(camera.surface(r.x, r.z)).unwrap();
             assert_eq!(anchor.x, 450);
-            let distant = camera.surface(r.x, r.z + 50.).screen();
+            let distant = screen(camera.surface(r.x, r.z + 50.)).unwrap();
             (anchor, distant)
         };
         let (anchor, straight) = view(0.);
@@ -897,7 +827,7 @@ mod tests {
             r.advance(&[Input::Arrow(key)], 0);
             r.advance(&[], 100);
             let c = Camera::follow(&r);
-            assert_eq!(c.surface(r.x, r.z).screen().x, 450);
+            assert_eq!(screen(c.surface(r.x, r.z)).unwrap().x, 450);
             let image = frame(&r);
             let bar = &image.figures[image.figures.len() - 3];
             assert_eq!(bar.pos, Point { x: 0, y: 506 });
@@ -908,7 +838,7 @@ mod tests {
             assert_eq!(r.yaw, yaw);
             r.advance(&[Input::Key(82)], 0);
             assert_eq!(r.yaw, 0.);
-            (yaw, c.surface(0., 50.).screen().x)
+            (yaw, screen(c.surface(0., 50.)).unwrap().x)
         };
         let left = turn(Arrow::Left);
         let right = turn(Arrow::Right);
@@ -942,7 +872,7 @@ mod tests {
                 .find(|(_, f)| f.rgb == 0xe0f4f6)
                 .unwrap()
                 .0;
-            let base = Camera::follow(&r).surface(x, z).screen();
+            let base = screen(Camera::follow(&r).surface(x, z)).unwrap();
             for patch in [&objects[supporting], &objects[closer]] {
                 assert!(patch.pos.y <= base.y + 4 && patch.pos.y + patch.size.y >= base.y - 4);
             }
@@ -961,8 +891,8 @@ mod tests {
     fn camera_and_course() {
         let r = Run::default();
         let c = Camera::follow(&r);
-        let near = c.surface(1., 0.).screen();
-        let far = c.surface(1., 40.).screen();
+        let near = screen(c.surface(1., 0.)).unwrap();
+        let far = screen(c.surface(1., 40.)).unwrap();
         assert!(near.x > far.x && near.y > far.y && far.x > 450);
         let mut geometry = vetorim_vector::GeometryCache::default();
         for z in (0..=720).step_by(6) {

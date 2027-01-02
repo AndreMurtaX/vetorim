@@ -2,6 +2,19 @@
 
 Build a 2D game or vector animation from a drawing and optional typed controller. Start with [your first game](getting-started.md) to create a six-second challenge from an empty stage.
 
+## Preview a scripted 3D scene
+
+On Windows run [SpiresStudio.cmd](../SpiresStudio.cmd) in a checkout with cached dependencies, or use the first command below. The second command opens the regular editor for the same drawing and script.
+
+```shell
+cargo run --locked -p vetorim-studio -- --preview-3d examples/spires.json examples/spires.vts
+cargo run --locked -p vetorim-studio -- examples/spires.json --script examples/spires.vts
+```
+
+Use the arrow keys to move the orange probe along the cross. Return to the center to change axes. A and D orbit the scene, W and S tilt the camera, Z and X zoom. Space freezes the simulation while the camera remains active. R reloads the saved drawing and script, restarting the controller while retaining the view and pause state. A failed load keeps the last working pair. Append a new BMP path to the first command to capture the initial frame without opening a window.
+
+Edit [the drawing](../examples/spires.json) and [the controller](../examples/spires.vts) to experiment. Each solid rectangle becomes a column with a square footprint. Width sets both base dimensions and height sets elevation. Moving a layer right increases X, moving it up increases Z. The stage center is the world origin on the ground. Use up to 40 opaque rectangles with translation only. The preview forwards arrow bindings and advances the existing engine. It does not forward mouse picking, save camera changes, or change the regular 2D exports. See the [projection contract](architecture.md#3d05---reusable-projection-and-studio-preview).
+
 ## Try Ember Run
 
 Launch the [native downhill game](../crates/vetorim-render/examples/ember_run.rs) from the repository root with `cargo run --release --locked -p vetorim-render --example ember_run`. Use Left or Right on the start screen to select a challenge. Press Space to launch.

@@ -1,15 +1,15 @@
 # Vetorim | Development log
 
-Maintainer action - None for the completed MAC01-R1 physical run.
+Maintainer action - None for 3D05. MAC01-R1 passed on the physical Mac.
 Desktop priority — Windows first, then native macOS, Debian and Ubuntu checks. Mobile deferred.  
-Current work - MAC01-R1 passed on physical Apple Silicon.
-Next - Verify Windows and Ubuntu push results. Track hosted Safari separately on demand.
-Last approval - MAC01-R1 physical verification and publication approved by both reviewers.
+Current work - 3D05 reusable 3D projection and scripted Studio preview on Windows. MAC01-R1 passed separately before this update.
+Next - Evaluate explicit per-object depth and picking for the Studio preview. Keep MAC01 evidence separate.
+Last approval - 3D05 renderer and Studio preview for publication.
 Workspace Studio — target/debug/vetorim-studio.exe. The portable VS66 copy predates VS68 and later language work.
 Latest approved Windows kit — target/VS138-bf39f62b6ea64e5297aee90592bc394d/START.md.  
-3D04 functional and integrity reviews - APPROVED by both reviewers.
+3D05 functional and integrity reviews - APPROVED by both reviewers.
 Latest workspace verification - All six checks and 23 separate Ember Run tests passed.
-Public baseline - [3490845](https://github.com/AndreMurtaX/vetorim/commit/3490845fb69812ec144879b692e210a6c5006f80) through 3D04. Last fully green hosted baseline - c78a614.
+Public baseline - [fe4c03b](https://github.com/AndreMurtaX/vetorim/commit/fe4c03bdf59a3b9877037590119536a248a39388) through MAC01-R1. Hosted macOS is manual.
 
 ## MAC01-R1 - Physical Apple Silicon verification
 
@@ -2474,3 +2474,9 @@ Use the [Mac mini workflow](platforms.md#primary-mac-mini-check) as the primary 
 [3D04 hosted results](https://github.com/AndreMurtaX/vetorim/actions/runs/53297240973) passed Windows including 23 Ember Run tests and Ubuntu. Hosted Safari failed the two original Starlock and Tidepost screenshot checks. The Windows execution sandbox denied local SSH before authentication. No physical Mac result is claimed.
 
 MAC01 functional and integrity reviews APPROVED for tooling publication. The integrity review initially rejected saving a client verdict before checking SSH status. The client now logs the status and publishes a report only after all checks pass. Five offline tests exercise the report contract. Local workspace validation passed and a fresh source snapshot excluded the local host alias. Live Apple Silicon, Safari and Metal checks remain pending.
+
+## 3D05 - Reusable projection and scripted preview
+
+Acceptance required reusable vector math, poses, perspective, clipping, indexed meshes and bounded scene projection, an unchanged Ember Run image set and [a working Studio preview](README.md#preview-a-scripted-3d-scene) driven by a typed script. No new 3D syntax or serialized fields. The first preview exceeded the lettering limit, showed back faces and overlapped the controls. Split the labels, culled cube back faces and reframed the camera. The integrity review rejected a projected width of 10200 pixels. Clip oversized paths to the viewport and test both direct and scene output through GeometryCache. Both final reviews APPROVED.
+
+All six checks passed on Windows with 491 Rust tests passed and 14 ignored. All 23 Ember Run tests passed separately. All 21 release GPU images matched the prior 3D04 gallery byte for byte. Verified the Spires controller, camera and reload with simulated input. The default Studio build reproduced the reviewed Windows offscreen preview. Physical keyboard operation, other platforms and 3D web exports were not tested. No maintainer action is needed for this Windows increment.

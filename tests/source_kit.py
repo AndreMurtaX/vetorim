@@ -23,7 +23,7 @@ def names():
     paths.update(("tests/gallery.html", "tests/web_host.js", "tests/web_report.js", "tests/web_report_test.cjs", "tests/test_web_report.py"))
     paths.update(("tests/FlightStudio.cmd", "tests/GridStudio.cmd", "tests/ScoreboardStudio.cmd", "tests/ControlsStudio.cmd"))
     paths.update(("AGENTS.md", "BrowserCheck.cmd", "README.md", "vetorim.md", ".gitignore", "Fireflies.cmd", "FlightStudio.cmd",
-                  "StarlockStudio.cmd", "TidepostStudio.cmd", "Player.cmd", "Studio.cmd", "Status.cmd", "START.md"))
+                  "StarlockStudio.cmd", "SpiresStudio.cmd", "TidepostStudio.cmd", "Player.cmd", "Studio.cmd", "Status.cmd", "START.md"))
     paths.update(f"docs/{name}.md" for name in (
         "README", "getting-started", "studio", "api", "script-api", "cookbook", "assistant", "studio-architecture",
         "architecture", "workflows", "vetorim-script", "arquitetura", "continuidade", "development", "platforms",

@@ -2,6 +2,14 @@
 
 Vetorim is a Rust environment for authoring 2D games and interactive vector animations. A creator should be able to distribute a project to a standalone player without including the editor or compiler.
 
+## 3D05 - Reusable projection and Studio preview
+
+[vetorim_render::three_d](../crates/vetorim-render/src/three_d.rs) projects onto the existing 900 by 540 vector stage. Positive X points right, Y up and Z forward. Transform3D applies scale, then rotations in radians around X, Y and Z, then translation. Camera3D applies the inverse pose without scale. Focal length is in pixels. Clip convex faces at the positive near distance before division and round to stage coordinates. Ember Run shares the camera, clipper and path conversion while retaining its terrain strip order.
+
+Scene3D instances share indexed Mesh3D data. Custom triangles are two-sided. The cube constructor culls back faces. Stable sorting by mean camera depth is an approximation. Intersections, large overlapping faces and views inside a cube may need different geometry or a depth buffer. Limit input to 512 triangles per scene and 1536 vertices per mesh. Invalid indices, non-finite values, zero scale and out-of-range camera-space coordinates are rejected. Subpixel or invalid paths and extreme projections beyond one million pixels can be omitted. Reserve stage capacity for any added overlays.
+
+The [Studio preview](../apps/vetorim-studio/src/preview3d.rs) maps rectangle centers to X and Z relative to the stage center. It consumes the existing VM frame without extending the source schema, script types, bytecode or exporter. This lets [Spires](README.md#preview-a-scripted-3d-scene) use standard keyboard events and Sprite.moveBy. Native 3D script types, persistent 3D editing, textures and web projection are outside this increment.
+
 ## MAC01-R1 - Separate display and Canvas checks
 
 R1 supersedes the original VS148 restriction on context access after the paused viewport has been captured. Size the WebDriver window using the browser chrome and the exported layout. Require 900 by 540 CSS pixels and sample pixel centers. Compare all six display points to a known sRGB palette passed through the screenshot ICC profile and the same BMP conversion. The display can clip saturated colors. Converting the screenshot back to sRGB alone cannot restore them.
