@@ -2,6 +2,12 @@
 
 Vetorim is a Rust environment for authoring 2D games and interactive vector animations. A creator should be able to distribute a project to a standalone player without including the editor or compiler.
 
+## 3D06 - Preview picking and adjustable depth
+
+Scene3D retains instance indices through clipping, culling and stable sorting. Picking walks the same projected contours in reverse paint order, including edges. This follows the displayed approximation even when triangle intersections would give a different geometric ray hit. The two control strips ignore clicks.
+
+Engine.indexed_frame preserves source indices through visibility filtering. The preview maps visible instances back to those indices and keeps one depth per layer. Each adjustment changes the Z scale around the existing center. The gold highlight is local to the projected mesh. A successful reload clears selection and overrides. A rejected reload preserves them. There are no new serialized fields, script events or export changes.
+
 ## 3D05 - Reusable projection and Studio preview
 
 [vetorim_render::three_d](../crates/vetorim-render/src/three_d.rs) projects onto the existing 900 by 540 vector stage. Positive X points right, Y up and Z forward. Transform3D applies scale, then rotations in radians around X, Y and Z, then translation. Camera3D applies the inverse pose without scale. Focal length is in pixels. Clip convex faces at the positive near distance before division and round to stage coordinates. Ember Run shares the camera, clipper and path conversion while retaining its terrain strip order.

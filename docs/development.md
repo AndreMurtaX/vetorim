@@ -1,15 +1,15 @@
 # Vetorim | Development log
 
-Maintainer action - None for 3D05. MAC01-R1 passed on the physical Mac.
+Maintainer action - None required for the 3D06 source changes.
 Desktop priority — Windows first, then native macOS, Debian and Ubuntu checks. Mobile deferred.  
-Current work - 3D05 reusable 3D projection and scripted Studio preview on Windows. MAC01-R1 passed separately before this update.
-Next - Evaluate explicit per-object depth and picking for the Studio preview. Keep MAC01 evidence separate.
-Last approval - 3D05 renderer and Studio preview for publication.
+Current work - 3D06 selection and per-layer depth in the native 3D preview.
+Next - Evaluate saving preview settings separately from the original drawing, with safe handling of renamed or missing layer IDs.
+Last approval - 3D06 picking and depth controls for publication.
 Workspace Studio — target/debug/vetorim-studio.exe. The portable VS66 copy predates VS68 and later language work.
 Latest approved Windows kit — target/VS138-bf39f62b6ea64e5297aee90592bc394d/START.md.  
-3D05 functional and integrity reviews - APPROVED by both reviewers.
-Latest workspace verification - All six checks and 23 separate Ember Run tests passed.
-Public baseline - [fe4c03b](https://github.com/AndreMurtaX/vetorim/commit/fe4c03bdf59a3b9877037590119536a248a39388) through MAC01-R1. Hosted macOS is manual.
+3D06 functional and integrity reviews - APPROVED by both reviewers.
+Latest workspace verification - 429 Rust tests passed, six ignored and 22 separate Ember Run tests passed on Apple Silicon.
+Public baseline - [0c363c0](https://github.com/AndreMurtaX/vetorim/commit/0c363c00a5a874f43f596f9617616c86ec61867b) through 3D05. Hosted macOS is manual.
 
 ## MAC01-R1 - Physical Apple Silicon verification
 
@@ -2480,3 +2480,9 @@ MAC01 functional and integrity reviews APPROVED for tooling publication. The int
 Acceptance required reusable vector math, poses, perspective, clipping, indexed meshes and bounded scene projection, an unchanged Ember Run image set and [a working Studio preview](README.md#preview-a-scripted-3d-scene) driven by a typed script. No new 3D syntax or serialized fields. The first preview exceeded the lettering limit, showed back faces and overlapped the controls. Split the labels, culled cube back faces and reframed the camera. The integrity review rejected a projected width of 10200 pixels. Clip oversized paths to the viewport and test both direct and scene output through GeometryCache. Both final reviews APPROVED.
 
 All six checks passed on Windows with 491 Rust tests passed and 14 ignored. All 23 Ember Run tests passed separately. All 21 release GPU images matched the prior 3D04 gallery byte for byte. Verified the Spires controller, camera and reload with simulated input. The default Studio build reproduced the reviewed Windows offscreen preview. Physical keyboard operation, other platforms and 3D web exports were not tested. No maintainer action is needed for this Windows increment.
+
+## 3D06 - Select and adjust individual columns
+
+[Studio preview](README.md#preview-a-scripted-3d-scene) clicks use the last painted contour. Test overlapping faces, empty corners, ties, clipping, layer visibility, HUD exclusion, independent depth limits and reset. Pausing keeps editing available. Failed reloads keep the current state and successful reloads clear overrides. The source and VM frame stay unchanged.
+
+Both reviewers APPROVED publication. Workspace build, formatting, targeted Clippy and 429 Rust tests passed on Apple Silicon with six ignored. All 22 local Ember Run tests passed separately. Checked the gold probe at depth 78 in an isolated software render with simulated input. The dependency and retrieval checks passed for 15 packages and 190 records. The wider verification script stopped at a sandboxed sysctl call. No Metal adapter was visible in that session. Physical pointer input and GPU presentation remain unverified for this increment. MAC01-R1 evidence applies only to its own revision.

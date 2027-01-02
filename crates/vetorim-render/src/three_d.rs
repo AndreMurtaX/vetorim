@@ -261,9 +261,46 @@ pub struct Scene3D {
 impl Scene3D {
     /// Stable painter order by mean depth. Intersecting triangles require manual subdivision.
     pub fn figures(&self, camera: &Camera3D) -> Result<Vec<Figure>, String> {
+        Ok(self.faces(camera)?.into_iter().map(|(_, f)| f).collect())
+    }
+
+    /// Return the last painted instance at this stage point, including polygon edges.
+    pub fn pick(&self, camera: &Camera3D, point: Point) -> Result<Option<usize>, String> {
+        if !(0..WIDTH).contains(&point.x) || !(0..HEIGHT).contains(&point.y) {
+            return Ok(None);
+        }
+        Ok(self
+            .faces(camera)?
+            .into_iter()
+            .rev()
+            .find_map(|(index, face)| {
+                let x = f64::from(point.x - face.pos.x) / f64::from(face.size.x);
+                let y = f64::from(point.y - face.pos.y) / f64::from(face.size.y);
+                if !(0.0..=1.0).contains(&x) || !(0.0..=1.0).contains(&y) {
+                    return None;
+                }
+                let edges = face.shape.contour();
+                let mut previous = *edges.last()?;
+                let mut inside = false;
+                for &(bx, by) in edges {
+                    let (ax, ay) = previous;
+                    let cross = (x - ax) * (by - ay) - (y - ay) * (bx - ax);
+                    if cross.abs() < 1e-12 && (x - ax) * (x - bx) + (y - ay) * (y - by) <= 1e-12 {
+                        return Some(index);
+                    }
+                    if (ay > y) != (by > y) && (cross < 0.) == (by > ay) {
+                        inside = !inside;
+                    }
+                    previous = (bx, by);
+                }
+                inside.then_some(index)
+            }))
+    }
+
+    fn faces(&self, camera: &Camera3D) -> Result<Vec<(usize, Figure)>, String> {
         let mut sorted = Vec::new();
         let mut budget = 512;
-        for item in &self.objects {
+        for (index, item) in self.objects.iter().enumerate() {
             let mesh = &item.mesh;
             let t = item.transform;
             if !t.position.valid()
@@ -299,7 +336,7 @@ impl Scene3D {
                 }
                 let outline = camera.outline(&tri);
                 if let Some(f) = polygon(&outline, color) {
-                    sorted.push((tri[0].z + tri[1].z + tri[2].z, f));
+                    sorted.push((tri[0].z + tri[1].z + tri[2].z, (index, f)));
                 }
             }
         }
@@ -420,6 +457,25 @@ mod tests {
             },
         }
     }
+    #[test]
+    fn pick_uses_painted_contours_and_stable_order() {
+        let mut scene = Scene3D {
+            objects: vec![instance(2., 1), instance(4., 2)],
+        };
+        let pick = |scene: &Scene3D, x, y| scene.pick(&camera(), Point { x, y }).unwrap();
+        assert_eq!(pick(&scene, 450, 260), Some(0));
+        assert_eq!(pick(&scene, 402, 222), None);
+        assert_eq!(pick(&scene, 450, 220), Some(0));
+        scene.objects[1] = instance(2., 2);
+        assert_eq!(pick(&scene, 450, 260), Some(1));
+        scene.objects[1] = instance(0.5, 2);
+        assert_eq!(pick(&scene, 450, 260), Some(0));
+        assert_eq!(pick(&scene, -1, 260), None);
+        assert_eq!(pick(&scene, 900, 260), None);
+        scene.objects[0].transform.scale.x = 0.;
+        assert!(scene.pick(&camera(), Point { x: 450, y: 260 }).is_err());
+    }
+
     #[test]
     fn vector_and_camera_inverse() {
         let x = v(1., 0., 0.);

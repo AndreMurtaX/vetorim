@@ -679,6 +679,10 @@ impl Engine {
         self.world_pos(self.scene.objects.iter().position(|o| o.id == id)?)
     }
     pub fn frame(&self) -> Vec<Figure> {
+        self.indexed_frame().map(|(_, figure)| figure).collect()
+    }
+    /// Retain source layer indices even when preceding layers are hidden.
+    pub fn indexed_frame(&self) -> impl Iterator<Item = (usize, Figure)> + '_ {
         let mut alpha = self.alpha.clone();
         for (local, o) in alpha.iter_mut().zip(&self.scene.objects) {
             if let Some(m) = &o.motion
@@ -693,20 +697,22 @@ impl Engine {
             .zip(&self.scene.objects)
             .enumerate()
             .filter(|(i, _)| self.shown[*i])
-            .filter_map(|(i, (m, o))| {
+            .filter_map(move |(i, (m, o))| {
                 let m = m?;
                 m.bounds(o.size)?;
-                Some(Figure {
-                    transform: (!m.is_translation()).then_some(m),
-                    alpha: (alpha[i] * 255.).round() as u8,
-                    pos: m.origin(),
-                    size: o.size,
-                    shape: self.current_shape(i),
-                    rgb: self.palette.color(&o.id),
-                    gradient: self.gradients[i],
-                })
+                Some((
+                    i,
+                    Figure {
+                        transform: (!m.is_translation()).then_some(m),
+                        alpha: (alpha[i] * 255.).round() as u8,
+                        pos: m.origin(),
+                        size: o.size,
+                        shape: self.current_shape(i),
+                        rgb: self.palette.color(&o.id),
+                        gradient: self.gradients[i],
+                    },
+                ))
             })
-            .collect()
     }
     pub fn pick(&self, p: Point) -> Option<usize> {
         self.world()
@@ -1172,6 +1178,31 @@ impl Host for Engine {
             t.running = false
         }
     }
+}
+
+#[test]
+fn indexed_frame_retains_hidden_layer_gaps() {
+    let mut engine = Engine::new(
+        Scene::parse(
+            br##"{"version":1,"background":"#ffffff","objects":[
+ {"id":"a","shape":"rect","pos":{"x":0,"y":0},"size":{"x":10,"y":10},"color":"#000000"},
+ {"id":"b","shape":"rect","pos":{"x":0,"y":0},"size":{"x":20,"y":20},"color":"#112233"}
+ ]}"##,
+        )
+        .unwrap(),
+    )
+    .unwrap();
+    engine.set_visible("a", false);
+    let indexed: Vec<_> = engine.indexed_frame().collect();
+    assert_eq!(indexed.len(), 1);
+    assert_eq!(indexed[0].0, 1);
+    assert_eq!(indexed[0].1.rgb, 0x112233);
+    assert!(indexed[0].1 == engine.frame()[0]);
+    engine.set_visible("a", true);
+    assert_eq!(
+        engine.indexed_frame().map(|(i, _)| i).collect::<Vec<_>>(),
+        [0, 1]
+    );
 }
 
 #[test]
