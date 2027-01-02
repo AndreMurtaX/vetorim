@@ -2,14 +2,14 @@
 
 Maintainer action - None required.  
 Desktop priority — Windows first, then native macOS, Debian and Ubuntu checks. Mobile deferred.  
-Current work - 3D02 chase camera and clipping passed local validation and both reviews. Hosted Safari limitation remains open.
-Next - Candidate 3D03 - compare terrain-relative jumps with ballistic flight and slope-sensitive landing. AI03 clarification prompts and the same-batch fresh press test remain queued.
-Last approval - 3D02 chase camera and clipping.
+Current work - 3D03 Ember Run time trial passed local validation and both reviews. Hosted Safari limitation remains open.
+Next - Candidate 3D04 - add distinct terrain profiles and validate level-specific jumps and landing. AI03 and the same-batch fresh press test remain queued.
+Last approval - 3D03 Ember Run time trial.
 Workspace Studio — target/debug/vetorim-studio.exe. The portable VS66 copy predates VS68 and later language work.
 Latest approved Windows kit — target/VS138-bf39f62b6ea64e5297aee90592bc394d/START.md.  
-3D02 functional review - APPROVED. Integrity review - APPROVED.
-Latest workspace verification - All six checks and nine separate Ember Run tests passed.
-Public baseline - [a64e780](https://github.com/AndreMurtaX/vetorim/commit/a64e780bf3d562495bc112e5ec05092bea915bb7) through 3D01. Last fully green hosted baseline - c78a614.
+3D03 functional review - APPROVED. Integrity review - APPROVED.
+Latest workspace verification - All six checks and fifteen separate Ember Run tests passed.
+Public baseline - [0afb638](https://github.com/AndreMurtaX/vetorim/commit/0afb638838630c9d6f47e9a3305cc1b06565b101) through 3D02. Last fully green hosted baseline - c78a614.
 
 ## Protocol
 
@@ -2444,3 +2444,11 @@ Verify both turn directions, a stationary panel, pause and restart, clipped and 
 Integrity review APPROVED the projection bounds and source compatibility. Functional review initially REJECTED a test that could pass through lateral translation alone. Both reviews APPROVED the new fixed-position rotation test. Disabling camera yaw in a temporary 455-file source kit failed only that test. Restoring it passed all nine example tests, including crossing edges, terrain and rock order and assembly at 121 positions. Two Windows GPU captures of the same jump matched. Reusing the capture path failed without changing the file.
 
 All six local checks passed with 484 Rust tests passed, 14 ignored, 190 retrieval records, 483 catalog assertions and 348 workflow assertions. This native experiment retains approximate strip ordering. Interactive steering and other GPU hosts were not tested here. No maintainer action required. See the [Actions history](https://github.com/AndreMurtaX/vetorim/actions/workflows/vs67.yml) for hosted results.
+
+## 3D03 - Ember Run time trial
+
+Turn the native example into a playable game with selectable challenges, gems, boosts, shields, time limits, scoring, replay and progression. Prove all levels are winnable through game inputs and that doing nothing cannot win. Exercise loss reasons, bonus limits, final-tick behavior, restart and session records.
+
+Simulated keyboard commands at 150 ms intervals won all three challenges. An idle sled lost on every level. Tests cover collection, streaks, shields, timeout, missed quotas, final-tick completion, pause, retry, level selection, score and rendering. Both reviewers initially REJECTED the circular score assertion. Both APPROVED independent totals for four wins across two levels. In a temporary 455-file kit, suppressing finish bonuses and overwriting a higher best score each failed the new test. Restoring the source passed all 15 tests.
+
+All six checks passed with 484 Rust tests passed, 14 ignored, 190 retrieval records, 483 catalog assertions and 348 workflow assertions. Inspected Windows GPU captures and verified native window startup. Full races used simulated game inputs. Human difficulty balance, other platforms and web playback are unverified. Levels share terrain and records last for the session. No maintainer action required. See the [Actions history](https://github.com/AndreMurtaX/vetorim/actions/workflows/vs67.yml) for hosted results.

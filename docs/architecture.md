@@ -2,6 +2,12 @@
 
 Vetorim is a Rust environment for authoring 2D games and interactive vector animations. A creator should be able to distribute a project to a standalone player without including the editor or compiler.
 
+## 3D03 - Ember Run time trial
+
+The [native game](README.md#try-ember-run) uses three challenge configurations over one terrain. Each configuration supplies pickup and rock positions to both simulation and rendering. The simulation consumes each gem crossing once by distance. Jump height affects rocks, while gem collection depends on lateral alignment. Increasing difficulty shifts pickup lanes and obstacles, narrows collection zones and changes time, shield and quota limits.
+
+Every 10 ms tick processes motion, pickups, impacts and then the outcome. An exhausted shield takes precedence. A qualifying finish on the deadline wins. A Space input in that same update cannot dismiss the result. Session records live outside individual attempts and reset on process exit. There is no save format change. The 3D02 rendering and platform limitations remain in effect.
+
 ## 3D02 - Chase camera and clipping
 
 Ember Run now smooths camera yaw in the 10 ms simulation using steering and a 12-meter look ahead. The camera rotates around the sled. Distant peaks shift with yaw while the panel stays in screen coordinates. Pause freezes the view and reset clears the heading.

@@ -4,9 +4,19 @@ Build a 2D game or vector animation from a drawing and optional typed controller
 
 ## Try Ember Run
 
-Launch the experimental [native downhill example](../crates/vetorim-render/examples/ember_run.rs) from the repository root with `cargo run --locked -p vetorim-render --example ember_run`. Press Space to start, pause or resume. Tap Left or Right to steer in two-meter steps, or drag across the stage. Up jumps and Down brakes briefly. Press R to reset, then Space to launch again.
+Launch the [native downhill game](../crates/vetorim-render/examples/ember_run.rs) from the repository root with `cargo run --locked -p vetorim-render --example ember_run`. Use Left or Right on the start screen to select a challenge. Press Space to launch.
 
-Follow the flags for 720 meters. Deep snow beyond the blue markings slows the sled. Steer around dark rocks or jump over them. The timer tracks simulation time. This Rust rendering experiment runs separately from Studio and the web exporter. See the [projection limits](architecture.md#3d02---chase-camera-and-clipping).
+| Level | Gold gems needed out of 22 | Time | Shield points |
+| --- | ---: | ---: | ---: |
+| Easy | 6 | 60 s | 6 |
+| Sport | 12 | 45 s | 4 |
+| Expert | 18 | 35 s | 2 |
+
+Reach the finish at 720 meters with enough gems, time and at least one shield point. The last tick counts. Line up the white pointer with the gold zone below the score. Tap Left or Right to move two meters or drag across the stage. Up jumps over rocks and Down brakes briefly. You can collect while airborne. Deep snow beyond the markings slows the sled.
+
+Every gem adds speed and scores 100 points times the current streak, up to five times. Missing a gem or hitting a rock breaks the streak. Rocks also cost a shield point. Finishing successfully adds one point per remaining hundredth of a second and 250 per remaining shield point. Each level keeps its best winning score until exit.
+
+Space pauses or resumes during play. After a loss, Space retries. After a win, Space selects the next challenge, cycling to Easy after Expert. R returns to the level selector. This native game runs separately from Studio and the web exporter. See the [projection limits](architecture.md#3d02---chase-camera-and-clipping).
 
 The camera turns with steering and follows the upcoming bend. Press Space to pause at an obstacle and see how its position changes relative to the sled. To inspect a repeatable mid-jump view without opening a window, run `cargo run --locked -p vetorim-render --example ember_run -- --turn turn.bmp` with a new output path. This capture requires a compatible GPU.
 

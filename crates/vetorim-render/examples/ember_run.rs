@@ -1,4 +1,4 @@
-//! Ember Run. An experimental downhill course projected onto the Vetorim stage.
+//! Ember Run. A downhill time trial projected onto the Vetorim stage.
 use vetorim_core::{Arrow, ClosedPath, Gradient, GradientAxis, Knot, Point, Shape};
 use vetorim_render::{Figure, Frame, Input};
 
@@ -25,6 +25,67 @@ fn rock(i: i32) -> (f32, f32) {
     (center(z) + ((i * 7) % 11 - 5) as f32, z)
 }
 
+const GOLD: u32 = 0xffc13a;
+const GEMS: u32 = 22;
+struct Level {
+    name: &'static str,
+    goal: u32,
+    seconds: u32,
+    shields: u32,
+    radius: f32,
+    offset: f32,
+}
+const LEVELS: [Level; 3] = [
+    Level {
+        name: "01  EASY",
+        goal: 6,
+        seconds: 60,
+        shields: 6,
+        radius: 1.95,
+        offset: 0.,
+    },
+    Level {
+        name: "02  SPORT",
+        goal: 12,
+        seconds: 45,
+        shields: 4,
+        radius: 1.65,
+        offset: 2.,
+    },
+    Level {
+        name: "03  EXPERT",
+        goal: 18,
+        seconds: 35,
+        shields: 2,
+        radius: 1.35,
+        offset: 3.5,
+    },
+];
+impl Level {
+    fn gem(&self, index: u32) -> (f32, f32) {
+        let z = 16. + 32. * index as f32;
+        let side = if index % 4 < 2 { 1. } else { -1. };
+        let lane = (center(z) + side * self.offset).clamp(-8., 8.);
+        ((lane / 2.).round() * 2., z)
+    }
+    fn obstacle(&self, index: i32) -> (f32, f32) {
+        let (x, z) = rock(index);
+        let bias = if index % 2 == 0 {
+            self.offset
+        } else {
+            -self.offset
+        };
+        ((x + bias).clamp(-9., 9.), z)
+    }
+}
+
+#[derive(PartialEq, Debug, Clone, Copy)]
+enum Loss {
+    Time,
+    Shields,
+    Gems,
+}
+
 #[derive(Default, PartialEq, Debug, Clone, Copy)]
 enum Mode {
     #[default]
@@ -32,10 +93,18 @@ enum Mode {
     Running,
     Paused,
     Finished,
+    Lost(Loss),
 }
 
 #[derive(Default)]
 struct Run {
+    level: usize,
+    records: [u32; 3],
+    passed: u32,
+    gems: u32,
+    points: u32,
+    chain: u32,
+    flash: u32,
     mode: Mode,
     x: f32,
     z: f32,
@@ -51,8 +120,64 @@ struct Run {
     hits: u32,
 }
 impl Run {
+    fn course(&self) -> &'static Level {
+        &LEVELS[self.level]
+    }
+    fn reset(&mut self, level: usize) {
+        *self = Self {
+            level,
+            records: self.records,
+            ..Self::default()
+        };
+    }
+    fn remaining(&self) -> u32 {
+        (self.course().seconds * 100).saturating_sub(self.ticks)
+    }
+    fn score(&self) -> u32 {
+        self.points
+            + if self.mode == Mode::Finished {
+                self.remaining() + 250 * (self.course().shields - self.hits)
+            } else {
+                0
+            }
+    }
+    fn collect(&mut self) {
+        if self.passed == GEMS {
+            return;
+        }
+        let (x, z) = self.course().gem(self.passed);
+        if self.z < z {
+            return;
+        }
+        self.passed += 1;
+        if (self.x - x).abs() <= self.course().radius {
+            self.gems += 1;
+            self.chain += 1;
+            self.points += 100 * self.chain.min(5);
+            self.flash = 40;
+            self.speed = (self.speed + 3.).min(35.);
+        } else {
+            self.chain = 0;
+            self.flash = 0;
+        }
+    }
+    fn outcome(&mut self) {
+        if self.hits >= self.course().shields {
+            self.mode = Mode::Lost(Loss::Shields);
+        } else if self.z >= FINISH {
+            if self.gems >= self.course().goal {
+                self.mode = Mode::Finished;
+                self.records[self.level] = self.records[self.level].max(self.score());
+            } else {
+                self.mode = Mode::Lost(Loss::Gems);
+            }
+        } else if self.remaining() == 0 {
+            self.mode = Mode::Lost(Loss::Time);
+        }
+    }
     fn tick(&mut self) {
         self.ticks += 1;
+        self.flash = self.flash.saturating_sub(1);
         self.crash = self.crash.saturating_sub(1);
         let slope = ground(self.x, self.z) - ground(self.x, self.z + 1.);
         let accel = if self.brake > 0 {
@@ -78,7 +203,8 @@ impl Run {
             self.lift = 0.;
         }
         let i = (self.z / 32.).round() as i32;
-        let (x, z) = rock(i);
+        self.collect();
+        let (x, z) = self.course().obstacle(i);
         if i > 0
             && self.crash == 0
             && self.height < 1.35
@@ -88,13 +214,14 @@ impl Run {
             self.speed *= 0.32;
             self.crash = 65;
             self.hits += 1;
+            self.chain = 0;
+            self.flash = 0;
         }
-        if self.z >= FINISH {
-            self.mode = Mode::Finished;
-        }
+        self.outcome();
     }
     fn advance(&mut self, inputs: &[Input], ms: u64) {
-        if self.mode == Mode::Running {
+        let racing = self.mode == Mode::Running;
+        if racing {
             // Bound catch-up after stalls. Charge elapsed time before new input.
             self.remainder += ms.min(250);
             while self.remainder >= 10 && self.mode == Mode::Running {
@@ -102,13 +229,29 @@ impl Run {
                 self.tick();
             }
         }
+        // A pause pressed on the decisive tick must not skip the result screen.
+        let just_ended = racing && self.mode != Mode::Running;
         for input in inputs {
             match *input {
-                Input::Key(82) => *self = Self::default(),
+                Input::Key(32) if just_ended => continue,
+                Input::Key(82) => self.reset(self.level),
+                Input::Arrow(Arrow::Left) if self.mode == Mode::Ready => {
+                    self.reset((self.level + 2) % 3)
+                }
+                Input::Arrow(Arrow::Right) if self.mode == Mode::Ready => {
+                    self.reset((self.level + 1) % 3)
+                }
                 Input::Key(32) => {
                     self.mode = match self.mode {
                         Mode::Running => Mode::Paused,
-                        Mode::Finished => Mode::Finished,
+                        Mode::Finished => {
+                            self.reset((self.level + 1) % 3);
+                            Mode::Ready
+                        }
+                        Mode::Lost(_) => {
+                            self.reset(self.level);
+                            Mode::Running
+                        }
                         _ => Mode::Running,
                     }
                 }
@@ -363,8 +506,36 @@ impl Canvas {
                     }
                 }
             }
+            if i >= 4 && i % 8 == 4 && z < FINISH {
+                let index = (i / 8) as u32;
+                if index >= run.passed {
+                    let (x, _) = run.course().gem(index);
+                    let y = ground(x, z);
+                    let p = |dx, dy| c.project(x + dx, y + dy, z);
+                    let width = run.course().radius;
+                    self.face(
+                        &[
+                            p(-width, 0.08),
+                            p(width, 0.08),
+                            p(width, 0.17),
+                            p(-width, 0.17),
+                        ],
+                        GOLD,
+                    );
+                    self.face(
+                        &[p(0., 2.45), p(1.03, 1.35), p(0., 0.25), p(-1.03, 1.35)],
+                        INK,
+                    );
+                    self.face(
+                        &[p(0., 2.24), p(0.83, 1.35), p(0., 0.45), p(-0.83, 1.35)],
+                        GOLD,
+                    );
+                    self.face(&[p(0., 2.24), p(-0.83, 1.35), p(0., 1.46)], 0xfff8c5);
+                    self.face(&[p(0., 0.45), p(0.83, 1.35), p(0., 1.46)], 0xe9761d);
+                }
+            }
             if i > 0 && i % 8 == 0 && z < FINISH {
-                let (x, _) = rock(i / 8);
+                let (x, _) = run.course().obstacle(i / 8);
                 let y = ground(x, z);
                 let p = |dx, dy| c.project(x + dx, y + dy, z);
                 self.face(
@@ -482,7 +653,7 @@ impl Canvas {
             710,
             32,
             2,
-            &format!("TIME {:02}.{:02}", r.ticks / 100, r.ticks % 100),
+            &format!("TIME {:02}.{:02}", r.remaining() / 100, r.remaining() % 100),
             ICE,
         );
         self.text(
@@ -492,24 +663,133 @@ impl Canvas {
             &format!("LEFT {:03} M", (FINISH - r.z).ceil() as i32),
             0x65edee,
         );
-        let message = match r.mode {
-            Mode::Ready => Some(("EMBER RUN", "SPACE TO LAUNCH")),
-            Mode::Paused => Some(("PAUSED", "SPACE TO RESUME")),
-            Mode::Finished => Some(("FINISH", "R TO RESET")),
-            Mode::Running => None,
+        let course = r.course();
+        let health = course.shields.saturating_sub(r.hits);
+        self.shape(Shape::Rect, 231, 22, 438, 52, INK);
+        self.text(
+            247,
+            32,
+            2,
+            &format!("GEMS {:02}/{:02}", r.gems, course.goal),
+            GOLD,
+        );
+        self.text(247, 53, 2, &format!("SCORE {:05}", r.score()), ICE);
+        self.text(409, 32, 2, "SHIELD", 0x65edee);
+        for i in 0..course.shields {
+            self.shape(
+                Shape::Rect,
+                409 + i as i32 * 16,
+                54,
+                12,
+                10,
+                if i < health {
+                    if health == 1 { FIRE } else { 0x65edee }
+                } else {
+                    0x3a4e67
+                },
+            );
+        }
+        self.text(523, 32, 2, course.name, ICE);
+        self.text(
+            523,
+            53,
+            2,
+            &format!("BEST {:05}", r.records[r.level]),
+            0x9fbacc,
+        );
+        let center_text = |canvas: &mut Self, y, scale, msg: &str, color| {
+            canvas.text(
+                450 - (6 * msg.len() as i32 - 1) * scale / 2,
+                y,
+                scale,
+                msg,
+                color,
+            );
         };
-        if let Some((title, hint)) = message {
-            self.shape(Shape::Rect, 264, 99, 372, 94, INK);
-            self.shape(Shape::Rect, 264, 189, 372, 4, FIRE);
-            self.text(450 - (title.len() as i32 * 6 - 1) * 3, 114, 6, title, ICE);
-            self.text(450 - (hint.len() as i32 * 6 - 1), 166, 2, hint, 0xff9957);
-        } else if r.crash > 0 {
-            self.shape(Shape::Rect, 390, 105, 120, 42, FIRE);
-            self.text(407, 115, 3, "IMPACT", INK);
+        if r.mode == Mode::Running && r.passed < GEMS {
+            // Map the next pickup's lane and the player's position to the same scale.
+            let (next, _) = course.gem(r.passed);
+            let lane = |x: f32| 450 + (x * 14.).round() as i32;
+            self.shape(Shape::Rect, 301, 74, 298, 15, INK);
+            self.shape(Shape::Rect, 310, 80, 280, 2, 0x47617a);
+            self.shape(
+                Shape::Rect,
+                lane(next - course.radius).max(310),
+                79,
+                lane(next + course.radius).min(590) - lane(next - course.radius).max(310),
+                5,
+                GOLD,
+            );
+            self.shape(Shape::Triangle, lane(r.x) - 6, 75, 12, 12, ICE);
+        }
+        if r.mode != Mode::Running {
+            let (title, detail, hint) = match r.mode {
+                Mode::Ready => (
+                    "EMBER RUN",
+                    format!("COLLECT {} GEMS IN {} SECONDS", course.goal, course.seconds),
+                    "LEFT / RIGHT LEVEL     SPACE START",
+                ),
+                Mode::Paused => (
+                    "PAUSED",
+                    format!(
+                        "{} GEMS LEFT TO COLLECT",
+                        course.goal.saturating_sub(r.gems)
+                    ),
+                    "SPACE RESUME     R MENU",
+                ),
+                Mode::Finished => (
+                    if r.level == 2 {
+                        "SUMMIT ACE"
+                    } else {
+                        "RUN CLEAR"
+                    },
+                    format!("SCORE {}   BEST {}", r.score(), r.records[r.level]),
+                    if r.level == 2 {
+                        "SPACE FIRST LEVEL     R MENU"
+                    } else {
+                        "SPACE NEXT LEVEL     R MENU"
+                    },
+                ),
+                Mode::Lost(reason) => (
+                    "RUN OVER",
+                    match reason {
+                        Loss::Time => "OUT OF TIME".to_owned(),
+                        Loss::Shields => "SHIELD DEPLETED".to_owned(),
+                        Loss::Gems => format!("MISSED GOAL BY {} GEMS", course.goal - r.gems),
+                    },
+                    "SPACE RETRY     R MENU",
+                ),
+                Mode::Running => unreachable!(),
+            };
+            self.shape(Shape::Rect, 213, 94, 474, 146, INK);
+            self.shape(
+                Shape::Rect,
+                213,
+                94,
+                474,
+                5,
+                if r.mode == Mode::Finished { GOLD } else { FIRE },
+            );
+            center_text(self, 113, 6, title, ICE);
+            center_text(self, 169, 2, &detail, GOLD);
+            center_text(self, 207, 2, hint, 0x65edee);
+        } else if r.crash > 0 || r.flash > 0 {
+            let hit = r.crash > 0;
+            self.shape(Shape::Rect, 362, 99, 176, 36, INK);
+            let message = if hit {
+                "IMPACT".to_owned()
+            } else {
+                format!("BOOST  X{}", r.chain.min(5))
+            };
+            center_text(self, 110, 2, &message, if hit { FIRE } else { GOLD });
         }
         self.shape(Shape::Rect, 0, 506, 900, 34, INK);
         self.text(18, 516, 2, "LEFT RIGHT STEER   UP JUMP   DOWN BRAKE", ICE);
-        self.text(619, 516, 2, "SPACE PAUSE   R RESET", 0x77e8ef);
+        if r.mode == Mode::Running {
+            self.text(619, 516, 2, "SPACE PAUSE    R MENU", 0x77e8ef);
+        } else {
+            self.text(619, 516, 2, "GOLD GEMS GIVE BOOST", GOLD);
+        }
     }
 }
 
@@ -699,6 +979,9 @@ mod tests {
         let mut geometry = vetorim_vector::GeometryCache::default();
         for z in (0..=720).step_by(6) {
             let scene = frame(&Run {
+                level: ((z / 6) % 3) as usize,
+                mode: Mode::Running,
+                passed: ((z + 16) / 32) as u32,
                 x: match z % 18 {
                     0 => -10.,
                     6 => 10.,
@@ -776,23 +1059,213 @@ mod tests {
         r.advance(&[Input::Arrow(Arrow::Left)], 0);
         assert_eq!(r.target, -10.);
     }
+    fn race(level: usize, ms: u64) -> Run {
+        let mut r = Run::default();
+        for _ in 0..level {
+            r.advance(&[Input::Arrow(Arrow::Right)], 0);
+        }
+        r.advance(&[Input::Key(32)], 0);
+        for _ in 0..8000 {
+            if r.mode != Mode::Running {
+                break;
+            }
+            let mut keys = Vec::new();
+            if r.passed < GEMS {
+                let (x, _) = r.course().gem(r.passed);
+                if x != r.target {
+                    keys.push(Input::Arrow(if x > r.target {
+                        Arrow::Right
+                    } else {
+                        Arrow::Left
+                    }));
+                }
+            }
+            let next = (r.z / 32.).floor() as i32 + 1;
+            let (x, z) = r.course().obstacle(next);
+            if (r.x - x).abs() < 4. && (z - r.z) < r.speed * 0.47 && r.height == 0. {
+                keys.push(Input::Arrow(Arrow::Up));
+            }
+            r.advance(&keys, 0);
+            r.advance(&[], ms);
+        }
+        r
+    }
+    #[test]
+    fn keyboard_can_win_each_level() {
+        for level in 0..3 {
+            let mut r = race(level, 150);
+            assert_eq!(
+                r.mode,
+                Mode::Finished,
+                "level {level} gems {} hits {} time {}",
+                r.gems,
+                r.hits,
+                r.ticks
+            );
+            assert!(r.gems >= r.course().goal);
+            let record = r.score();
+            vetorim_vector::GeometryCache::default()
+                .assemble(&frame(&r).figures)
+                .unwrap();
+            assert_eq!(r.records[level], record);
+            r.advance(&[Input::Key(32)], 150);
+            assert_eq!(
+                (r.mode, r.level, r.gems, r.ticks),
+                (Mode::Ready, (level + 1) % 3, 0, 0)
+            );
+            assert_eq!(r.records[level], record);
+        }
+    }
     #[test]
     fn finish_is_stable_across_frame_rates() {
         let finish = |ms| {
-            let mut r = Run::default();
-            r.advance(&[Input::Key(32)], 0);
-            for _ in 0..20000 {
+            let mut r = Run {
+                mode: Mode::Running,
+                z: FINISH - 8.,
+                speed: 25.,
+                gems: 6,
+                passed: GEMS,
+                ..Run::default()
+            };
+            while r.mode == Mode::Running {
                 r.advance(&[], ms);
-                if r.mode == Mode::Finished {
-                    break;
-                }
             }
+            assert_eq!(r.mode, Mode::Finished);
             assert_eq!(r.z, FINISH);
             let time = r.ticks;
-            r.advance(&[Input::Key(32)], 200);
+            r.advance(&[], 200);
             assert_eq!(r.ticks, time);
             time
         };
         assert_eq!(finish(16), finish(47));
+    }
+    #[test]
+    fn idle_sled_cannot_win_and_selection_wraps() {
+        let mut r = Run::default();
+        r.advance(&[Input::Arrow(Arrow::Left)], 0);
+        assert_eq!(r.level, 2);
+        for _ in 0..3 {
+            r.advance(&[Input::Arrow(Arrow::Right), Input::Key(32)], 0);
+            for _ in 0..241 {
+                r.advance(&[], 250);
+            }
+            assert!(
+                matches!(r.mode, Mode::Lost(_)),
+                "idle win at level {}",
+                r.level
+            );
+            assert_eq!(r.records, [0; 3]);
+            vetorim_vector::GeometryCache::default()
+                .assemble(&frame(&r).figures)
+                .unwrap();
+            r.advance(&[Input::Key(82)], 0);
+        }
+    }
+
+    #[test]
+    fn chain_bonus_caps_and_breaks_on_a_miss() {
+        let mut r = Run::default();
+        for i in 0..6 {
+            (r.x, r.z) = r.course().gem(i);
+            r.collect();
+        }
+        assert_eq!((r.points, r.gems, r.speed), (2000, 6, 18.));
+        r.x = 10.;
+        r.z = r.course().gem(6).1;
+        r.collect();
+        assert_eq!((r.points, r.gems, r.chain), (2000, 6, 0));
+        (r.x, r.z) = r.course().gem(7);
+        r.collect();
+        assert_eq!((r.points, r.gems, r.chain), (2100, 7, 1));
+    }
+
+    #[test]
+    fn winning_bonuses_and_personal_bests_are_independent() {
+        let mut r = Run::default();
+        let win = |r: &mut Run, ticks: u32, hits: u32| {
+            r.advance(&[Input::Key(32)], 0);
+            r.z = FINISH - 0.01;
+            r.passed = GEMS;
+            r.gems = 12;
+            r.points = 2400;
+            r.hits = hits;
+            r.ticks = ticks - 1;
+            r.advance(&[], 10);
+            assert_eq!(r.mode, Mode::Finished);
+        };
+        // Easy, 2400 points + 1750 hundredths + four shields.
+        win(&mut r, 4250, 2);
+        assert_eq!(r.score(), 5150);
+        assert_eq!(r.records, [5150, 0, 0]);
+        r.advance(&[Input::Key(82)], 0);
+        win(&mut r, 5000, 4);
+        assert_eq!(r.score(), 3900);
+        assert_eq!(r.records, [5150, 0, 0]);
+        r.advance(&[Input::Key(32)], 0);
+        win(&mut r, 4000, 1);
+        assert_eq!(r.score(), 3650);
+        assert_eq!(r.records, [5150, 3650, 0]);
+        r.advance(&[Input::Key(82), Input::Arrow(Arrow::Left)], 0);
+        win(&mut r, 4100, 1);
+        assert_eq!(r.records, [5550, 3650, 0]);
+    }
+    #[test]
+    fn losses_and_retry() {
+        for (reason, z, hits, ticks) in [
+            (Loss::Gems, FINISH - 0.01, 0, 0),
+            (Loss::Time, 100., 0, 3499),
+            (Loss::Shields, 32., 1, 0),
+        ] {
+            let x = LEVELS[2].obstacle(1).0;
+            let mut r = Run {
+                mode: Mode::Running,
+                level: 2,
+                x,
+                target: x,
+                speed: 15.,
+                z,
+                hits,
+                ticks,
+                passed: GEMS,
+                ..Run::default()
+            };
+            r.advance(&[], 20);
+            assert_eq!(r.mode, Mode::Lost(reason));
+            let frozen = r.ticks;
+            r.advance(&[], 250);
+            assert_eq!(r.ticks, frozen);
+            r.advance(&[Input::Key(32)], 100);
+            assert_eq!(
+                (r.mode, r.level, r.ticks, r.hits, r.passed),
+                (Mode::Running, 2, 0, 0, 0)
+            );
+        }
+    }
+    #[test]
+    fn last_tick_and_single_collection() {
+        let (x, z) = LEVELS[0].gem(0);
+        let mut r = Run {
+            mode: Mode::Running,
+            x,
+            target: x,
+            z: z - 0.01,
+            ..Run::default()
+        };
+        r.advance(&[], 100);
+        assert_eq!((r.gems, r.points, r.chain), (1, 100, 1));
+        r.advance(&[Input::Key(32)], 0);
+        r.advance(&[], 250);
+        assert_eq!((r.ticks, r.gems), (10, 1));
+        let mut final_run = Run {
+            mode: Mode::Running,
+            z: FINISH - 0.01,
+            speed: 25.,
+            gems: 6,
+            passed: GEMS,
+            ticks: 5999,
+            ..Run::default()
+        };
+        final_run.advance(&[Input::Key(32)], 10);
+        assert_eq!(final_run.mode, Mode::Finished);
     }
 }
