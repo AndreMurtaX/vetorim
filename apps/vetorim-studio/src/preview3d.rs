@@ -1,6 +1,8 @@
 //! Edit 3D overrides while keeping the VM and drawing independent.
+mod gizmo;
 mod inspector;
 use super::{Engine, Frame, Input, Point, Scene, Shape, Studio};
+use gizmo::{Drag, Handles, Tool};
 use inspector::{Action, DEPTH, Props};
 use std::path::Path;
 use vetorim_render::{
@@ -96,6 +98,9 @@ struct Preview {
     props: Vec<Props>,
     undo: Vec<Vec<Props>>,
     redo: Vec<Vec<Props>>,
+    tool: Tool,
+    snap: bool,
+    drag: Option<Drag>,
     panel_x: i32,
     notice: Option<String>,
     selected: Option<usize>,
@@ -122,6 +127,9 @@ impl Preview {
             ids,
             undo: Vec::new(),
             redo: Vec::new(),
+            tool: Tool::Move,
+            snap: true,
+            drag: None,
             panel_x: 640,
             notice: None,
             selected: None,
@@ -167,6 +175,9 @@ impl Preview {
             },
         }
         self.warning = None;
+        self.commit(next);
+    }
+    fn commit(&mut self, next: Vec<Props>) {
         if next != self.props {
             if self.undo.len() == 64 {
                 self.undo.remove(0);
@@ -175,12 +186,61 @@ impl Preview {
             self.redo.clear();
         }
     }
+    fn finish_drag(&mut self, cancel: bool) {
+        if let Some(d) = self.drag.take() {
+            let after = std::mem::replace(&mut self.props[d.layer], d.before);
+            if !cancel && after != d.before {
+                let mut next = self.props.clone();
+                next[d.layer] = after;
+                self.commit(next);
+            }
+        }
+    }
+    fn handles(&self, scene: &Scene3D, layers: &[usize]) -> Option<Handles> {
+        let i = self.selected?;
+        let index = layers.iter().position(|&source| source == i)?;
+        Handles::new(&self.camera(), scene.objects[index].transform, self.tool)
+    }
+    fn choose_tool(&mut self, n: usize) {
+        self.notice = None;
+        match n {
+            0 => self.tool = Tool::Move,
+            1 => self.tool = Tool::Size,
+            2 => self.tool = Tool::Turn,
+            _ => self.snap = !self.snap,
+        }
+    }
     fn update(&mut self, inputs: &[Input], ms: u64, drawing: &Path, script: &Path) {
-        if !self.paused {
+        if !self.paused && self.drag.is_none() {
             self.engine.advance(ms);
         }
         for input in inputs {
+            if let Some(d) = self.drag {
+                match *input {
+                    Input::Drag(point) => {
+                        self.props[d.layer] = d.changed(point, self.props[d.layer]);
+                        continue;
+                    }
+                    Input::Up => {
+                        self.finish_drag(false);
+                        continue;
+                    }
+                    Input::Key(27) | Input::Undo => {
+                        self.finish_drag(true);
+                        continue;
+                    }
+                    Input::Down(_) | Input::Target(_) => self.finish_drag(false),
+                    _ => continue,
+                }
+            }
             match *input {
+                Input::Key(n @ 49..=51) => self.choose_tool(n as usize - 49),
+                Input::Key(71) => self.choose_tool(3),
+                Input::Down(point) if point.y < 54 => {
+                    if let Some(n) = gizmo::button(point) {
+                        self.choose_tool(n);
+                    }
+                }
                 Input::Down(point)
                     if (0..900).contains(&point.x) && (54..485).contains(&point.y) =>
                 {
@@ -190,18 +250,24 @@ impl Preview {
                         self.edit(action, drawing);
                         continue;
                     }
-                    self.panel_x = if point.x > 620 { 12 } else { 640 };
                     self.notice = None;
-                    self.selected =
-                        model(&self.engine, &self.props, None)
+                    if let Ok((scene, layers)) = model(&self.engine, &self.props, None) {
+                        if let Some(index) = self.selected
+                            && let Some(h) = self.handles(&scene, &layers)
+                            && let Some(d) =
+                                h.begin(point, index, self.props[index], self.tool, self.snap)
+                        {
+                            self.drag = Some(d);
+                            self.warning = None;
+                            continue;
+                        }
+                        self.panel_x = if point.x > 620 { 12 } else { 640 };
+                        self.selected = scene
+                            .pick(&self.camera(), point)
                             .ok()
-                            .and_then(|(scene, layers)| {
-                                scene
-                                    .pick(&self.camera(), point)
-                                    .ok()
-                                    .flatten()
-                                    .map(|i| layers[i])
-                            });
+                            .flatten()
+                            .map(|i| layers[i]);
+                    }
                 }
                 Input::Key(81) => self.edit(Action::Step(DEPTH, -1), drawing),
                 Input::Key(69) => self.edit(Action::Step(DEPTH, 1), drawing),
@@ -234,6 +300,8 @@ impl Preview {
                             pitch,
                             distance,
                             paused,
+                            tool: self.tool,
+                            snap: self.snap,
                             ..fresh
                         };
                     }
@@ -248,18 +316,37 @@ impl Preview {
         }
         self.yaw = self.yaw.rem_euclid(std::f32::consts::TAU);
     }
+    fn tick(&mut self, inputs: &[Input], ms: u64, drawing: &Path, script: &Path) -> Frame {
+        self.update(inputs, ms, drawing, script);
+        #[cfg(windows)]
+        if !vetorim_render::stage_has_capture() {
+            self.finish_drag(false);
+        }
+        self.frame()
+    }
     fn frame(&self) -> Frame {
-        let (mut figures, status) = match model(&self.engine, &self.props, self.selected)
-            .and_then(|(scene, _)| scene.figures(&self.camera()))
-        {
-            Ok(f) => (
-                f,
-                self.warning
-                    .clone()
-                    .unwrap_or_else(|| "Vetorim Studio   /   3D preview".into()),
-            ),
-            Err(e) => (vec![], e),
-        };
+        let (mut figures, status) =
+            match model(&self.engine, &self.props, self.selected).and_then(|(scene, layers)| {
+                let mut figures = Vec::new();
+                if self.snap {
+                    gizmo::grid(&mut figures, &self.camera());
+                }
+                figures.extend(scene.figures(&self.camera())?);
+                if let Some(i) = self.selected
+                    && let Some(h) = self.handles(&scene, &layers)
+                {
+                    h.draw(&mut figures, self.tool, self.props[i].0[6]);
+                }
+                Ok(figures)
+            }) {
+                Ok(f) => (
+                    f,
+                    self.warning
+                        .clone()
+                        .unwrap_or_else(|| "Vetorim Studio   /   3D preview".into()),
+                ),
+                Err(e) => (vec![], e),
+            };
         for (y, h) in [(0, 54), (485, 55)] {
             figures.push(Figure {
                 shape: Shape::Rect,
@@ -281,30 +368,17 @@ impl Preview {
         if let Some(i) = self.selected {
             inspector::panel(&mut figures, self.panel_x, &self.ids[i], self.props[i]);
         }
-        let hint = match self.selected {
-            Some(i) => format!(
-                "LAYER {}   DEPTH {}   Q/E ADJUST   F RESET",
-                i + 1,
-                self.props[i].0[DEPTH]
-            ),
-            None => "CLICK A COLUMN TO EDIT 3D PROPERTIES".to_owned(),
+        gizmo::toolbar(&mut figures, self.tool, self.snap);
+        let hint = if self.drag.is_some() {
+            "DRAGGING   ESC CANCEL"
+        } else if self.selected.is_some() {
+            "DRAG HANDLES   CTRL Z/Y HISTORY"
+        } else {
+            "CLICK A COLUMN   WASD ORBIT   Z/X ZOOM"
         };
         for (x, y, scale, text, rgb) in [
-            (
-                326,
-                21,
-                2,
-                self.notice.as_deref().unwrap_or(hint.as_str()),
-                0xffcc55,
-            ),
             (24, 21, 3, label, 0x6ffadb),
-            (
-                24,
-                505,
-                2,
-                "ARROWS MOVE    WASD ORBIT    Z/X ZOOM",
-                0xe4effc,
-            ),
+            (24, 505, 2, self.notice.as_deref().unwrap_or(hint), 0xe4effc),
             (566, 505, 2, "SPACE PAUSE    R RELOAD", 0x6ffadb),
         ] {
             figures.push(Figure {
@@ -356,6 +430,22 @@ pub(super) fn run(args: Vec<std::path::PathBuf>) -> Result<(), String> {
     } else {
         rest
     };
+    let rest = if let [flag, tail @ ..] = rest
+        && flag == "--tool"
+    {
+        let [tool, tail @ ..] = tail else {
+            return Err("Expected a tool after --tool".into());
+        };
+        preview.tool = match tool.to_str() {
+            Some("move") => Tool::Move,
+            Some("size") => Tool::Size,
+            Some("turn") => Tool::Turn,
+            _ => return Err("Expected move, size or turn".into()),
+        };
+        tail
+    } else {
+        rest
+    };
     #[cfg(any(windows, target_os = "macos", target_os = "linux"))]
     if let [output] = rest {
         let f = preview.frame();
@@ -364,12 +454,11 @@ pub(super) fn run(args: Vec<std::path::PathBuf>) -> Result<(), String> {
     }
     if !rest.is_empty() {
         return Err(
-            "Usage: vetorim-studio --preview-3d drawing.json controller.vts [--select id] [new.bmp]".into(),
+            "Usage: vetorim-studio --preview-3d drawing.json controller.vts [--select id] [--tool move|size|turn] [new.bmp]".into(),
         );
     }
     vetorim_render::run("Vetorim Studio - 3D Preview", |inputs, ms| {
-        preview.update(inputs, ms, drawing, script);
-        preview.frame()
+        preview.tick(inputs, ms, drawing, script)
     })
 }
 

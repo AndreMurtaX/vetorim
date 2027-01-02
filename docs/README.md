@@ -15,6 +15,17 @@ Use the arrow keys to move the orange probe along the cross. Return to the cente
 
 Click a visible column to highlight it in gold and open the inspector. The panel opens away from the click. Use the minus and plus buttons while running or paused. Close it with the top-right X or click empty space. To start with a selection, add `--select probe` after the script path and before any BMP output path.
 
+With a column selected, click a tool or press its shortcut. To open directly in a mode, append `--tool move`, `--tool size` or `--tool turn` after the optional selection and before the BMP path.
+
+| Tool | Mouse gesture |
+| --- | --- |
+| 1 Move | Drag a red X, green Y or blue Z arrow along its shaft. |
+| 2 Size | Drag a square along the object's width, height or depth axis. Width and depth expand on both sides. The base stays at the same elevation. |
+| 3 Turn | Drag around the gold ring. Clockwise increases yaw. |
+| G Grid + Snap | Toggle the ground grid and snapping. Each grid interval spans 40 units. Drags change values in steps of 8 units or 5 degrees from the starting value. Turn this off for single units or degrees. |
+
+The simulation and camera hold still during a drag. Release to record one edit or press Esc to cancel. Losing mouse capture on Windows keeps the last applied value. If an axis points straight at the camera or a handle is covered, orbit or zoom out, or use the inspector.
+
 | Property | Effect | Step |
 | --- | --- | --- |
 | X, Y, Z | Offset from the scripted placement, positive right, up and forward | 8 units |

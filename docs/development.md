@@ -1,15 +1,15 @@
 # Vetorim | Development log
 
-Maintainer action - None required for the 3D06 source changes.
+Maintainer action - None required for the 3D07 source changes.
 Desktop priority — Windows first, then native macOS, Debian and Ubuntu checks. Mobile deferred.  
-Current work - 3D06 picking, per-layer transforms and numbered snapshots in Studio.
-Next - Evaluate direct manipulation of selected objects and a snapshot chooser.
-Last approval - 3D06 inspector and snapshot controls for publication.
+Current work - 3D07 direct manipulation in Studio.
+Next - Evaluate a chooser for earlier 3D snapshots.
+Last approval - 3D07 mouse controls for publication.
 Workspace Studio — target/debug/vetorim-studio.exe. The portable VS66 copy predates VS68 and later language work.
 Latest approved Windows kit — target/VS138-bf39f62b6ea64e5297aee90592bc394d/START.md.  
-3D06 functional and integrity reviews - APPROVED by both reviewers.
-Latest workspace verification - 497 Rust tests passed, 14 ignored and 23 separate Ember Run tests passed on Windows.
-Public baseline - [9b1d4c0](https://github.com/AndreMurtaX/vetorim/commit/9b1d4c08c4496dc48ae6ba081ccd394825378e73) through the initial 3D06 picking and depth controls. Hosted macOS is manual.
+3D07 functional and integrity reviews - APPROVED by both reviewers.
+Latest workspace verification - 502 Rust tests passed, 14 ignored and 23 separate Ember Run tests passed on Windows.
+Public baseline - [8827f04](https://github.com/AndreMurtaX/vetorim/commit/8827f041ea9a305584dcd483fcc356bf17f461b2) through 3D06. Hosted macOS is manual.
 
 ## MAC01-R1 - Physical Apple Silicon verification
 
@@ -2492,3 +2492,13 @@ Both reviewers APPROVED publication. Workspace build, formatting, targeted Clipp
 Integrated the Apple Silicon picking revision before adding [seven editable properties](README.md#preview-a-scripted-3d-scene). Require independent Z translation and depth, clicks isolated from the script, reversible edits, ID-based restoration after reordering, and no partial application on malformed or mismatched snapshots. The functional reviewer flagged outdated reset and persistence instructions. Updated the guide. Both reviewers APPROVED. An invalid latest snapshot blocks explicit loading until moved aside. Previous files remain intact.
 
 All six local checks passed on Windows, including 497 Rust tests with 14 ignored. The 23 Ember Run tests passed separately. Simulated mouse and key events exercised edits, undo, redo, reset, pause and reload. Both Windows builds produced identical offscreen images of the selected Spires probe. Verified the source and controller with the existing 2D runtime. No physical mouse or Mac run is claimed for the new inspector. No maintainer action required.
+
+## 3D07 - Direct manipulation in Studio
+
+Require [mouse controls](README.md#preview-a-scripted-3d-scene) for six independent translation and size fields plus yaw, relative snapping, one undo step per gesture and cancellation without losing redo. Keep the inspector, script and file boundaries intact. A missing release could leave the simulation suspended. The Windows callback now reports capture ownership and the preview finishes the gesture on loss.
+
+Verified all three tools with offscreen GPU captures of Spires. Both Windows builds produced identical Move captures. Automated events cover rotated axes, repeated samples, angle wrap, limits, cancellation and a hidden Windows capture loss. Long drags can diverge from the projected tip. Orbit or use the inspector for hidden handles. No physical mouse or Mac session is claimed for this change.
+
+The integrity review caught a two-pixel drag across the angle seam that could replace +180 with -180 and clear redo. Full-turn deltas now preserve the original signed angle. The functional review also identified a jump at the center of the ring. The dead zone now retains the last value. Regression tests cover both signed endpoints and motion through the center. A concurrent test build hit a Windows executable lock. The separate rerun passed all ten preview tests.
+
+Both independent reviewers APPROVED after the fixes. All six local checks passed on Windows with 502 Rust tests passed and 14 ignored. All 23 Ember Run tests passed separately. No maintainer action required.

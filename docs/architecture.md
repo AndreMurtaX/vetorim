@@ -2,6 +2,12 @@
 
 Vetorim is a Rust environment for authoring 2D games and interactive vector animations. A creator should be able to distribute a project to a standalone player without including the editor or compiler.
 
+## 3D07 - Direct manipulation in the Studio preview
+
+[Handles](../apps/vetorim-studio/src/preview3d/gizmo.rs) use the selected source layer and its projected mesh center. The toolbar and inspector consume their own hits before handle tests and scene picking. Move uses world axes. Size rotates the horizontal basis by the object's yaw. The projected length of a 32-unit segment at press time sets a constant sensitivity throughout the gesture. This approximation keeps input deterministic across event rates but may drift relative to the cursor over large perspective changes. Very short projections are omitted. The ring measures screen angle around the initial center.
+
+Each drag owns one starting transform and freezes camera and script updates. Only the selected override changes during motion. Release commits a single history entry. Escape and Undo during a drag restore its starting value. Windows exposes capture ownership during the frame callback so a missing release cannot leave the preview frozen. The overlay and grid only affect preview figures. The snapshot format, engine and script interfaces remain unchanged.
+
 ## 3D06 - Native inspector and snapshots
 
 The [inspector](../apps/vetorim-studio/src/preview3d/inspector.rs) handles panel hits before picking. A source layer owns X, Y and Z offsets, width, height, depth and yaw. Overrides are applied after the VM supplies the current rectangle center. Resizing keeps the horizontal center and base elevation fixed. Selection, motion and edited meshes use the same projected geometry. The editor keeps up to 64 undo states. A successful reload starts a new history.

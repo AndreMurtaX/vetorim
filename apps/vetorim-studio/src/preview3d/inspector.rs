@@ -23,8 +23,10 @@ impl Props {
         Self([0, 0, 0, w, h, w, 0])
     }
     pub fn step(&mut self, key: usize, sign: i32) {
-        let (_, min, max, step) = FIELDS[key];
-        self.0[key] = (self.0[key] + step * sign).clamp(min, max);
+        self.assign(key, self.0[key] + FIELDS[key].3 * sign);
+    }
+    pub fn assign(&mut self, key: usize, value: i32) {
+        self.0[key] = value.clamp(FIELDS[key].1, FIELDS[key].2);
     }
 }
 
@@ -165,7 +167,7 @@ pub(super) fn hit(origin: i32, point: Point) -> Option<Action> {
     })
 }
 
-fn rect(figures: &mut Vec<Figure>, x: i32, y: i32, w: i32, h: i32, rgb: u32) {
+pub(super) fn rect(figures: &mut Vec<Figure>, x: i32, y: i32, w: i32, h: i32, rgb: u32) {
     figures.push(Figure {
         shape: Shape::Rect,
         pos: Point { x, y },
@@ -176,7 +178,7 @@ fn rect(figures: &mut Vec<Figure>, x: i32, y: i32, w: i32, h: i32, rgb: u32) {
         transform: None,
     });
 }
-fn text(figures: &mut Vec<Figure>, x: i32, y: i32, label: &str, rgb: u32) {
+pub(super) fn text(figures: &mut Vec<Figure>, x: i32, y: i32, label: &str, rgb: u32) {
     figures.push(Figure {
         shape: Shape::Text(label.to_owned().try_into().unwrap()),
         pos: Point { x, y },

@@ -222,7 +222,7 @@ pub use desktop::{
     choose_bmp, choose_color, choose_component, choose_controller, choose_layer_id,
     choose_lettering, choose_output, choose_source, choose_svg, edit_script, edit_script_at,
     edit_script_checked, run_with_destinations, run_with_menus, run_with_timeline,
-    run_with_workspace,
+    run_with_workspace, stage_has_capture,
 };
 #[cfg(all(windows, feature = "menu-test"))]
 pub use script_editor::exercise_draft;

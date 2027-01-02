@@ -34,6 +34,13 @@ thread_local! {static RESET_CLOCK:std::cell::Cell<bool>=const {std::cell::Cell::
 fn elapsed_ms(clock: &mut FrameClock, now: Instant, iconic: bool) -> u64 {
     clock.tick(now, iconic, RESET_CLOCK.replace(false))
 }
+// Snapshot for clients that must finish a gesture even if WM_LBUTTONUP
+// was delivered to another window. No extra events for existing clients.
+thread_local! {static STAGE_CAPTURE:std::cell::Cell<bool>=const {std::cell::Cell::new(false)};}
+/// True while the current Windows frame callback's window owns mouse capture.
+pub fn stage_has_capture() -> bool {
+    STAGE_CAPTURE.get()
+}
 const BAR: i32 = 42;
 mod toolbar;
 const MENU_EVENT: u32 = WM_APP + 1;
@@ -2387,7 +2394,9 @@ fn workspace_loop(
                 std::thread::sleep(Duration::from_millis(32));
                 continue;
             }
+            let previous_capture = STAGE_CAPTURE.replace(GetCapture() == hwnd);
             let (mut frame, timeline, next_bar) = update(&inputs, ms);
+            STAGE_CAPTURE.set(previous_capture);
             if let Some(drag) = &marker_drag
                 && (GetCapture() != hwnd
                     || next_bar.as_ref().and_then(|b| b.keyframes.as_ref()) != Some(&drag.track))
