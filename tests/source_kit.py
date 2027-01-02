@@ -35,6 +35,8 @@ def names():
         paths.update(f"examples/{item}.{extension}" for item in items.split())
     paths.update(("docs/api_catalog.py", "docs/api_search.py", "docs/api-catalog.json", "tests/check_api.py"))
     paths.add("crates/vetorim-render/examples/ember_run.rs")
+    paths.update(("docs/ember-release.md", "crates/vetorim-render/examples/ember_run/art.rs",
+                  "crates/vetorim-render/examples/ember_run/sound.rs"))
     return sorted(paths)
 
 

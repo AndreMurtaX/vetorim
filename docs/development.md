@@ -2,14 +2,14 @@
 
 Maintainer action - None required.  
 Desktop priority — Windows first, then native macOS, Debian and Ubuntu checks. Mobile deferred.  
-Current work - 3D03 Ember Run time trial passed local validation and both reviews. Hosted Safari limitation remains open.
-Next - Candidate 3D04 - add distinct terrain profiles and validate level-specific jumps and landing. AI03 and the same-batch fresh press test remain queued.
-Last approval - 3D03 Ember Run time trial.
+Current work - 3D04 Ember Run Windows candidate passed local release checks. Hosted Safari limitation remains open.
+Next - Check the Windows hosted result and track Safari separately. AI03 and the same-batch fresh press test remain queued.
+Last approval - 3D04 Ember Run alpine series for publication and CI.
 Workspace Studio — target/debug/vetorim-studio.exe. The portable VS66 copy predates VS68 and later language work.
 Latest approved Windows kit — target/VS138-bf39f62b6ea64e5297aee90592bc394d/START.md.  
-3D03 functional review - APPROVED. Integrity review - APPROVED.
-Latest workspace verification - All six checks and fifteen separate Ember Run tests passed.
-Public baseline - [0afb638](https://github.com/AndreMurtaX/vetorim/commit/0afb638838630c9d6f47e9a3305cc1b06565b101) through 3D02. Last fully green hosted baseline - c78a614.
+3D04 functional and integrity reviews - APPROVED by both reviewers.
+Latest workspace verification - All six checks and 23 separate Ember Run tests passed.
+Public baseline - [a6bb6d9](https://github.com/AndreMurtaX/vetorim/commit/a6bb6d91babf143b61ef71e431b32195fe9d10e3) through 3D03. Last fully green hosted baseline - c78a614.
 
 ## Protocol
 
@@ -2452,3 +2452,11 @@ Turn the native example into a playable game with selectable challenges, gems, b
 Simulated keyboard commands at 150 ms intervals won all three challenges. An idle sled lost on every level. Tests cover collection, streaks, shields, timeout, missed quotas, final-tick completion, pause, retry, level selection, score and rendering. Both reviewers initially REJECTED the circular score assertion. Both APPROVED independent totals for four wins across two levels. In a temporary 455-file kit, suppressing finish bonuses and overwriting a higher best score each failed the new test. Restoring the source passed all 15 tests.
 
 All six checks passed with 484 Rust tests passed, 14 ignored, 190 retrieval records, 483 catalog assertions and 348 workflow assertions. Inspected Windows GPU captures and verified native window startup. Full races used simulated game inputs. Human difficulty balance, other platforms and web playback are unverified. Levels share terrain and records last for the session. No maintainer action required. See the [Actions history](https://github.com/AndreMurtaX/vetorim/actions/workflows/vs67.yml) for hosted results.
+
+## 3D04 - Ember Run alpine series
+
+The [release graph](ember-release.md) defines the challenge, visual, sound and packaging gates. Four Expert routes initially failed. Adjusted landing corridors and pilot jump timing. All 18 runs now finish through keyboard input, including a one-impact Expert recovery at 150 ms. The integrity judge rejected the decisive reset batch and a landing bonus on impact. Added regression checks and fixed both before approval.
+
+Inspected 21 GPU views. Moved trees out of the drivable area, corrected result controls and fixed an exposed background wedge on Cinder Pass after rejection. Repeated the edge capture and checked the fallback palette. Both judges approved the updated challenge and art. Both auditioned and approved the ten procedural effects. The 6.5-second stereo sample peaked at 22310 of 32767 with RMS 2570. Windows accepted silent buffer submission, reuse and shutdown. Physical speakers, end-to-end latency and human difficulty calibration remain unverified. The 720 m game targets Windows x64. No change to browser support, project formats or other games.
+
+Both judges approved the release rehearsal for publication and hosted checks. Local validation passed with 484 Rust tests, 14 ignored, 483 API assertions and 348 workflow assertions. The 23 example tests and targeted Clippy passed separately. The extracted Windows x64 binary matched the optimized build and reproduced all 21 GPU captures and the stereo render byte for byte. The inventory contains 458 paths. Local package at target/ember/Ember-Run-1.0-Windows-x64.zip with SHA-256 619419f8fc79e49150569b256a8a95bc4707b805de38cf8f83e404c872da7f68. Only sources and documentation are published. Check the [hosted Windows job](https://github.com/AndreMurtaX/vetorim/actions/workflows/vs67.yml) for the release verdict. No maintainer action required.

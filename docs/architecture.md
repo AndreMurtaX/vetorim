@@ -2,6 +2,12 @@
 
 Vetorim is a Rust environment for authoring 2D games and interactive vector animations. A creator should be able to distribute a project to a standalone player without including the editor or compiler.
 
+## 3D04 - Ember Run alpine series
+
+The [Windows game](README.md#try-ember-run) uses the same height function for physics, projection and shadows on each mountain. Separate bend and relief parameters change steering and airborne timing. Even obstacle rows leave a landing corridor. A second Up command while descending arms a short touchdown window. Resolve collisions before awarding a skill bonus. Keep the HUD independent of camera projection and use the outer snow color beyond the last visible strip.
+
+The [art module](../crates/vetorim-render/examples/ember_run/art.rs) owns the palette and instruments. The [sound module](../crates/vetorim-render/examples/ember_run/sound.rs) derives cues from successive simulation snapshots. A 44.1 kHz stereo mixer feeds three 1024-frame Windows buffers. A slow render loop can underrun this queue. Device failure leaves gameplay available in silence. Neither module changes the public runtime, scene format or web exporter. The game is a native Rust example and retains session-only records. See the [release gates](ember-release.md).
+
 ## 3D03 - Ember Run time trial
 
 The [native game](README.md#try-ember-run) uses three challenge configurations over one terrain. Each configuration supplies pickup and rock positions to both simulation and rendering. The simulation consumes each gem crossing once by distance. Jump height affects rocks, while gem collection depends on lateral alignment. Increasing difficulty shifts pickup lanes and obstacles, narrows collection zones and changes time, shield and quota limits.
