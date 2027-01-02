@@ -2,6 +2,10 @@
 
 Vetorim is a Rust environment for authoring 2D games and interactive vector animations. A creator should be able to distribute a project to a standalone player without including the editor or compiler.
 
+## AI02 - Receiver and missing-feature checks
+
+The [search tool](assistant.md#ambiguous-or-missing-apis) resolves explicit code references in questions locally before model selection. It preserves all matching receivers when a member is ambiguous. Unknown qualified names and multiple distinct references yield no candidates. This conservative rule avoids substituting a plausible API for an unknown one but can miss a valid request. Keep the list interface and AI01 service boundary. Measure free-form relevance separately from deterministic checks. V01 through V07 remain unchanged.
+
 ## AI01 - Local API retrieval
 
 The optional [command-line search](assistant.md#ask-about-an-api) resolves symbols before consulting a user-selected local model. The service receives a question, public IDs and up to four catalog descriptions after a local metadata check. It selects IDs only. The client rejects malformed selections and resolves evidence from DOC02. This limits invented APIs but cannot guarantee relevance. Test the protocol offline with simulated responses and assess bilingual relevance separately on an installed model. Studio integration, training and source edits are outside this increment. V01 through V07 remain unchanged.

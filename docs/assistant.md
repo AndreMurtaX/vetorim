@@ -17,6 +17,24 @@ python -B docs/api_search.py --model qwen2.5:7b "How can I check for overlap bet
 
 Without `--model`, only symbol lookup runs. Even with a model, exact matches, ambiguous members such as `play` and unrecognized dotted symbols bypass inference. Empty results mean no match. Errors end the command with a nonzero status. Try an exact ID if Ollama is unavailable.
 
+### Ambiguous or missing APIs
+
+Ask about one symbol at a time. Try these commands without starting a model.
+
+```powershell
+python -B docs/api_search.py "How do I use play()?"
+python -B docs/api_search.py "Does Video support play()?"
+python -B docs/api_search.py "Can I call Slider.play()?"
+```
+
+The first returns Audio.play, MovieClip.play and Video.play. Check the declared receiver before choosing one. The second selects Video.play. The third returns an empty list because Slider.play is absent from the catalog. An empty list is not proof that the language lacks a feature.
+
+Inside a question, a dotted path, a call or a member enclosed in backticks triggers local lookup. Multiple distinct references return an empty list. For unqualified calls, type names are case-sensitive hints. Display, Group and Control are shared documentation categories. This heuristic does not parse argument types, infer declarations or validate code. For free-form requests, model relevance still requires review.
+
+With workspace binaries built and Ollama running, add `--live-model qwen2.5:7b` to `python -B tests/check_api.py --bin-dir target/debug` to test English questions against exact expected ID sets. The optional check sends only the free-form test questions with the catalog context. CI runs offline.
+
+### Local model limits
+
 The tool connects directly to 127.0.0.1 on port 11434 (override with `--port`). It checks local model metadata before sending the question, public API IDs and up to four matching catalog descriptions. Keep private source and credentials out of the question. The tool never installs models, follows redirects or edits files. It trusts the local server to keep inference local. Use Ctrl+C to stop waiting.
 
 The model can rank up to three IDs. It may miss the intended one or select unrelated entries. Check the returned signature and receiver against the controller. Only the catalog supplies the result text. No model output is executed.

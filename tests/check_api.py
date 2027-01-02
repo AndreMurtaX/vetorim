@@ -116,12 +116,54 @@ def check_queries(data):
     raise ValueError("Accepted a duplicate API ID")
 
 
+def check_receivers(data, model, port=11434, *, live=False):
+    cases = [
+        ("How do I use play()?", "Audio.play MovieClip.play Video.play"),
+        ("Which objects support pause()?", "MovieClip.pause Video.pause"),
+        ("Does Video support play()?", "Video.play"),
+        ("How do I use reset()?", "MovieClip.reset Video.reset"),
+        ("What does reverse() do?", "Array.reverse MovieClip.reverse"),
+        ("Who exposes `length`?", "Array.length String.length"),
+        ("Which event has `currentTarget`?", "Event.currentTarget MouseEvent.currentTarget"),
+        ("Where is `text` declared?", "Label.text TextInput.text"),
+        ("Can I call Slider.play()?", ""),
+        ("Can I call play() on a Slider?", ""),
+        ("Can I call stop() on a Slider?", ""),
+        ("Can I use Slider . play()?", ""),
+        ("How does MovieClip.pause() work?", "MovieClip.pause"),
+        ("I need help. How does Audio.play() work?", "Audio.play"),
+        ("How do I teleport a Sprite using Sprite.teleport()?", ""),
+        ("What about Engine.Video.play()?", ""),
+        ("What about Engine. Video.play()?", ""),
+        ("What does Unknown. play() do?", ""),
+        ("How do I call teleport (x, y)?", ""),
+        ("Does Math support play()?", ""),
+        ("How do I use Video. play ()?", "Video.play"),
+        ("Can I use teleport()?", ""),
+        ("How do I use Video.play() and Slider.play()?", ""),
+        ("How do I use speed.bindThumb(knob)?", "Slider.bindThumb"),
+    ]
+    if live:
+        cases += [
+            ("How do I play a video?", "Video.play"),
+            ("How do I connect to a PostgreSQL database?", ""),
+            ("How can I send an HTTP request?", ""),
+        ]
+    for question, expected in cases:
+        entries = api_search.search(data, question, model, port)
+        ids = sorted(s["id"] for s in entries)
+        if ids != sorted(expected.split()):
+            raise ValueError(f"{question!r}: expected {expected!r}, got {ids}")
+    print(f"API receiver and missing-feature checks passed: {len(cases)} cases")
+
+
 def check_search(data):
     model = "test:local"
     question = "How do I pause a movie clip?"
     info = {"details": {"format": "gguf"}}
     answer = {"done": True, "response": '{"ids":["MovieClip.pause"]}'}
     with patch.object(api_search, "request", side_effect=AssertionError("Unexpected network access")):
+        check_receivers(data, model)
         for symbol in data["symbols"]:
             key = symbol["id"]
             assert api_search.search(data, key, model) == catalog.lookup(data, key)
@@ -222,6 +264,11 @@ def verify(cli, player):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--bin-dir", type=Path, required=True)
-    folder = parser.parse_args().bin_dir.resolve(strict=True)
+    parser.add_argument("--live-model", help="also test relevance on an installed local Ollama model")
+    parser.add_argument("--port", type=int, default=11434)
+    args = parser.parse_args()
+    folder = args.bin_dir.resolve(strict=True)
     ext = ".exe" if os.name == "nt" else ""
     verify(folder / ("vetorim-cli" + ext), folder / ("vetorim-player" + ext))
+    if args.live_model:
+        check_receivers(catalog.load(), args.live_model, args.port, live=True)

@@ -2,14 +2,14 @@
 
 Maintainer action - None required.  
 Desktop priority — Windows first, then native macOS, Debian and Ubuntu checks. Mobile deferred.  
-Current work - AI01 optional local API retrieval passed local checks and both reviews. Hosted Safari limitation remains open.
-Next - Candidate AI02 - evaluate ambiguous and unsupported requests against expected receiver sets. The same-batch fresh press test remains queued.
-Last approval - AI01 optional local API retrieval.
+Current work - AI02 receiver and missing-feature checks passed local validation and both reviews. Hosted Safari limitation remains open.
+Next - Candidate AI03 - explain ambiguous and empty results with source-backed clarification prompts. The same-batch fresh press test remains queued.
+Last approval - AI02 ambiguous and unsupported API requests.
 Workspace Studio — target/debug/vetorim-studio.exe. The portable VS66 copy predates VS68 and later language work.
 Latest approved Windows kit — target/VS138-bf39f62b6ea64e5297aee90592bc394d/START.md.  
-AI01 functional review - APPROVED. Integrity review - APPROVED.
-Latest workspace verification - All six checks passed, including 483 catalog assertions and 348 workflow assertions.
-Public baseline - [6db5323](https://github.com/AndreMurtaX/vetorim/commit/6db5323368f1b9163a6a4c2bb433f0293328297a) through DOC02. Last fully green hosted baseline - c78a614.
+AI02 functional review - APPROVED. Integrity review - APPROVED.
+Latest workspace verification - All six checks passed, including 24 offline receiver cases, 483 catalog assertions and 348 workflow assertions.
+Public baseline - [1a50486](https://github.com/AndreMurtaX/vetorim/commit/1a5048622ce7a4bdbc218e5ad68758ef760f9615) through AI01. Last fully green hosted baseline - c78a614.
 
 ## Protocol
 
@@ -2412,3 +2412,15 @@ The initial functional review APPROVED offline lookup. Integrity review REJECTED
 On Windows a temporary loopback Ollama instance used existing model files with cloud access disabled. The Laya embedding probe failed on incompatible pooling. Qwen 2.5 7B selected the expected API for five of six questions using IDs alone. The English overlap question returned no candidates. Added up to four relevant public descriptions and repeated the same paired questions. MovieClip.pause, Display.hitTestObject and Slider.bindThumb ranked first in both languages. The Portuguese slider response also included Control.enabled. This small sample does not establish general accuracy. The temporary service was stopped and the model copies removed.
 
 All six checks passed with 484 Rust tests passed, 14 ignored, 190 retrieval records, 483 catalog assertions and 348 workflow assertions. Checked search and replay verification in the extracted 454-file source kit. Hosted tests simulate the Ollama protocol. There is no Studio chat or training in this increment. No maintainer action required. See the [Actions history](https://github.com/AndreMurtaX/vetorim/actions/workflows/vs67.yml) for hosted results.
+
+AI01 hosted follow-up - [Run 53239092172](https://github.com/AndreMurtaX/vetorim/actions/runs/53239092172) passed Windows and Ubuntu. macOS Chrome passed and Safari reproduced the Starlock and Tidepost screenshot failures.
+
+## AI02 - Ambiguous and unsupported API requests
+
+Compare complete receiver sets for play and pause, a specific video request, invalid Slider and Sprite calls and unsupported database and HTTP operations in English and Portuguese. Require offline resolution of explicit references and no invented replacements. Preserve the local model boundary, exact lookup and verified examples.
+
+On Windows, the AI01 baseline matched 10 of 14 expected ID sets. Both languages missed the complete play and pause sets. AI02 resolves explicit references offline and matched all 14 on the same questions. Eight used local symbol lookup. Six used Qwen 2.5 7B through a temporary loopback Ollama instance with cloud access disabled. The separate 27-case English run passed 24 offline cases and three live cases. The temporary server and model copies were removed. This sample cannot guarantee model relevance. An empty list is inconclusive outside the catalog.
+
+Both reviewers initially REJECTED spacing failures. The functional review found dropped unknown prefixes. The integrity review also found an unknown spaced call reaching inference and a namespace mismatch. Fixed path and call recognition, included namespaces and covered five regressions. An earlier test exposed a common word being read as Event. Type hints now require exact case. Both reviewers APPROVED the revised implementation. Punctuation and complex expressions can still confuse the heuristic.
+
+All six checks passed with 484 Rust tests passed, 14 ignored, 190 retrieval records, 483 catalog assertions and 348 workflow assertions. The extracted 454-file kit passed the offline checks and three documented lookups. Hosted checks use no live model. No maintainer action required. See the [Actions history](https://github.com/AndreMurtaX/vetorim/actions/workflows/vs67.yml) for hosted results.
