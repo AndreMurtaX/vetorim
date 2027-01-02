@@ -2,6 +2,10 @@
 
 Vetorim is a Rust environment for authoring 2D games and interactive vector animations. A creator should be able to distribute a project to a standalone player without including the editor or compiler.
 
+## MAC01 - Physical Mac validation
+
+The [physical Mac](platforms.md#primary-mac-mini-check) becomes the primary macOS target. Run the same trusted sources directly or over authenticated SSH. The Mac is never a GitHub runner. A public workflow cannot submit code to the local network. VS147 hosted macOS remains an independent, manually dispatched check against Windows reports. This changes scheduling only. All original Safari assertions remain mandatory in both Mac paths.
+
 ## 3D04 - Ember Run alpine series
 
 The [Windows game](README.md#try-ember-run) uses the same height function for physics, projection and shadows on each mountain. Separate bend and relief parameters change steering and airborne timing. Even obstacle rows leave a landing corridor. A second Up command while descending arms a short touchdown window. Resolve collisions before awarding a skill bonus. Keep the HUD independent of camera projection and use the outer snow color beyond the last visible strip.

@@ -362,5 +362,6 @@ subprocess.run([sys.executable, "-B", "tests/documentation.py"], cwd=root, check
 subprocess.run([sys.executable, "-B", "tests/test_activity.py"], cwd=root, check=True, timeout=15)
 subprocess.run([sys.executable, "-B", "tests/test_source_kit.py"], cwd=root, check=True, timeout=15)
 subprocess.run([sys.executable, "-B", "tests/test_web_report.py"], cwd=root, check=True, timeout=15)
+subprocess.run([sys.executable, "-B", "tests/test_mac_mini.py"], cwd=root, check=True, timeout=15)
 subprocess.run([sys.executable, "-B", "tests/test_ubuntu.py"], cwd=root, check=True, timeout=15)
 subprocess.run([sys.executable, "-B", "tests/test_native.py"], cwd=root, check=True, timeout=15)

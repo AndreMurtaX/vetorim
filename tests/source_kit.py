@@ -18,6 +18,7 @@ from preview import DATA
 
 def names():
     paths = set(inventory())
+    paths.update(("VerifyMac.cmd", "tests/mac_mini.py", "tests/test_mac_mini.py"))
     paths.update(("tests/browser_pair.py", "tests/safari.py", "VerifyBrowsers.cmd", ".github/workflows/vs67.yml"))
     paths.update(("tests/gallery.html", "tests/web_host.js", "tests/web_report.js", "tests/web_report_test.cjs", "tests/test_web_report.py"))
     paths.update(("tests/FlightStudio.cmd", "tests/GridStudio.cmd", "tests/ScoreboardStudio.cmd", "tests/ControlsStudio.cmd"))

@@ -128,6 +128,7 @@ jobs:
         run: python3 -B -u tests/browser_pair.py --verify-ubuntu
 
   macos:
+    if: github.event_name == 'workflow_dispatch'
     needs: browsers
     runs-on: macos-26
     timeout-minutes: 25

@@ -1,15 +1,15 @@
 # Vetorim | Development log
 
-Maintainer action - None required.  
+Maintainer action - Run the physical verifier from a Mac-local session while Windows sandbox SSH is unavailable.
 Desktop priority — Windows first, then native macOS, Debian and Ubuntu checks. Mobile deferred.  
-Current work - 3D04 Ember Run Windows candidate passed local release checks. Hosted Safari limitation remains open.
-Next - Check the Windows hosted result and track Safari separately. AI03 and the same-batch fresh press test remain queued.
-Last approval - 3D04 Ember Run alpine series for publication and CI.
+Current work - MAC01 physical Apple Silicon verification. Live Mac evidence pending.
+Next - Run the primary verifier on the Mac mini and compare original Starlock and Tidepost screenshots with hosted results.
+Last approval - MAC01 tooling for publication. Physical verification pending.
 Workspace Studio — target/debug/vetorim-studio.exe. The portable VS66 copy predates VS68 and later language work.
 Latest approved Windows kit — target/VS138-bf39f62b6ea64e5297aee90592bc394d/START.md.  
 3D04 functional and integrity reviews - APPROVED by both reviewers.
 Latest workspace verification - All six checks and 23 separate Ember Run tests passed.
-Public baseline - [a6bb6d9](https://github.com/AndreMurtaX/vetorim/commit/a6bb6d91babf143b61ef71e431b32195fe9d10e3) through 3D03. Last fully green hosted baseline - c78a614.
+Public baseline - [3490845](https://github.com/AndreMurtaX/vetorim/commit/3490845fb69812ec144879b692e210a6c5006f80) through 3D04. Last fully green hosted baseline - c78a614.
 
 ## Protocol
 
@@ -2460,3 +2460,11 @@ The [release graph](ember-release.md) defines the challenge, visual, sound and p
 Inspected 21 GPU views. Moved trees out of the drivable area, corrected result controls and fixed an exposed background wedge on Cinder Pass after rejection. Repeated the edge capture and checked the fallback palette. Both judges approved the updated challenge and art. Both auditioned and approved the ten procedural effects. The 6.5-second stereo sample peaked at 22310 of 32767 with RMS 2570. Windows accepted silent buffer submission, reuse and shutdown. Physical speakers, end-to-end latency and human difficulty calibration remain unverified. The 720 m game targets Windows x64. No change to browser support, project formats or other games.
 
 Both judges approved the release rehearsal for publication and hosted checks. Local validation passed with 484 Rust tests, 14 ignored, 483 API assertions and 348 workflow assertions. The 23 example tests and targeted Clippy passed separately. The extracted Windows x64 binary matched the optimized build and reproduced all 21 GPU captures and the stereo render byte for byte. The inventory contains 458 paths. Local package at target/ember/Ember-Run-1.0-Windows-x64.zip with SHA-256 619419f8fc79e49150569b256a8a95bc4707b805de38cf8f83e404c872da7f68. Only sources and documentation are published. Check the [hosted Windows job](https://github.com/AndreMurtaX/vetorim/actions/workflows/vs67.yml) for the release verdict. No maintainer action required.
+
+## MAC01 - Physical Mac verification
+
+Use the [Mac mini workflow](platforms.md#primary-mac-mini-check) as the primary macOS check. Require a matching source fingerprint, valid Metal and kit evidence, Ember Run checks and independent Chrome and Safari verdicts. Reject partial, duplicate, failed or stale remote evidence. Do not attach a self-hosted runner to the public project. Windows and Ubuntu remain automatic. The hosted Mac remains available by manual dispatch.
+
+[3D04 hosted results](https://github.com/AndreMurtaX/vetorim/actions/runs/53297240973) passed Windows including 23 Ember Run tests and Ubuntu. Hosted Safari failed the two original Starlock and Tidepost screenshot checks. The Windows execution sandbox denied local SSH before authentication. No physical Mac result is claimed.
+
+MAC01 functional and integrity reviews APPROVED for tooling publication. The integrity review initially rejected saving a client verdict before checking SSH status. The client now logs the status and publishes a report only after all checks pass. Five offline tests exercise the report contract. Local workspace validation passed and a fresh source snapshot excluded the local host alias. Live Apple Silicon, Safari and Metal checks remain pending.

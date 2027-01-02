@@ -1,5 +1,15 @@
 # Desktop verification
 
+## Primary Mac mini check
+
+Use a trusted checkout on an Apple Silicon Mac with a logged-in desktop, native Python 3.10 or newer, Rust, Node.js, Google Chrome and Safari with remote automation already enabled. Run `python3 -B -u tests/mac_mini.py` at the repository root. The first Cargo fetch may require network access. The runner leaves system and Safari settings unchanged.
+
+The [verifier](../tests/mac_mini.py) checks native tests, 27 replays, Metal, hidden AppKit windows, a temporary Mac kit, Ember Run tests and 21 offscreen captures. It checks Chrome and both Safari replays and original exports against fresh Mac exports. It checks capture presence and BMP headers. Inspect the gallery separately for visual quality. Keep the terminal output and the new target/physical-mac-* folder. Only a zero exit with every check true is a pass. A missing prerequisite or incomplete report is not a pass. Physical audio and visible interaction remain separate checks.
+
+From Windows, use `python -B tests/mac_mini.py --ssh my-mac` with an existing trusted SSH alias. For [VerifyMac.cmd](../VerifyMac.cmd), put only that alias in the local ignored target/mac-host.txt file. The SSH account must resolve native python3 in its noninteractive shell. Only run this on reviewed local sources. The client transfers a source inventory ZIP over SSH, checks the digest before extraction and runs the same suite in a temporary directory. Remote captures are temporary. The client keeps stdout, the SSH exit code and a report only for verified passes under target/mac-client-*. Diagnostics on stderr appear in the terminal. The local and remote source fingerprints must match. No private network information belongs in the repository.
+
+Windows and Ubuntu continue on pushes to main. Use Run workflow on main in [Vetorim browser checks](https://github.com/AndreMurtaX/vetorim/actions/workflows/vs67.yml) for a complementary hosted Mac comparison, including the 48 Windows digests. A skipped hosted job gives no evidence of a physical Mac pass. Keep the two verdicts separate.
+
 Windows is the current product target. VS132 passed native headless checks on Windows x64 (438 Rust tests), Ubuntu 26.04 x86-64 (402) and macOS 27.3.1 Apple Silicon (401). All three reports matched the same 27 named replays and 268 expected assertions. Intel Mac and Debian runs remain pending.
 
 The 2026-12-26 reports share input fingerprint 5d65070e13bd309f5f1a077d71368ab8a44da97d1e453336f0da6f11cad9e6df. Windows and Ubuntu used Rust 1.99.1. macOS used Rust 1.100.1. The reports record aggregate test counts and per-replay assertion counts. They do not list individual Rust tests or verify graphics, audio output, visible interaction or browsers.
