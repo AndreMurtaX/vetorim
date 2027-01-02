@@ -6,6 +6,23 @@
 
 For an API question, start with `python -B docs/api_catalog.py speed.bindThumb` or another [catalog query](api.md#catalog-notation). Cite the returned ID and controller. If several receivers match, check the declaration before choosing one. If none match, consult the language reference and workflow search before proposing code.
 
+## Ask about an API
+
+The [search tool](api_search.py) returns reviewed catalog entries with source and replay paths. Start with a symbol. For a question in English or Portuguese, explicitly choose a locally installed Ollama generation model with an exact tag. Start your trusted local Ollama service separately and use a local GGUF model that supports structured output.
+
+```powershell
+python -B docs/api_search.py speed.bindThumb
+python -B docs/api_search.py --model qwen2.5:7b "How can I check for overlap between objects?"
+```
+
+Without `--model`, only symbol lookup runs. Even with a model, exact matches, ambiguous members such as `play` and unrecognized dotted symbols bypass inference. Empty results mean no match. Errors end the command with a nonzero status. Try an exact ID if Ollama is unavailable.
+
+The tool connects directly to 127.0.0.1 on port 11434 (override with `--port`). It checks local model metadata before sending the question, public API IDs and up to four matching catalog descriptions. Keep private source and credentials out of the question. The tool never installs models, follows redirects or edits files. It trusts the local server to keep inference local. Use Ctrl+C to stop waiting.
+
+The model can rank up to three IDs. It may miss the intended one or select unrelated entries. Check the returned signature and receiver against the controller. Only the catalog supplies the result text. No model output is executed.
+
+## Search workflows
+
 The repository includes an offline keyword search. Run it from the repository root with Python. It reads the [authoring guide](rag/guide.md) and example sources. No model or server is required.
 
 ```powershell
@@ -29,7 +46,7 @@ The [original replay](../examples/mixer.replay) expects 25 and x = 305 after Rig
 The following integration is a design target. Studio does not yet ship an Ollama chat client or train a model.
 
 1. Choose **Ask**, **Create**, **Modify** or **Fix**. An ambiguous request defaults to a read-only answer. Create starts in a fresh draft.
-2. Build a small context from the selected layer, relevant declarations, accepted API signatures, examples and the user's question. Show the selected sources. A future multilingual search should map requests to canonical English entries and prioritize exact symbols.
+2. Build a small context from the selected layer, relevant declarations, accepted API signatures, examples and the user's question. Show the selected sources. Use the API search results as candidates and prioritize exact symbols.
 3. Contact only an explicitly enabled local Ollama service. List installed models, allow cancellation and report unavailable models. Keep normal editing usable offline. No automatic model downloads, remote fallback or content telemetry.
 4. Validate candidate source in isolation. Return structured diagnostics to the model with file, position when known, error code, message and a repair hint. Retain the task, last candidate and current errors. Stop on cancellation, repeated failure or three repair attempts.
 5. Compare against independent replay expectations. Show changes, failed checks and any untested hosts. Apply only after explicit acceptance to the same project revision. A new edit invalidates the proposal.

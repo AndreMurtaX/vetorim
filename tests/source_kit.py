@@ -33,7 +33,7 @@ def names():
         "status", "templates", "ubuntu", "test_ubuntu", "workflows", "native", "test_native", "test_graphics", "test_source_kit", "validate", "verify", "web"))
     for extension, items in DATA.items():
         paths.update(f"examples/{item}.{extension}" for item in items.split())
-    paths.update(("docs/api_catalog.py", "docs/api-catalog.json", "tests/check_api.py"))
+    paths.update(("docs/api_catalog.py", "docs/api_search.py", "docs/api-catalog.json", "tests/check_api.py"))
     return sorted(paths)
 
 

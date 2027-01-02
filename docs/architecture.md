@@ -2,6 +2,10 @@
 
 Vetorim is a Rust environment for authoring 2D games and interactive vector animations. A creator should be able to distribute a project to a standalone player without including the editor or compiler.
 
+## AI01 - Local API retrieval
+
+The optional [command-line search](assistant.md#ask-about-an-api) resolves symbols before consulting a user-selected local model. The service receives a question, public IDs and up to four catalog descriptions after a local metadata check. It selects IDs only. The client rejects malformed selections and resolves evidence from DOC02. This limits invented APIs but cannot guarantee relevance. Test the protocol offline with simulated responses and assess bilingual relevance separately on an installed model. Studio integration, training and source edits are outside this increment. V01 through V07 remain unchanged.
+
 ## DOC02 - Vetorim Script API catalog
 
 The [catalog](api-catalog.json) supplies stable lookup IDs for local tools and a [generated reference](script-api.md). The compiler remains authoritative. A curated index can explain source bindings without exposing internal compiler tables, at the cost of reviewing signature changes and adding coverage explicitly. Check the evidence with the CLI and Player and keep exact symbol lookup separate from ranked workflow retrieval. No runtime dependency, Studio integration, inference service or changes to V01 through V07 are required.

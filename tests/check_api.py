@@ -2,18 +2,21 @@
 import argparse
 from collections import Counter
 from copy import deepcopy
+from io import StringIO
 import os
 from pathlib import Path
 import re
 import subprocess
 import sys
 import tempfile
+from unittest.mock import patch
 
 from clean import ROOT
 import source_kit
 
 sys.path.insert(0, str(ROOT / "docs"))
 import api_catalog as catalog
+import api_search
 
 
 # Public IDs form a compatibility baseline. New entries may extend it.
@@ -113,10 +116,78 @@ def check_queries(data):
     raise ValueError("Accepted a duplicate API ID")
 
 
+def check_search(data):
+    model = "test:local"
+    question = "How do I pause a movie clip?"
+    info = {"details": {"format": "gguf"}}
+    answer = {"done": True, "response": '{"ids":["MovieClip.pause"]}'}
+    with patch.object(api_search, "request", side_effect=AssertionError("Unexpected network access")):
+        for symbol in data["symbols"]:
+            key = symbol["id"]
+            assert api_search.search(data, key, model) == catalog.lookup(data, key)
+        assert api_search.search(data, "speed.bindThumb()", model)[0]["id"] == "Slider.bindThumb"
+        assert api_search.search(data, "play", model) == catalog.lookup(data, "play")
+        assert not api_search.search(data, "Slider.play", model)
+        assert not api_search.search(data, question)
+    with patch.object(api_search, "request", side_effect=[info, answer]) as send:
+        assert api_search.search(data, question, model) == catalog.lookup(data, "MovieClip.pause")
+        first, second = send.call_args_list
+        assert first.args == (11434, "/api/show", {"model": model})
+        assert second.args[1] == "/api/generate" and second.args[2]["prompt"] == question
+        assert "examples/" not in str(second.args[2])
+    with patch.object(api_search, "request", side_effect=[info, dict(answer, response='{"ids":[]}')]) as send:
+        assert not api_search.search(data, "How can I check for overlap between objects?", model)
+        prompt = send.call_args.args[2]["system"]
+        assert "Display.hitTestObject - Test overlap" in prompt
+        assert prompt.count(" - ") <= 4
+    for bad in ('{"ids":["Fake.play"]}', '{"ids":["Audio.play","Audio.play"]}',
+                '{"ids":[],"command":"save"}', '{"ids":[],"ids":[]}', 'invalid',
+                '{"ids":["String","Array","Audio","Slider"]}', '{"ids":[{}]}'):
+        with patch.object(api_search, "request", side_effect=[info, dict(answer, response=bad)]):
+            try:
+                api_search.search(data, question, model)
+            except ValueError:
+                continue
+            raise ValueError("Accepted untrusted API selection")
+    # A duplicate key can put arbitrary terminal text into the decoder exception.
+    malicious = dict(answer, response='{"extra\\nFORGED":1,"extra\\nFORGED":2}')
+    with patch.object(api_search, "request", side_effect=[info, malicious]), \
+            patch.object(sys, "argv", ["api_search.py", "--model", model, question]), \
+            patch.object(sys, "stderr", new_callable=StringIO) as errors:
+        try:
+            api_search.main()
+        except SystemExit as exc:
+            assert exc.code == 2 and "FORGED" not in errors.getvalue()
+            assert "Invalid question" in errors.getvalue()
+        else:
+            raise ValueError("Accepted a duplicate model key")
+    for remote in (dict(info, remote_host="remote"), dict(info, remote_model="remote"), {}):
+        with patch.object(api_search, "request", return_value=remote) as send:
+            try:
+                api_search.search(data, question, model)
+            except ValueError:
+                assert send.call_count == 1
+                continue
+            raise ValueError("Sent a question without confirming a local model")
+    with patch("http.client.HTTPConnection") as connect:
+        reply = connect.return_value.getresponse.return_value
+        for reply.status, payload in [(302, b"{}"), (200, b"x" * (api_search.MAX_REPLY + 1))]:
+            reply.read.return_value = payload
+            try:
+                api_search.search(data, question, model)
+            except ValueError:
+                continue
+            raise ValueError("Accepted redirect or oversized response")
+        assert connect.call_count == 2
+        connect.assert_called_with("127.0.0.1", 11434, timeout=120)
+    print("API search passed offline symbol, model selection and isolation checks")
+
+
 def verify(cli, player):
     data = catalog.load()
     check_index(data)
     check_queries(data)
+    check_search(data)
     checks = 0
     with tempfile.TemporaryDirectory(prefix="vetorim-api-") as directory:
         work = Path(directory)
