@@ -2,14 +2,14 @@
 
 Maintainer action - None required.  
 Desktop priority — Windows first, then native macOS, Debian and Ubuntu checks. Mobile deferred.  
-Current work - 3D01 Ember Run native example passed local validation and both reviews. Hosted Safari limitation remains open.
-Next - Candidate 3D02 - test near-plane clipping and depth ordering with overlapping terrain and obstacles. AI03 clarification prompts and the same-batch fresh press test remain queued.
-Last approval - 3D01 Ember Run.
+Current work - 3D02 chase camera and clipping passed local validation and both reviews. Hosted Safari limitation remains open.
+Next - Candidate 3D03 - compare terrain-relative jumps with ballistic flight and slope-sensitive landing. AI03 clarification prompts and the same-batch fresh press test remain queued.
+Last approval - 3D02 chase camera and clipping.
 Workspace Studio — target/debug/vetorim-studio.exe. The portable VS66 copy predates VS68 and later language work.
 Latest approved Windows kit — target/VS138-bf39f62b6ea64e5297aee90592bc394d/START.md.  
-3D01 functional review - APPROVED. Integrity review - APPROVED.
-Latest workspace verification - All six checks and five separate Ember Run tests passed.
-Public baseline - [0069375](https://github.com/AndreMurtaX/vetorim/commit/00693758382dc2c8696f1a5153a3c1dad70022c2) through AI02. Last fully green hosted baseline - c78a614.
+3D02 functional review - APPROVED. Integrity review - APPROVED.
+Latest workspace verification - All six checks and nine separate Ember Run tests passed.
+Public baseline - [a64e780](https://github.com/AndreMurtaX/vetorim/commit/a64e780bf3d562495bc112e5ec05092bea915bb7) through 3D01. Last fully green hosted baseline - c78a614.
 
 ## Protocol
 
@@ -2434,3 +2434,13 @@ Build an original playable downhill example with a perspective chase camera, ele
 Initial GPU capture exceeded the 512-figure limit and then the per-figure size limit. Reduced the visible strip count, grouped faces and bounded near-camera magnification. Checked assembly at 121 course positions. Two Windows GPU captures of the starting view matched. The native window opened and responded. Interactive play, other desktop hosts and browser rendering of this example remain unverified.
 
 Integrity review APPROVED isolation, source packaging and render limits. Functional review REJECTED a brake check that a later collision could satisfy. Compare speed and travel before impact at 100 ms. Both reviewers APPROVED the revision. Disabling braking in an extracted 455-file source kit failed that assertion. Restoring the code passed all five example tests. The six local checks passed with 484 Rust tests passed, 14 ignored, 190 retrieval records, 483 catalog assertions and 348 workflow assertions. Windows CI runs the separate example tests. No maintainer action required. See the [Actions history](https://github.com/AndreMurtaX/vetorim/actions/workflows/vs67.yml) for hosted results.
+
+3D01 hosted follow-up - [Run 53244190403](https://github.com/AndreMurtaX/vetorim/actions/runs/53244190403) passed Windows and Ubuntu. macOS Chrome passed and Safari reproduced the Starlock and Tidepost screenshot failures.
+
+## 3D02 - Chase camera and clipping
+
+Verify both turn directions, a stationary panel, pause and restart, clipped and hidden polygons, and the order of terrain, sled and rocks before and after passing. Preserve existing controls and the figure budget. Check a repeatable GPU view during a jump.
+
+Integrity review APPROVED the projection bounds and source compatibility. Functional review initially REJECTED a test that could pass through lateral translation alone. Both reviews APPROVED the new fixed-position rotation test. Disabling camera yaw in a temporary 455-file source kit failed only that test. Restoring it passed all nine example tests, including crossing edges, terrain and rock order and assembly at 121 positions. Two Windows GPU captures of the same jump matched. Reusing the capture path failed without changing the file.
+
+All six local checks passed with 484 Rust tests passed, 14 ignored, 190 retrieval records, 483 catalog assertions and 348 workflow assertions. This native experiment retains approximate strip ordering. Interactive steering and other GPU hosts were not tested here. No maintainer action required. See the [Actions history](https://github.com/AndreMurtaX/vetorim/actions/workflows/vs67.yml) for hosted results.

@@ -2,6 +2,14 @@
 
 Vetorim is a Rust environment for authoring 2D games and interactive vector animations. A creator should be able to distribute a project to a standalone player without including the editor or compiler.
 
+## 3D02 - Chase camera and clipping
+
+Ember Run now smooths camera yaw in the 10 ms simulation using steering and a 12-meter look ahead. The camera rotates around the sled. Distant peaks shift with yaw while the panel stays in screen coordinates. Pause freezes the view and reset clears the heading.
+
+This supersedes the 3D01 depth clamp and final sled pass. Clip each world polygon against the plane four meters in front of the camera before dividing by depth. Interpolate crossing edges and merge consecutive corners that round to the same pixel. Draw longitudinal strips from far to near, inserting the sled before the first strip boundary behind it. At equal distance the sled covers the obstacle. Passed obstacles can now appear in front until they leave the view.
+
+This order assumes a forward-facing camera and upright objects at strip boundaries. Intersecting meshes and objects spanning multiple strips can still overlap incorrectly. The experiment uses the existing vector stage without a general depth buffer. No change to V01 through V07 or to project files, scripting and web playback.
+
 ## 3D01 - Ember Run
 
 The [native example](../crates/vetorim-render/examples/ember_run.rs) explores a three-dimensional course with a two-dimensional vector overlay. Its chase camera transforms world coordinates into camera space and divides by forward depth. The example projects the sampled height field, faceted sled and roadside geometry into existing Vetorim figures. It draws distant strips first, then the sled and panel. This keeps the current renderer and its 512-figure budget. Approximate ordering and a near-depth clamp can cause overlap or clipping artifacts. There is no depth buffer or general mesh importer.

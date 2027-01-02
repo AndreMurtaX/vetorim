@@ -6,7 +6,9 @@ Build a 2D game or vector animation from a drawing and optional typed controller
 
 Launch the experimental [native downhill example](../crates/vetorim-render/examples/ember_run.rs) from the repository root with `cargo run --locked -p vetorim-render --example ember_run`. Press Space to start, pause or resume. Tap Left or Right to steer in two-meter steps, or drag across the stage. Up jumps and Down brakes briefly. Press R to reset, then Space to launch again.
 
-Follow the flags for 720 meters. Deep snow beyond the blue markings slows the sled. Steer around dark rocks or jump over them. The timer tracks simulation time. This Rust rendering experiment runs separately from Studio and the web exporter. See the [projection limits](architecture.md#3d01---ember-run).
+Follow the flags for 720 meters. Deep snow beyond the blue markings slows the sled. Steer around dark rocks or jump over them. The timer tracks simulation time. This Rust rendering experiment runs separately from Studio and the web exporter. See the [projection limits](architecture.md#3d02---chase-camera-and-clipping).
+
+The camera turns with steering and follows the upcoming bend. Press Space to pause at an obstacle and see how its position changes relative to the sled. To inspect a repeatable mid-jump view without opening a window, run `cargo run --locked -p vetorim-render --example ember_run -- --turn turn.bmp` with a new output path. This capture requires a compatible GPU.
 
 ## Where your game runs
 

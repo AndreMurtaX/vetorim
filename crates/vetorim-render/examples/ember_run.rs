@@ -41,6 +41,7 @@ struct Run {
     z: f32,
     speed: f32,
     target: f32,
+    yaw: f32,
     height: f32,
     lift: f32,
     ticks: u32,
@@ -63,6 +64,11 @@ impl Run {
         };
         self.brake = self.brake.saturating_sub(1);
         self.speed = (self.speed + STEP * accel).clamp(4., 35.);
+        let steering = (self.target - self.x).clamp(-1., 1.);
+        // Blend steering with a short look ahead along the course.
+        let bend = (center(self.z + 12.) - center(self.z)) / 12.;
+        let heading = 0.105 * steering + 0.42 * bend;
+        self.yaw += (heading - self.yaw) * 0.055;
         self.x += (self.target - self.x).clamp(-0.115, 0.115);
         self.z = (self.z + self.speed * STEP).min(FINISH);
         self.lift -= 16. * STEP;
@@ -122,30 +128,88 @@ impl Run {
     }
 }
 
+// Camera-space faces must be clipped before the perspective divide.
+const NEAR: f32 = 4.;
+const FOCAL: f32 = 520.;
+
+#[derive(Clone, Copy, Debug)]
+struct Eye {
+    right: f32,
+    up: f32,
+    depth: f32,
+}
+impl Eye {
+    fn crossing(self, other: Self) -> Self {
+        let t = (NEAR - self.depth) / (other.depth - self.depth);
+        Self {
+            right: self.right + t * (other.right - self.right),
+            up: self.up + t * (other.up - self.up),
+            depth: NEAR,
+        }
+    }
+
+    fn screen(self) -> Point {
+        debug_assert!(self.depth >= NEAR);
+        let scale = FOCAL / self.depth;
+        Point {
+            x: (450. + scale * self.right).round() as i32,
+            y: (270. - scale * self.up).round() as i32,
+        }
+    }
+}
+
+fn clipped(face: &[Eye]) -> Vec<Point> {
+    let mut outline = Vec::with_capacity(face.len() + 2);
+    let Some(&last) = face.last() else {
+        return outline;
+    };
+    let mut previous = last;
+    for &vertex in face {
+        if (previous.depth < NEAR) != (vertex.depth < NEAR) {
+            outline.push(previous.crossing(vertex).screen());
+        }
+        if vertex.depth >= NEAR {
+            outline.push(vertex.screen());
+        }
+        previous = vertex;
+    }
+    // Rounding can merge consecutive corners at the clipping boundary.
+    outline.dedup();
+    if outline.len() > 1 && outline.first() == outline.last() {
+        outline.pop();
+    }
+    outline
+}
+
 struct Camera {
     x: f32,
     y: f32,
     z: f32,
+    sin: f32,
+    cos: f32,
 }
 impl Camera {
     fn follow(run: &Run) -> Self {
+        let (sin, cos) = run.yaw.sin_cos();
         Self {
-            x: run.x * 0.86,
+            x: run.x - 8. * sin,
             y: ground(run.x, run.z) + 5.8 + run.height * 0.25,
-            z: run.z - 8.,
+            z: run.z - 8. * cos,
+            sin,
+            cos,
         }
     }
-    fn project(&self, x: f32, y: f32, z: f32) -> Point {
-        let (up, forward) = (y - self.y, z - self.z);
+    fn project(&self, x: f32, y: f32, z: f32) -> Eye {
+        let (dx, up, dz) = (x - self.x, y - self.y, z - self.z);
+        let forward = dz * self.cos + dx * self.sin;
         let (s, c) = 0.42_f32.sin_cos();
-        let depth = forward * c - up * s;
-        let k = 520. / depth.max(4.);
-        Point {
-            x: (450. + k * (x - self.x)).round() as i32,
-            y: (270. - k * (up * c + forward * s)).round() as i32,
+        Eye {
+            right: dx * self.cos - dz * self.sin,
+            up: up * c + forward * s,
+            depth: forward * c - up * s,
         }
     }
-    fn surface(&self, x: f32, z: f32) -> Point {
+    fn surface(&self, x: f32, z: f32) -> Eye {
         self.project(x, ground(x, z), z)
     }
 }
@@ -199,16 +263,23 @@ impl Canvas {
             color,
         );
     }
-    fn sky(&mut self) {
+    fn face(&mut self, corners: &[Eye], color: u32) {
+        let points = clipped(corners);
+        if points.len() >= 3 {
+            self.poly(&points, color);
+        }
+    }
+    fn sky(&mut self, yaw: f32) {
+        let offset = (FOCAL * yaw.tan()).round() as i32;
         self.shape(Shape::Rect, 0, 0, 900, 230, 0x4387ad);
         self.0.last_mut().unwrap().gradient = Some(Gradient {
             axis: GradientAxis::Vertical,
             end: 0xffd8a4,
         });
-        self.shape(Shape::Ellipse, 620, 65, 106, 106, 0xffefba);
+        self.shape(Shape::Ellipse, 620 - offset, 65, 106, 106, 0xffefba);
         for row in 0_i32..2 {
             for j in -1..10 {
-                let x = j * 110 + row * 31;
+                let x = j * 110 + row * 31 - offset;
                 let y = 58 + (j * 37 + row * 67).rem_euclid(76) + row * 40;
                 let (a, b) = if row == 0 {
                     (0xb4c6d5, 0x809bb7)
@@ -242,7 +313,7 @@ impl Canvas {
     }
     fn course(&mut self, run: &Run, c: &Camera) {
         let near = (run.z / 4.).floor() as i32;
-        for i in (near - 1..near + 22).rev() {
+        for i in (near - 2..near + 21).rev() {
             let z = 4. * i as f32;
             let strip = |a: f32, b: f32| {
                 let p = |offset: f32, d: f32| c.surface(center(d) + offset, d);
@@ -257,50 +328,55 @@ impl Canvas {
                 (7., 11., 0xc5e5ee),
                 (11., 36., 0xaed1e4),
             ] {
-                self.poly(&strip(a, b), color);
+                self.face(&strip(a, b), color);
+            }
+            // Each strip owns the upright objects at its near edge. Insert the
+            // sled between strips so a passed obstacle can enter the foreground.
+            if i == (run.z / 4.).ceil() as i32 - 1 {
+                self.sled(run, c);
             }
             for side in [-1., 1.] {
                 if i % 2 == 0 {
-                    self.poly(&strip(side * 6.8, side * 7.), 0x42a2b5);
+                    self.face(&strip(side * 6.8, side * 7.), 0x42a2b5);
                 }
-                if z >= run.z && i % 6 == 3 && z < FINISH {
+                if i % 6 == 3 && z < FINISH {
                     let x = center(z) + side * 7.;
                     let y = ground(x, z);
                     let p = |dx, dy| c.project(x + side * dx, y + dy, z);
-                    self.poly(&[p(0., 0.), p(0.12, 0.), p(0.12, 2.8), p(0., 2.8)], INK);
-                    self.poly(&[p(0., 2.8), p(1.6, 2.48), p(0., 1.92)], FIRE);
-                    self.poly(&[p(0., 2.46), p(1.25, 2.39), p(0., 2.29)], ICE);
+                    self.face(&[p(0., 0.), p(0.12, 0.), p(0.12, 2.8), p(0., 2.8)], INK);
+                    self.face(&[p(0., 2.8), p(1.6, 2.48), p(0., 1.92)], FIRE);
+                    self.face(&[p(0., 2.46), p(1.25, 2.39), p(0., 2.29)], ICE);
                 }
-                if z >= run.z && i % 2 == 0 {
+                if i % 2 == 0 {
                     let x = center(z) + side * (12. + (i * 17).rem_euclid(6) as f32);
                     let y = ground(x, z);
                     let p = |dx, dy| c.project(x + dx, y + dy, z);
                     let h = 4.5 + (i * 11).rem_euclid(4) as f32;
-                    self.poly(
+                    self.face(
                         &[p(0., 0.), p(-4., 0.), c.surface(x - 7., z - 2.)],
                         0x87aec8,
                     );
                     for (base, w) in [(0., 1.95), (1.65, 1.52), (3., 1.)] {
                         let tip = p(0., h + base * 0.44);
-                        self.poly(&[tip, p(-w, base), p(0., base + 0.35)], 0x163954);
-                        self.poly(&[tip, p(w, base), p(0., base + 0.35)], 0x246579);
+                        self.face(&[tip, p(-w, base), p(0., base + 0.35)], 0x163954);
+                        self.face(&[tip, p(w, base), p(0., base + 0.35)], 0x246579);
                     }
                 }
             }
-            if i > 0 && i % 8 == 0 && z >= run.z - 1. && z < FINISH {
+            if i > 0 && i % 8 == 0 && z < FINISH {
                 let (x, _) = rock(i / 8);
                 let y = ground(x, z);
                 let p = |dx, dy| c.project(x + dx, y + dy, z);
-                self.poly(
+                self.face(
                     &[p(-1., 0.), p(1., 0.), c.surface(x - 3., z - 1.)],
                     0x92b9d2,
                 );
-                self.poly(&[p(-1., 0.), p(-0.55, 1.1), p(0.4, 1.35), p(1., 0.)], INK);
-                self.poly(
+                self.face(&[p(-1., 0.), p(-0.55, 1.1), p(0.4, 1.35), p(1., 0.)], INK);
+                self.face(
                     &[p(-0.55, 1.1), p(0.4, 1.35), p(1., 0.), p(0.1, 0.4)],
                     0x465a76,
                 );
-                self.poly(
+                self.face(
                     &[p(-0.77, 0.6), p(0.75, 0.6), p(0.65, 0.84), p(-0.67, 0.84)],
                     FIRE,
                 );
@@ -308,9 +384,9 @@ impl Canvas {
             if z == FINISH {
                 let p = |x, y| c.project(x, ground(0., z) + y, z);
                 for x in [-11., 11.] {
-                    self.poly(&[p(x, 0.), p(x + 0.4, 0.), p(x + 0.4, 6.), p(x, 6.)], INK);
+                    self.face(&[p(x, 0.), p(x + 0.4, 0.), p(x + 0.4, 6.), p(x, 6.)], INK);
                 }
-                self.poly(&[p(-11., 5.), p(11., 5.), p(11., 6.), p(-11., 6.)], FIRE);
+                self.face(&[p(-11., 5.), p(11., 5.), p(11., 6.), p(-11., 6.)], FIRE);
             }
         }
     }
@@ -325,7 +401,7 @@ impl Canvas {
                 z + dz,
             )
         };
-        self.poly(
+        self.face(
             &[
                 c.surface(x - 1.48, z - 0.72),
                 c.surface(x, z + 1.82),
@@ -338,21 +414,21 @@ impl Canvas {
         for side in [-1., 1.] {
             let tip = p(1.48 * side, 0.16, -0.92);
             let tail = p(0.39 * side, 0., -1.);
-            self.poly(&[nose, tip, tail], if side > 0. { 0xff9040 } else { FIRE });
-            self.poly(&[tip, tail, p(side, -0.15, -0.88)], INK);
-            self.poly(
+            self.face(&[nose, tip, tail], if side > 0. { 0xff9040 } else { FIRE });
+            self.face(&[tip, tail, p(side, -0.15, -0.88)], INK);
+            self.face(
                 &[tip, p(side, 0.22, -0.2), p(1.35 * side, 0.74, -0.91)],
                 INK,
             );
             if run.speed > 2. {
                 let flame = p(side * 0.68, -0.05, -1. - run.speed * 0.049);
-                self.poly(
+                self.face(
                     &[p(side * 0.5, 0., -0.96), flame, p(side * 0.85, 0., -0.96)],
                     0x13dcec,
                 );
             }
         }
-        self.poly(
+        self.face(
             &[
                 nose,
                 p(-0.48, 0.18, -0.85),
@@ -361,7 +437,7 @@ impl Canvas {
             ],
             INK,
         );
-        self.poly(
+        self.face(
             &[
                 p(0., 0.34, 0.88),
                 p(-0.32, 0.39, -0.45),
@@ -370,7 +446,7 @@ impl Canvas {
             ],
             0x66edfb,
         );
-        self.poly(
+        self.face(
             &[
                 p(-0.32, 0.39, -0.45),
                 p(0., 0.64, -0.43),
@@ -440,9 +516,8 @@ impl Canvas {
 fn frame(r: &Run) -> Frame {
     let mut canvas = Canvas::default();
     let camera = Camera::follow(r);
-    canvas.sky();
+    canvas.sky(r.yaw);
     canvas.course(r, &camera);
-    canvas.sled(r, &camera);
     canvas.hud(r);
     Frame {
         dirty: false,
@@ -459,6 +534,27 @@ fn main() -> Result<(), String> {
     let mut run = Run::default();
     #[cfg(any(windows, target_os = "macos", target_os = "linux"))]
     if let Some(path) = std::env::args_os().nth(1) {
+        let path = if path == "--turn" {
+            let output = std::env::args_os()
+                .nth(2)
+                .ok_or("Expected a new BMP path")?;
+            run.advance(&[Input::Key(32)], 0);
+            for _ in 0..11 {
+                run.advance(&[], 250);
+            }
+            run.advance(
+                &[
+                    Input::Arrow(Arrow::Right),
+                    Input::Arrow(Arrow::Right),
+                    Input::Arrow(Arrow::Up),
+                ],
+                0,
+            );
+            run.advance(&[], 220);
+            output
+        } else {
+            path
+        };
         let scene = frame(&run);
         let pixels =
             vetorim_render::gpu::Offscreen::new()?.draw(scene.background, &scene.figures)?;
@@ -474,11 +570,131 @@ fn main() -> Result<(), String> {
 mod tests {
     use super::*;
     #[test]
+    fn near_plane_cuts_edges_before_projection() {
+        let v = |right, up, depth| Eye { right, up, depth };
+        let a = v(-2., 0., 2.);
+        let b = v(2., 0., 6.);
+        let c = v(0., 2., 6.);
+        assert!(clipped(&[a, a, a]).is_empty());
+        assert_eq!(
+            clipped(&[a, b, c]),
+            vec![
+                Point { x: 320, y: 140 },
+                Point { x: 450, y: 270 },
+                b.screen(),
+                c.screen()
+            ]
+        );
+        let edge = v(0., 0., NEAR);
+        assert_eq!(
+            clipped(&[edge, b, c]),
+            vec![edge.screen(), b.screen(), c.screen()]
+        );
+        assert_eq!(clipped(&[a, edge, c]).len(), 3);
+        assert_eq!(clipped(&[a, v(0., 1., 2.), b]).len(), 3);
+    }
+
+    #[test]
+    fn yaw_alone_rotates_the_view_around_the_sled() {
+        let view = |yaw| {
+            let r = Run {
+                x: 3.,
+                z: 48.,
+                height: 1.,
+                yaw,
+                ..Run::default()
+            };
+            let camera = Camera::follow(&r);
+            let anchor = camera.surface(r.x, r.z).screen();
+            assert_eq!(anchor.x, 450);
+            let distant = camera.surface(r.x, r.z + 50.).screen();
+            (anchor, distant)
+        };
+        let (anchor, straight) = view(0.);
+        let (left_anchor, left) = view(-0.15);
+        let (right_anchor, right) = view(0.15);
+        assert_eq!((left_anchor, right_anchor), (anchor, anchor));
+        assert_eq!(straight.x, 450);
+        assert!(left.x > straight.x + 50 && right.x < straight.x - 50);
+        assert_eq!(left.x + right.x, 900);
+    }
+
+    #[test]
+    fn yaw_tracks_steering_without_moving_the_hud() {
+        let turn = |key| {
+            let mut r = Run {
+                mode: Mode::Running,
+                ..Run::default()
+            };
+            r.advance(&[Input::Arrow(key)], 0);
+            r.advance(&[], 100);
+            let c = Camera::follow(&r);
+            assert_eq!(c.surface(r.x, r.z).screen().x, 450);
+            let image = frame(&r);
+            let bar = &image.figures[image.figures.len() - 3];
+            assert_eq!(bar.pos, Point { x: 0, y: 506 });
+            assert_eq!(bar.size, Point { x: 900, y: 34 });
+            let yaw = r.yaw;
+            r.advance(&[Input::Key(32)], 0);
+            r.advance(&[], 250);
+            assert_eq!(r.yaw, yaw);
+            r.advance(&[Input::Key(82)], 0);
+            assert_eq!(r.yaw, 0.);
+            (yaw, c.surface(0., 50.).screen().x)
+        };
+        let left = turn(Arrow::Left);
+        let right = turn(Arrow::Right);
+        assert!(left.0 < 0. && right.0 > 0. && left.1 > right.1);
+    }
+
+    #[test]
+    fn passing_rock_changes_occlusion_order() {
+        let (x, z) = rock(1);
+        for delta in [-0.5, 0., 0.5, 1.5] {
+            let r = Run {
+                mode: Mode::Running,
+                x,
+                target: x,
+                z: z + delta,
+                ..Run::default()
+            };
+            let objects = frame(&r).figures;
+            let index = |color| objects.iter().position(|f| f.rgb == color).unwrap();
+            let rock = objects.iter().rposition(|f| f.rgb == 0x465a76).unwrap();
+            let cockpit = index(0x15547b);
+            // Strip 8 supports the first rock. Strip 7 lies closer to the eye.
+            let supporting = objects[..rock]
+                .iter()
+                .rposition(|f| f.rgb == 0xd6eef5)
+                .unwrap();
+            let closer = objects
+                .iter()
+                .enumerate()
+                .skip(rock + 1)
+                .find(|(_, f)| f.rgb == 0xe0f4f6)
+                .unwrap()
+                .0;
+            let base = Camera::follow(&r).surface(x, z).screen();
+            for patch in [&objects[supporting], &objects[closer]] {
+                assert!(patch.pos.y <= base.y + 4 && patch.pos.y + patch.size.y >= base.y - 4);
+            }
+            assert_eq!(rock < cockpit, delta <= 0.);
+            assert!(objects[rock].pos.x < 450 && objects[rock].pos.x + objects[rock].size.x > 450);
+            assert!(
+                objects
+                    .iter()
+                    .skip(rock + 1)
+                    .any(|f| matches!(f.shape, Shape::Text(_)))
+            );
+        }
+    }
+
+    #[test]
     fn camera_and_course() {
         let r = Run::default();
         let c = Camera::follow(&r);
-        let near = c.surface(1., 0.);
-        let far = c.surface(1., 40.);
+        let near = c.surface(1., 0.).screen();
+        let far = c.surface(1., 40.).screen();
         assert!(near.x > far.x && near.y > far.y && far.x > 450);
         let mut geometry = vetorim_vector::GeometryCache::default();
         for z in (0..=720).step_by(6) {
@@ -488,6 +704,7 @@ mod tests {
                     6 => 10.,
                     _ => 0.,
                 },
+                yaw: if z % 12 == 0 { 0.19 } else { -0.19 },
                 height: if z % 24 == 0 { 2. } else { 0. },
                 z: z as f32,
                 ..Run::default()
