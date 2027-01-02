@@ -418,11 +418,24 @@ fn dialog_channels() {
 #[cfg(feature = "menu-test")]
 thread_local! {static FOCUS_MESSAGE:std::cell::Cell<u32>=const {std::cell::Cell::new(0)};}
 
+#[cfg(feature = "menu-test")]
+thread_local! {
+    static FOCUS_TRACE: std::cell::Cell<Option<Vec<u32>>> = const { std::cell::Cell::new(None) };
+}
+
 unsafe extern "system" fn window(hwnd: HWND, msg: u32, w: WPARAM, l: LPARAM) -> LRESULT {
     unsafe {
         #[cfg(feature = "menu-test")]
         if matches!(msg, WM_KILLFOCUS | WM_SETFOCUS) {
             FOCUS_MESSAGE.set(msg);
+        }
+        #[cfg(feature = "menu-test")]
+        if (matches!(msg, WM_LBUTTONDOWN | WM_KILLFOCUS | WM_SETFOCUS)
+            || (msg == WM_MOUSEMOVE && w & 1 != 0))
+            && let Some(mut trace) = FOCUS_TRACE.take()
+        {
+            trace.push(msg);
+            FOCUS_TRACE.set(Some(trace));
         }
         // Focus can change synchronously between two queued mouse messages.
         // Stop forwarding held moves without releasing another window's capture.
@@ -1434,11 +1447,19 @@ pub fn exercise_slider_batch(
 }
 
 #[cfg(feature = "menu-test")]
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum SliderFocus {
+    AfterPress,
+    BetweenMoves,
+    RestoreBetweenMoves,
+}
+
+#[cfg(feature = "menu-test")]
 pub fn exercise_slider_focus(
     first_y: i32,
     second_y: i32,
     late: bool,
-    move_before_loss: bool,
+    focus: SliderFocus,
     mut update: impl FnMut(&[Input]) -> Frame,
 ) -> Result<(), String> {
     FOCUS_MESSAGE.set(0);
@@ -1447,12 +1468,27 @@ pub fn exercise_slider_focus(
         first_y,
         second_y,
         false,
-        Recovery::Focus {
-            late,
-            move_before_loss,
-        },
+        Recovery::Focus { late, focus },
         |inputs| {
+            let restore_early = focus == SliderFocus::RestoreBetweenMoves;
+            if restore_early && step == 4 {
+                FOCUS_TRACE.set(Some(Vec::new()));
+            }
+            if restore_early && step == 5 {
+                assert_eq!(
+                    FOCUS_TRACE.take().unwrap(),
+                    [
+                        WM_LBUTTONDOWN,
+                        WM_MOUSEMOVE,
+                        WM_KILLFOCUS,
+                        WM_SETFOCUS,
+                        WM_MOUSEMOVE,
+                    ]
+                );
+            }
             let expected = match step {
+                5 if restore_early => WM_SETFOCUS,
+                6 if restore_early => 0,
                 3 | 5 => WM_KILLFOCUS,
                 4 | 6 => WM_SETFOCUS,
                 _ => 0,
@@ -1468,7 +1504,7 @@ pub fn exercise_slider_focus(
 enum Recovery {
     Focus {
         late: bool,
-        move_before_loss: bool,
+        focus: SliderFocus,
     },
     Batch {
         release_first: bool,
@@ -1545,23 +1581,27 @@ fn slider_transfers(
         ),
         (DropOther, vec![HeldMove(p(600))]),
     ];
-    if let Recovery::Focus {
-        late,
-        move_before_loss,
-    } = recovery
-    {
+    if let Recovery::Focus { late, focus } = recovery {
         use WorkspaceStep::{LoseFocus, RestoreFocus};
         // The first focus loss must leave the peer's capture untouched.
         frames[3].1.push(LoseFocus);
         frames[4].1.insert(0, RestoreFocus);
         let mut batch = vec![Press(q(550))];
-        if move_before_loss {
+        if focus != SliderFocus::AfterPress {
             batch.push(HeldMove(q(625)));
         }
-        batch.extend([LoseFocus, HeldMove(p(500))]);
+        batch.push(LoseFocus);
+        let mut next = Vec::new();
+        if focus == SliderFocus::RestoreBetweenMoves {
+            batch.push(RestoreFocus);
+        } else {
+            next.push(RestoreFocus);
+        }
+        batch.push(HeldMove(p(500)));
+        next.push(HeldMove(q(700)));
         frames.extend([
             (Free, batch),
-            (Free, vec![RestoreFocus, HeldMove(q(700))]),
+            (Free, next),
             (Free, if late { vec![Release(p(350))] } else { vec![] }),
             (Free, vec![Press(q(400))]),
             (Stage, vec![HeldMove(p(500))]),

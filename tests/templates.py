@@ -770,7 +770,7 @@ def check(work, browser=None, compare=False, binary_dir=ROOT / "target/debug", *
                     throw Error("Wrong slider state for " + field + " expected " + value);
             }
         };
-        for (const moveBeforeLoss of [false,true])
+        for (const [moveBeforeLoss,restoreEarly] of [[false,false],[true,false],[true,true]])
         for (const late of [false,true]) {
             restart();
             send("pointerdown",300,7,first[2]);
@@ -797,15 +797,22 @@ def check(work, browser=None, compare=False, binary_dir=ROOT / "target/debug", *
             if (captured !== (late ? 8 : null)) throw Error("Wrong capture after blur");
             delete canvas.hasPointerCapture;
             delete canvas.releasePointerCapture;
+            if (restoreEarly) {
+                window.dispatchEvent(new Event("focus"));
+                if (sliderDrag !== null) throw Error("Focus restored an abandoned drag");
+                checkTracks(50,85);
+            }
             send("pointermove",500,7,first[2]);
             if (sliderDrag !== null) throw Error("Recovery drag survived blur");
             checkTracks(50,retained);
-            window.dispatchEvent(new Event("focus"));
+            if (!restoreEarly) window.dispatchEvent(new Event("focus"));
             send("pointermove",700,7,second[2]);
             checkTracks(50,retained);
             if (late) send("pointerup",350,7,first[2]);
             checkTracks(50,retained);
+            if (sliderDrag !== null) throw Error("Drag resumed without a press");
             send("pointerdown",400,7,second[2]);
+            if (sliderDrag?.id !== 7) throw Error("Fresh press did not start a drag");
             checkTracks(50,40);
             send("pointermove",500,7,first[2]);
             checkTracks(50,60);
@@ -944,6 +951,7 @@ def check(work, browser=None, compare=False, binary_dir=ROOT / "target/debug", *
     samples = drawing.with_name("mixer-pixels.replay")
     web.check_node(Path(node), release / "Web", web.replay_rows(samples.read_text()), 10, pixels=True)
     print("Four cross-slider recovery cases passed in Node")
+    print("Four slider focus round trips passed in Node")
     print("Four focus between moves cases passed in Node")
     print("Four slider focus cases passed in Node")
     print("Four interleaved move cases passed in Node")

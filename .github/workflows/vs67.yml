@@ -24,7 +24,7 @@ jobs:
         shell: pwsh
         timeout-minutes: 12
         run: |
-          $result = cargo test --locked --offline --target x86_64-pc-windows-msvc -p vetorim-studio --bin vetorim-studio -- tests::windows_alignment_delivery tests::windows_alignment_guards tests::windows_alignment_transitions tests::windows_script_start_failure tests::windows_active_reload tests::windows_timed_reload tests::timed_reload_at_deadline tests::windows_long_reload tests::timed_and_numeric_previews tests::timed_completion_beyond_periodic_limit tests::timed_collection_beyond_periodic_limit tests::timed_combined_collection tests::timed_paused_collection tests::timed_interleaved_pause tests::timed_interleaved_restart tests::timed_paused_restart tests::windows_paused_focus_restart tests::windows_paused_focus_resume tests::windows_paused_focus_click tests::windows_interrupted_click tests::windows_capture_loss tests::windows_slider_transfer tests::windows_slider_switch tests::windows_slider_retransfer tests::windows_slider_late_release tests::windows_slider_batch tests::windows_slider_batch_move tests::windows_slider_focus tests::windows_slider_focus_between_moves --exact --include-ignored --test-threads=1 --color never
+          $result = cargo test --locked --offline --target x86_64-pc-windows-msvc -p vetorim-studio --bin vetorim-studio -- tests::windows_alignment_delivery tests::windows_alignment_guards tests::windows_alignment_transitions tests::windows_script_start_failure tests::windows_active_reload tests::windows_timed_reload tests::timed_reload_at_deadline tests::windows_long_reload tests::timed_and_numeric_previews tests::timed_completion_beyond_periodic_limit tests::timed_collection_beyond_periodic_limit tests::timed_combined_collection tests::timed_paused_collection tests::timed_interleaved_pause tests::timed_interleaved_restart tests::timed_paused_restart tests::windows_paused_focus_restart tests::windows_paused_focus_resume tests::windows_paused_focus_click tests::windows_interrupted_click tests::windows_capture_loss tests::windows_slider_transfer tests::windows_slider_switch tests::windows_slider_retransfer tests::windows_slider_late_release tests::windows_slider_batch tests::windows_slider_batch_move tests::windows_slider_focus tests::windows_slider_focus_between_moves tests::windows_slider_focus_round_trip --exact --include-ignored --test-threads=1 --color never
           $exitCode = $LASTEXITCODE
           $result
           if ($exitCode -ne 0 -or
@@ -55,11 +55,12 @@ jobs:
               $result -cnotcontains 'test tests::windows_slider_batch_move ... ok' -or
               $result -cnotcontains 'test tests::windows_slider_focus ... ok' -or
               $result -cnotcontains 'test tests::windows_slider_focus_between_moves ... ok' -or
+              $result -cnotcontains 'test tests::windows_slider_focus_round_trip ... ok' -or
               $result -cnotcontains 'test tests::timed_paused_collection ... ok' -or
               $result -cnotcontains 'test tests::timed_and_numeric_previews ... ok') {
             throw 'A required Windows Studio test did not pass'
           }
-          $player = cargo test --locked --offline --target x86_64-pc-windows-msvc -p vetorim-player --bin vetorim-player -- timed_paused_collection timed_interleaved_pause timed_interleaved_restart timed_paused_restart windows_paused_focus_restart windows_paused_focus_resume windows_paused_focus_click windows_interrupted_click windows_capture_loss windows_slider_transfer windows_slider_switch windows_slider_retransfer windows_slider_late_release windows_slider_batch windows_slider_batch_move windows_slider_focus windows_slider_focus_between_moves --exact --color never
+          $player = cargo test --locked --offline --target x86_64-pc-windows-msvc -p vetorim-player --bin vetorim-player -- timed_paused_collection timed_interleaved_pause timed_interleaved_restart timed_paused_restart windows_paused_focus_restart windows_paused_focus_resume windows_paused_focus_click windows_interrupted_click windows_capture_loss windows_slider_transfer windows_slider_switch windows_slider_retransfer windows_slider_late_release windows_slider_batch windows_slider_batch_move windows_slider_focus windows_slider_focus_between_moves windows_slider_focus_round_trip --exact --color never
           $exitCode = $LASTEXITCODE
           $player
           if ($exitCode -ne 0 -or
@@ -79,6 +80,7 @@ jobs:
               $player -cnotcontains 'test windows_slider_batch_move ... ok' -or
               $player -cnotcontains 'test windows_slider_focus ... ok' -or
               $player -cnotcontains 'test windows_slider_focus_between_moves ... ok' -or
+              $player -cnotcontains 'test windows_slider_focus_round_trip ... ok' -or
               $player -cnotcontains 'test timed_paused_collection ... ok') {
             throw 'A required Windows Player test did not pass'
           }

@@ -2,6 +2,10 @@
 
 Vetorim is a Rust environment for authoring 2D games and interactive vector animations. A creator should be able to distribute a project to a standalone player without including the editor or compiler.
 
+## VS177 - Focus restoration cannot restart a drag
+
+A test-only trace in the Windows procedure records the press, both held moves and both focus notifications in dispatch order. Focus returns before the second move in the same update. Studio and Player must receive only the press at 70 percent and the first move to 85 percent. The second move to 60 percent and the following move to 100 percent must leave capture free and both values unchanged. A new press at 40 percent allows movement to 60 percent. Node checks the same sequence synchronously with simulated capture. No runtime or format changes.
+
 ## VS176 - Preserve movement before focus loss
 
 The Windows test queues a press at 70 percent, a held move to 85 percent, WM_KILLFOCUS and a second held move to 60 percent in one update. Only the press and first move reach Studio and Player. Capture ends without discarding queued input. Restoring focus and moving to 100 percent leaves the sliders at 50 and 85 percent. A new drag works independently. Node checks the same order synchronously with simulated pointer capture. No runtime or format changes.

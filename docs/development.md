@@ -2,14 +2,14 @@
 
 Maintainer action - None required.  
 Desktop priority — Windows first, then native macOS, Debian and Ubuntu checks. Mobile deferred.  
-Current work - VS176 focus between moves checks passed locally. Hosted Safari limitation remains open.
-Next - Test focus loss and restoration between two held moves in one batch without a new press.
-Last approval - VS176 focus loss between held moves.
+Current work - VS177 focus round trip checks passed locally. Hosted Safari limitation remains open.
+Next - Test a fresh press after focus returns within the same batch, followed by a move on the new drag.
+Last approval - VS177 focus restoration between held moves.
 Workspace Studio — target/debug/vetorim-studio.exe. The portable VS66 copy predates VS68 and later language work.
 Latest approved Windows kit — target/VS138-bf39f62b6ea64e5297aee90592bc394d/START.md.  
-VS176 functional review - APPROVED. Integrity review - APPROVED.
+VS177 functional review - APPROVED. Integrity review - APPROVED.
 Latest workspace verification - All six checks passed, including 348 assertions from 23 retrieved workflows.  
-Public baseline - [fd4226f](https://github.com/AndreMurtaX/vetorim/commit/fd4226fae384550b5fc86321e5e69af2de4d008e) through VS175. Last fully green hosted baseline - c78a614.
+Public baseline - [12ab3ed](https://github.com/AndreMurtaX/vetorim/commit/12ab3edfb39f480bb84585563dd3c2a56f4305af) through VS176. Last fully green hosted baseline - c78a614.
 
 ## Protocol
 
@@ -2368,3 +2368,11 @@ VS175 hosted follow-up - [Run 53210783519](https://github.com/AndreMurtaX/vetori
 In one native batch, press the second slider, move it to 85 percent, lose focus and move over the first slider at 60 percent. Require exactly Down and the first Drag. Preserve both positions through focus return and a stale move, with and without a late release. Check independent recovery in both directions. Preserve VS175 and verify intermediate values in Node.
 
 Functional review APPROVED exact ordered input, both slider directions, retained values and independent reuse. Integrity review APPROVED isolation, compatibility, exact workflow guards and preservation of VS175. All 29 named Studio and 17 Player checks passed on Windows. Omitting either new test failed its guard. The template suite passed including four new Node cases. All six local checks passed with 482 Rust tests passed, 14 ignored and 348 assertions across 23 retrieved examples. Physical input, cross-process capture and browser queue scheduling remain unverified. No production changes or maintainer action required. See the [Actions history](https://github.com/AndreMurtaX/vetorim/actions/workflows/vs67.yml) for hosted results.
+
+VS176 hosted follow-up - [Run 53214843921](https://github.com/AndreMurtaX/vetorim/actions/runs/53214843921) passed Windows and Ubuntu. macOS Chrome passed and Safari reproduced the Starlock and Tidepost screenshot failures.
+
+## VS177 - Focus round trip between two held moves
+
+Observe both focus notifications between two held moves in a single native update. Require exactly Down and the first Drag, free capture, no motion on the next held move, and a new press before a fresh drag. Preserve both slider directions, missing and delayed release, previous focus scenarios and equivalent synchronous Node coverage.
+
+Functional review APPROVED native message order, exact delivery, both directions and recovery only after a fresh press. Integrity review APPROVED trace isolation, compatibility, workflow guards and preservation of VS175 and VS176. All 30 named Studio and 18 Player checks passed on Windows. Omitting either new test failed its guard. The template suite passed including four new Node cases. All six local checks passed with 484 Rust tests passed, 14 ignored and 348 assertions across 23 retrieved examples. Physical input, cross-process capture and browser queue scheduling remain unverified. No production changes or maintainer action required. See the [Actions history](https://github.com/AndreMurtaX/vetorim/actions/workflows/vs67.yml) for hosted results.

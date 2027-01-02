@@ -443,17 +443,24 @@ fn check_slider_batch(interleave_move: bool) {
 #[test]
 #[cfg(windows)]
 fn windows_slider_focus() {
-    check_slider_focus(false);
+    check_slider_focus(vetorim_render::SliderFocus::AfterPress);
 }
 
 #[test]
 #[cfg(windows)]
 fn windows_slider_focus_between_moves() {
-    check_slider_focus(true);
+    check_slider_focus(vetorim_render::SliderFocus::BetweenMoves);
+}
+
+#[test]
+#[cfg(windows)]
+fn windows_slider_focus_round_trip() {
+    check_slider_focus(vetorim_render::SliderFocus::RestoreBetweenMoves);
 }
 
 #[cfg(all(test, windows))]
-fn check_slider_focus(move_before_loss: bool) {
+fn check_slider_focus(focus: vetorim_render::SliderFocus) {
+    let move_before_loss = focus != vetorim_render::SliderFocus::AfterPress;
     let retained = if move_before_loss { 85 } else { 70 };
     let speed = ("speedKnob", "pace", 170);
     let light = ("lightKnob", "glow", 305);
@@ -478,65 +485,59 @@ fn check_slider_focus(move_before_loss: bool) {
             ]
             .into_iter()
             .enumerate();
-            vetorim_render::exercise_slider_focus(
-                first.2,
-                second.2,
-                late,
-                move_before_loss,
-                |inputs| {
-                    let (step, (a, b)) = expected.next().unwrap();
-                    match step {
-                        2..=4 | 6 | 11 => assert!(inputs.is_empty()),
-                        5 if move_before_loss => assert_eq!(
-                            inputs,
-                            &[
-                                Input::Down(vetorim_format::Point {
-                                    x: 550,
-                                    y: second.2
-                                }),
-                                Input::Drag(vetorim_format::Point {
-                                    x: 625,
-                                    y: second.2
-                                }),
-                            ]
-                        ),
-                        5 => assert_eq!(
-                            inputs,
-                            &[Input::Down(vetorim_format::Point {
+            vetorim_render::exercise_slider_focus(first.2, second.2, late, focus, |inputs| {
+                let (step, (a, b)) = expected.next().unwrap();
+                match step {
+                    2..=4 | 6 | 11 => assert!(inputs.is_empty()),
+                    5 if move_before_loss => assert_eq!(
+                        inputs,
+                        &[
+                            Input::Down(vetorim_format::Point {
                                 x: 550,
                                 y: second.2
-                            })]
-                        ),
-                        7 if !late => assert!(inputs.is_empty()),
-                        7 | 10 => assert_eq!(inputs, &[Input::Up]),
-                        8 => assert_eq!(
-                            inputs,
-                            &[Input::Down(vetorim_format::Point {
-                                x: 400,
-                                y: second.2
-                            })]
-                        ),
-                        9 => assert_eq!(
-                            inputs,
-                            &[Input::Drag(vetorim_format::Point { x: 500, y: first.2 })]
-                        ),
-                        _ => {}
-                    }
-                    let frame = update(&mut engine, &mut paused, inputs, 0);
-                    let state = &engine;
-                    for ((thumb, _, y), value) in [(first, a), (second, b)] {
-                        assert_eq!(
-                            state.active_position(thumb),
-                            Some(vetorim_format::Point {
-                                x: 180 + 5 * value,
-                                y: y - 20
                             }),
-                            "{thumb} at step {step}, late={late}"
-                        );
-                    }
-                    frame
-                },
-            )
+                            Input::Drag(vetorim_format::Point {
+                                x: 625,
+                                y: second.2
+                            }),
+                        ]
+                    ),
+                    5 => assert_eq!(
+                        inputs,
+                        &[Input::Down(vetorim_format::Point {
+                            x: 550,
+                            y: second.2
+                        })]
+                    ),
+                    7 if !late => assert!(inputs.is_empty()),
+                    7 | 10 => assert_eq!(inputs, &[Input::Up]),
+                    8 => assert_eq!(
+                        inputs,
+                        &[Input::Down(vetorim_format::Point {
+                            x: 400,
+                            y: second.2
+                        })]
+                    ),
+                    9 => assert_eq!(
+                        inputs,
+                        &[Input::Drag(vetorim_format::Point { x: 500, y: first.2 })]
+                    ),
+                    _ => {}
+                }
+                let frame = update(&mut engine, &mut paused, inputs, 0);
+                let state = &engine;
+                for ((thumb, _, y), value) in [(first, a), (second, b)] {
+                    assert_eq!(
+                        state.active_position(thumb),
+                        Some(vetorim_format::Point {
+                            x: 180 + 5 * value,
+                            y: y - 20
+                        }),
+                        "{thumb} at step {step}, late={late}"
+                    );
+                }
+                frame
+            })
             .unwrap();
             assert!(expected.next().is_none());
         }
