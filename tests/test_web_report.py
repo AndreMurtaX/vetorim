@@ -161,6 +161,55 @@ class ReportTests(unittest.TestCase):
             safari.painted_view(1, "/session/id", [], [])
         self.assertEqual(capture.call_count, 3)
 
+    @patch.object(safari, "request")
+    def test_native_window(self, request):
+        request.side_effect = [{"width": 800, "height": 700}, [800, 600, 16], None]
+        safari.native_window(1, "/session/id")
+        request.assert_called_with(1, "POST", "/session/id/window/rect", {"width": 1000, "height": 784})
+
+    @patch("builtins.print")
+    @patch.object(safari, "request")
+    def test_canvas_srgb(self, request, output):
+        samples = [(205, 420, "FF967C")]
+        request.return_value = [[247, 158, 116, 255]]
+        safari.check_canvas(1, "/session/id", samples, None)
+        for bad in ([], [[246, 150, 124, 255]], [[255, 150, 124, 0]], [[239, 148, 123, 255]]):
+            request.return_value = bad
+            with self.assertRaises(RuntimeError):
+                safari.check_canvas(1, "/session/id", samples, None)
+
+    @patch("builtins.print")
+    @patch.object(safari, "native_window")
+    @patch.object(safari, "check_canvas")
+    @patch.object(safari, "painted_view")
+    @patch.object(safari, "request")
+    @patch.object(safari, "serve")
+    def test_original_native_pixels(self, serve, request, painted, canvas, window, output):
+        serve.return_value.__enter__.return_value = "url"
+        fresh = dict(sha256={key: "a" * 64 for key in safari.ORIGINAL})
+        record = dict(case="starlock", agent=self.SAFARI)
+        geometry = [1000, 684, 50, 72, 900, 540]
+        playing = ["url", "MacIntel", self.SAFARI, ["player.js"], 900, 540, False,
+                   "Pause", "Playing", geometry]
+        paused = playing[:7] + ["Resume", "Paused", geometry]
+        painted.return_value = ["ef947b", "633d42", "7cf5e0"]
+        for stage in ("scaled", "capture", "canvas", "ok"):
+            geometry[-2:] = [760, 456] if stage == "scaled" else [900, 540]
+            request.side_effect = [None, playing] + [None, paused, None, playing] * 2
+            painted.side_effect = RuntimeError("blank") if stage == "capture" else None
+            canvas.side_effect = RuntimeError("bad color") if stage == "canvas" else None
+            if stage == "ok":
+                safari.verify_original(1, "/session/id", None, record, fresh)
+            else:
+                with self.assertRaises(RuntimeError):
+                    safari.verify_original(1, "/session/id", None, record, fresh)
+            self.assertEqual(request.call_count, 10)
+            request.reset_mock()
+        self.assertEqual(window.call_count, 4)
+        self.assertEqual(painted.call_count, 3)
+        self.assertEqual(canvas.call_count, 3)
+        canvas.assert_called_with(1, "/session/id", safari.SAMPLES["starlock"], None)
+
     def test_original_safari_capture(self):
         import struct
         for rows, bits in ((2, 24), (-2, 32)):
@@ -177,6 +226,45 @@ class ReportTests(unittest.TestCase):
             bmp[start:start + 3] = bytes(3)
             with self.assertRaises(RuntimeError):
                 safari.check_bitmap(bmp, geometry, samples)
+
+    @patch("builtins.print")
+    def test_safari_sample_diagnostics(self, output):
+        import struct
+        geometry = [900, 540, 0, 0, 900, 540]
+        with tempfile.TemporaryDirectory() as tmp:
+            for label, samples in safari.SAMPLES.items():
+                path = Path(tmp) / (label + ".png")
+                bmp = bytearray(54 + 900 * 540 * 4)
+                bmp[:2] = b"BM"
+                struct.pack_into("<IIiiHH", bmp, 10, 54, 40, 900, -540, 1, 32)
+                for x, y, rgb in samples:
+                    start = 54 + (900 * y + x) * 4
+                    bmp[start:start + 3] = bytes.fromhex(rgb)[::-1]
+                self.assertEqual(safari.check_bitmap(bmp, geometry, samples, path),
+                                 [rgb.lower() for _, _, rgb in samples])
+                bmp[54:] = bytes(len(bmp) - 54)
+                if label == "starlock":
+                    index = 54 + (900 * 420 + 210) * 4
+                    bmp[index:index + 3] = bytes.fromhex("7c96ff")
+                with self.assertRaises(RuntimeError) as error:
+                    safari.check_bitmap(bmp, geometry, samples, path)
+                readings = json.loads(path.with_suffix(".json").read_text())["readings"]
+                self.assertEqual(len(readings), len(samples) + (label == "starlock"))
+                for i, (x, y, rgb) in enumerate(samples):
+                    self.assertIn(f"{x},{y} expected {rgb}", str(error.exception))
+                    self.assertEqual(readings[i]["rgb"], "000000")
+                if label == "starlock":
+                    self.assertEqual(readings[-1], dict(point=[210, 420], pixel=[210, 420],
+                                                        expected=None, rgb="ff967c"))
+
+    @patch.object(safari.subprocess, "run", side_effect=subprocess.CalledProcessError(1, "sips"))
+    @patch.object(safari, "request", return_value="iVBORw0KGgo=")
+    def test_safari_keeps_png_on_conversion_error(self, request, run):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "view.png"
+            with self.assertRaises(subprocess.CalledProcessError):
+                safari.capture(1, "/session/id", [], [], path)
+            self.assertEqual(path.read_bytes(), bytes.fromhex("89504e470d0a1a0a"))
 
     def test_safari_resources(self):
         from http.client import HTTPConnection

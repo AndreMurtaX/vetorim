@@ -2,6 +2,12 @@
 
 Vetorim is a Rust environment for authoring 2D games and interactive vector animations. A creator should be able to distribute a project to a standalone player without including the editor or compiler.
 
+## MAC01-R1 - Separate display and Canvas checks
+
+R1 supersedes the original VS148 restriction on context access after the paused viewport has been captured. Size the WebDriver window using the browser chrome and the exported layout. Require 900 by 540 CSS pixels and sample pixel centers. Compare all six display points to a known sRGB palette passed through the screenshot ICC profile and the same BMP conversion. The display can clip saturated colors. Converting the screenshot back to sRGB alone cannot restore them.
+
+After capture, read the existing default Canvas at the same six coordinates. Require opaque sRGB samples independent of the display profile. Both additional visual checks enforce a maximum error of eight per channel. Neither can substitute for the other or relax the exact VS147 replay checks. The extra Starlock interior reading is diagnostic only. Exported assets remain unchanged.
+
 ## MAC01 - Physical Mac validation
 
 The [physical Mac](platforms.md#primary-mac-mini-check) becomes the primary macOS target. Run the same trusted sources directly or over authenticated SSH. The Mac is never a GitHub runner. A public workflow cannot submit code to the local network. VS147 hosted macOS remains an independent, manually dispatched check against Windows reports. This changes scheduling only. All original Safari assertions remain mandatory in both Mac paths.

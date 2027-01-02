@@ -1,15 +1,21 @@
 # Vetorim | Development log
 
-Maintainer action - Run the physical verifier from a Mac-local session while Windows sandbox SSH is unavailable.
+Maintainer action - None for the completed MAC01-R1 physical run.
 Desktop priority — Windows first, then native macOS, Debian and Ubuntu checks. Mobile deferred.  
-Current work - MAC01 physical Apple Silicon verification. Live Mac evidence pending.
-Next - Run the primary verifier on the Mac mini and compare original Starlock and Tidepost screenshots with hosted results.
-Last approval - MAC01 tooling for publication. Physical verification pending.
+Current work - MAC01-R1 passed on physical Apple Silicon.
+Next - Verify Windows and Ubuntu push results. Track hosted Safari separately on demand.
+Last approval - MAC01-R1 physical verification and publication approved by both reviewers.
 Workspace Studio — target/debug/vetorim-studio.exe. The portable VS66 copy predates VS68 and later language work.
 Latest approved Windows kit — target/VS138-bf39f62b6ea64e5297aee90592bc394d/START.md.  
 3D04 functional and integrity reviews - APPROVED by both reviewers.
 Latest workspace verification - All six checks and 23 separate Ember Run tests passed.
 Public baseline - [3490845](https://github.com/AndreMurtaX/vetorim/commit/3490845fb69812ec144879b692e210a6c5006f80) through 3D04. Last fully green hosted baseline - c78a614.
+
+## MAC01-R1 - Physical Apple Silicon verification
+
+The initial physical Mac run passed native, Ember Run, gallery and Chrome checks. Safari passed the replay and control checks but failed three display samples. The six retained PNGs show consistent display gamut clipping and one Starlock sample near a highlight at reduced scale. Color projection accounts for both Tidepost and Starlock flat colors. The original Starlock point still fails on all three reduced captures.
+
+The physical rerun passed all five groups with input fingerprint 88f156cec44e938fdb2045c330de94e08ddbe5c788ead76db744c3cd167aeca9. All 38 Python tests, 419 native tests, 27 replays, three Metal checks, 22 Ember Run tests and 21 gallery captures passed. Chrome and Safari each passed 92 assertions and 24 digest comparisons. Safari 27.3.1 also passed 30 control states and 18 original file comparisons. All six Canvas colors and six display references matched exactly on the first native-size captures. Both reviewers independently APPROVED publication. Physical pointer delivery, audio and hosted Safari remain separate from this evidence.
 
 ## Protocol
 
