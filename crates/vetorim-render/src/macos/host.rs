@@ -1,5 +1,5 @@
 //! Main-thread AppKit presentation. AppKit owns the displayed bitmap.
-use super::{command, stage_point};
+use super::{WindowMode, stage_point};
 use crate::{Frame, FrameClock, Input, desktop_input::Pointer, gpu::Offscreen, guides};
 use objc2::{
     AnyThread, DefinedClass, MainThreadOnly, define_class, msg_send,
@@ -71,10 +71,11 @@ fn image(pixels: &[u8]) -> Result<Retained<NSImage>, String> {
 
 pub(crate) fn run(
     title: &str,
-    studio: bool,
+    mode: WindowMode,
     check: bool,
     mut update: impl FnMut(&[Input], u64) -> Frame,
 ) -> Result<(), String> {
+    let studio = mode == WindowMode::Studio;
     let mtm = MainThreadMarker::new().ok_or("AppKit requires the main thread")?;
     let mut gpu = Offscreen::new()?;
     let app = NSApplication::sharedApplication(mtm);
@@ -201,7 +202,7 @@ pub(crate) fn run(
                     } else if let Some(c) =
                         text.chars().next().filter(|_| text.chars().count() == 1)
                     {
-                        inputs.extend(command(c, studio, shift, cmd || ctrl));
+                        inputs.extend(mode.key(c, shift, cmd || ctrl));
                     }
                     continue;
                 }

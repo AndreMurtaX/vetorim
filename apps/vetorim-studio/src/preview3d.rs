@@ -371,6 +371,8 @@ impl Preview {
         gizmo::toolbar(&mut figures, self.tool, self.snap);
         let hint = if self.drag.is_some() {
             "DRAGGING   ESC CANCEL"
+        } else if self.selected.is_some() && cfg!(target_os = "macos") {
+            "DRAG HANDLES   CMD Z / CMD SHIFT Z"
         } else if self.selected.is_some() {
             "DRAG HANDLES   CTRL Z/Y HISTORY"
         } else {
@@ -457,7 +459,7 @@ pub(super) fn run(args: Vec<std::path::PathBuf>) -> Result<(), String> {
             "Usage: vetorim-studio --preview-3d drawing.json controller.vts [--select id] [--tool move|size|turn] [new.bmp]".into(),
         );
     }
-    vetorim_render::run("Vetorim Studio - 3D Preview", |inputs, ms| {
+    vetorim_render::run_3d_preview("Vetorim Studio - 3D Preview", |inputs, ms| {
         preview.tick(inputs, ms, drawing, script)
     })
 }

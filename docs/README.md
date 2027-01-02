@@ -32,7 +32,7 @@ The simulation and camera hold still during a drag. Release to record one edit o
 | Width, Height, Depth | Footprint width, height above the base and footprint length | 8 units |
 | Yaw | Rotation about the vertical axis through the center | 5 degrees |
 
-Q and E change depth. F or **Reset object** restores all seven defaults of the selected layer. On Windows, Ctrl+Z and Ctrl+Y undo and redo inspector changes. R reloads the drawing and controller and clears unsaved adjustments and history on success.
+Q and E change depth. F or **Reset object** restores all seven defaults of the selected layer. On Windows use Ctrl+Z and Ctrl+Y to undo and redo edits. On macOS use Command+Z and Command+Shift+Z. Ctrl+Z and Ctrl+Y also work in the Mac preview. Undo during a drag cancels only that gesture and keeps the redo history. R reloads the drawing and controller and clears unsaved adjustments and history on success.
 
 **Save** writes all layers to a new numbered snapshot beside the drawing, for example `spires.json.v3d-0001`. Select any column and click **Load** to restore the highest numbered snapshot, including after reopening the preview. Match by exact layer ID. Reordering is safe. Renamed, missing, duplicate or additional IDs reject the snapshot without applying any changes. Move an invalid latest file aside to access the previous one. Camera and game state stay separate. Neither action modifies the drawing or the controller.
 

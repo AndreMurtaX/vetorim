@@ -3,6 +3,31 @@ use super::{Input, desktop_input::shortcut};
 #[cfg(target_os = "macos")]
 pub(super) mod host;
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum WindowMode {
+    Player,
+    Studio,
+    Preview3D,
+}
+
+impl WindowMode {
+    pub(super) fn standard(studio: bool) -> Self {
+        if studio { Self::Studio } else { Self::Player }
+    }
+
+    pub(super) fn key(self, c: char, shift: bool, modified: bool) -> Option<Input> {
+        // A menu-free 3D preview needs history without enabling editor commands.
+        if self == Self::Preview3D && modified {
+            return match (c.to_ascii_lowercase(), shift) {
+                ('z', false) => Some(Input::Undo),
+                ('z', true) | ('y', false) => Some(Input::Redo),
+                _ => None,
+            };
+        }
+        command(c, self == Self::Studio, shift, modified)
+    }
+}
+
 fn command(c: char, studio: bool, shift: bool, control: bool) -> Option<Input> {
     let sym = match c as u32 {
         8 | 127 => 0xff08,
@@ -63,4 +88,23 @@ fn mac_keys_and_stage_edges() {
     assert_eq!(stage_point(899.9, 32.1), (899, 539));
     assert_eq!(stage_point(0., 572.), (0, 0));
     assert_eq!(stage_point(-0.1, 31.), (-1, 541));
+}
+
+#[test]
+fn preview_history_is_scoped_to_the_3d_window() {
+    let preview = WindowMode::Preview3D;
+    assert_eq!(preview.key('z', false, true), Some(Input::Undo));
+    assert_eq!(preview.key('Z', true, true), Some(Input::Redo));
+    assert_eq!(preview.key('y', false, true), Some(Input::Redo));
+    assert_eq!(preview.key('y', true, true), None);
+    assert_eq!(preview.key('z', false, false), Some(Input::Key(90)));
+    assert_eq!(preview.key('x', false, false), Some(Input::Key(88)));
+    assert_eq!(preview.key('b', false, true), None);
+    assert_eq!(preview.key('s', false, true), None);
+    assert_eq!(preview.key('\u{1b}', false, false), Some(Input::Key(27)));
+    assert_eq!(WindowMode::standard(false).key('z', false, true), None);
+    assert_eq!(
+        WindowMode::standard(true).key('b', false, true),
+        Some(Input::Capture)
+    );
 }

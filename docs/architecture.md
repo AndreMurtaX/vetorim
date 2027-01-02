@@ -2,6 +2,10 @@
 
 Vetorim is a Rust environment for authoring 2D games and interactive vector animations. A creator should be able to distribute a project to a standalone player without including the editor or compiler.
 
+## 3D07 - AppKit preview history
+
+The menu-free 3D window has its own AppKit input mode. Pass history shortcuts to the existing gesture and inspector handlers without enabling editor shortcuts or changing Player input. Unmodified Z still zooms. Undo before release restores the starting transform without consuming an older edit. A late release after cancellation leaves the restored state intact.
+
 ## 3D07 - Direct manipulation in the Studio preview
 
 [Handles](../apps/vetorim-studio/src/preview3d/gizmo.rs) use the selected source layer and its projected mesh center. The toolbar and inspector consume their own hits before handle tests and scene picking. Move uses world axes. Size rotates the horizontal basis by the object's yaw. The projected length of a 32-unit segment at press time sets a constant sensitivity throughout the gesture. This approximation keeps input deterministic across event rates but may drift relative to the cursor over large perspective changes. Very short projections are omitted. The ring measures screen angle around the initial center.

@@ -277,7 +277,12 @@ pub fn run_with_menus(
     menus: Menus,
     update: impl FnMut(&[Input], u64) -> Frame,
 ) -> Result<(), String> {
-    macos::host::run(title, !menus.is_empty(), false, update)
+    macos::host::run(
+        title,
+        macos::WindowMode::standard(!menus.is_empty()),
+        false,
+        update,
+    )
 }
 
 /// Exercise AppKit on the application main thread without exposing a window.
@@ -286,7 +291,12 @@ pub fn check_appkit(
     studio: bool,
     update: impl FnMut(&[Input], u64) -> Frame,
 ) -> Result<(), String> {
-    macos::host::run("Vetorim window check", studio, true, update)
+    macos::host::run(
+        "Vetorim window check",
+        macos::WindowMode::standard(studio),
+        true,
+        update,
+    )
 }
 #[cfg(not(any(windows, target_os = "linux", target_os = "macos")))]
 pub fn run_with_menus(
@@ -301,4 +311,17 @@ pub mod gpu;
 
 pub fn run(title: &str, update: impl FnMut(&[Input], u64) -> Frame) -> Result<(), String> {
     run_with_menus(title, &[], update)
+}
+
+/// Run a menu-free Studio preview with its own history shortcuts on AppKit.
+pub fn run_3d_preview(
+    title: &str,
+    update: impl FnMut(&[Input], u64) -> Frame,
+) -> Result<(), String> {
+    #[cfg(target_os = "macos")]
+    {
+        macos::host::run(title, macos::WindowMode::Preview3D, false, update)
+    }
+    #[cfg(not(target_os = "macos"))]
+    run(title, update)
 }

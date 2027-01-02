@@ -429,6 +429,32 @@ mod tests {
         assert_eq!(p.redo.len(), 1);
     }
     #[test]
+    fn undo_during_motion_cancels_only_the_drag_and_keeps_redo() {
+        let mut p = selected();
+        send(
+            &mut p,
+            &[Input::Key(69), Input::Key(69), Input::Undo, Input::Key(50)],
+        );
+        let before = p.props.clone();
+        let tip = handles(&p).axes[1].unwrap().tip;
+        let far = Point {
+            x: tip.x,
+            y: tip.y + 200,
+        };
+        send(&mut p, &[Input::Down(tip), Input::Drag(far)]);
+        assert_ne!(p.props, before);
+        send(&mut p, &[Input::Undo, Input::Drag(far), Input::Up]);
+        assert_eq!(p.props, before);
+        assert!(p.drag.is_none());
+        assert_eq!((p.undo.len(), p.redo.len()), (1, 1));
+        send(&mut p, &[Input::Redo]);
+        assert_eq!(
+            p.props[p.selected.unwrap()].0[5],
+            before[p.selected.unwrap()].0[5] + 8
+        );
+    }
+
+    #[test]
     fn substep_crossing_at_signed_half_turn_preserves_redo() {
         for sign in [-1, 1] {
             let mut p = selected();

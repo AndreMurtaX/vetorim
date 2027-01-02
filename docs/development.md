@@ -2,14 +2,14 @@
 
 Maintainer action - None required for the 3D07 source changes.
 Desktop priority — Windows first, then native macOS, Debian and Ubuntu checks. Mobile deferred.  
-Current work - 3D07 direct manipulation in Studio.
+Current work - 3D07 direct manipulation and AppKit preview history.
 Next - Evaluate a chooser for earlier 3D snapshots.
-Last approval - 3D07 mouse controls for publication.
+Last approval - 3D07 AppKit history correction for publication.
 Workspace Studio — target/debug/vetorim-studio.exe. The portable VS66 copy predates VS68 and later language work.
 Latest approved Windows kit — target/VS138-bf39f62b6ea64e5297aee90592bc394d/START.md.  
 3D07 functional and integrity reviews - APPROVED by both reviewers.
-Latest workspace verification - 502 Rust tests passed, 14 ignored and 23 separate Ember Run tests passed on Windows.
-Public baseline - [8827f04](https://github.com/AndreMurtaX/vetorim/commit/8827f041ea9a305584dcd483fcc356bf17f461b2) through 3D06. Hosted macOS is manual.
+Latest workspace verification - 438 Rust tests passed, six ignored and 22 separate Ember Run tests passed on Apple Silicon.
+Public baseline - [5ef3423](https://github.com/AndreMurtaX/vetorim/commit/5ef34232b5a3359ada849f9d9dea5b9b1a377bb2) through 3D07 mouse controls. Hosted macOS is manual.
 
 ## MAC01-R1 - Physical Apple Silicon verification
 
@@ -2502,3 +2502,11 @@ Verified all three tools with offscreen GPU captures of Spires. Both Windows bui
 The integrity review caught a two-pixel drag across the angle seam that could replace +180 with -180 and clear redo. Full-turn deltas now preserve the original signed angle. The functional review also identified a jump at the center of the ring. The dead zone now retains the last value. Regression tests cover both signed endpoints and motion through the center. A concurrent test build hit a Windows executable lock. The separate rerun passed all ten preview tests.
 
 Both independent reviewers APPROVED after the fixes. All six local checks passed on Windows with 502 Rust tests passed and 14 ignored. All 23 Ember Run tests passed separately. No maintainer action required.
+
+## 3D07 - AppKit preview history
+
+[Windows and Ubuntu](https://github.com/AndreMurtaX/vetorim/actions/runs/53317521562) passed for the initial mouse controls. The Mac functional review rejected keyboard history because the menu-free preview filtered modified keys. The integrity review confirmed this gap. A separate preview input mode now allows history commands and retains the existing Player and Studio bindings. Test cancellation during a drag, late motion and release, retained redo, and isolation of unrelated shortcuts.
+
+On Apple Silicon the workspace build, formatting and targeted Clippy passed. 438 Rust tests passed, six were ignored and 22 Ember Run tests passed separately. The package graph and 190 retrieval records passed before the sandbox denied the architecture query in tests/verify.py. Input tests used simulated events. A physical AppKit session is not claimed.
+
+Both independent reviewers APPROVED the AppKit history correction for publication after verifying the input mapping and drag cancellation regressions.
