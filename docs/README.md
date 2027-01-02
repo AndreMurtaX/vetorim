@@ -13,7 +13,17 @@ cargo run --locked -p vetorim-studio -- examples/spires.json --script examples/s
 
 Use the arrow keys to move the orange probe along the cross. Return to the center to change axes. A and D orbit the scene, W and S tilt the camera, Z and X zoom. Space freezes the simulation while the camera remains active. R reloads the saved drawing and script, restarting the controller while retaining the view and pause state. A failed load keeps the last working pair. Append a new BMP path to the first command to capture the initial frame without opening a window.
 
-Click a visible column to highlight it in gold. The header shows its one-based layer number and depth. Q reduces depth and E increases it in steps of eight units, bounded to 1 through 10000. F restores the selected column’s original square footprint. Click empty space to deselect. Try pausing, selecting the orange probe and orbiting to inspect its new footprint. Depth adjustments stay in the preview until a successful reload or exit.
+Click a visible column to highlight it in gold and open the inspector. The panel opens away from the click. Use the minus and plus buttons while running or paused. Close it with the top-right X or click empty space. To start with a selection, add `--select probe` after the script path and before any BMP output path.
+
+| Property | Effect | Step |
+| --- | --- | --- |
+| X, Y, Z | Offset from the scripted placement, positive right, up and forward | 8 units |
+| Width, Height, Depth | Footprint width, height above the base and footprint length | 8 units |
+| Yaw | Rotation about the vertical axis through the center | 5 degrees |
+
+Q and E change depth. F or **Reset object** restores all seven defaults of the selected layer. On Windows, Ctrl+Z and Ctrl+Y undo and redo inspector changes. R reloads the drawing and controller and clears unsaved adjustments and history on success.
+
+**Save** writes all layers to a new numbered snapshot beside the drawing, for example `spires.json.v3d-0001`. Select any column and click **Load** to restore the highest numbered snapshot, including after reopening the preview. Match by exact layer ID. Reordering is safe. Renamed, missing, duplicate or additional IDs reject the snapshot without applying any changes. Move an invalid latest file aside to access the previous one. Camera and game state stay separate. Neither action modifies the drawing or the controller.
 
 Edit [the drawing](../examples/spires.json) and [the controller](../examples/spires.vts) to experiment. Each solid rectangle starts as a column with a square footprint. Width sets both base dimensions and height sets elevation. Moving a layer right increases X, moving it up increases Z. The stage center is the world origin on the ground. Use up to 40 opaque rectangles with translation only. The preview forwards arrow bindings and advances the existing engine. Preview clicks stay local and never trigger script events. Camera and depth changes leave the drawing and regular 2D exports unchanged. See the [projection contract](architecture.md#3d05---reusable-projection-and-studio-preview).
 

@@ -89,6 +89,14 @@ jobs:
         run: python -B -u tests/browser_pair.py --send-reports
       - name: Verify documentation and replay the first game and slider examples
         run: python -B tests/documentation.py --bin-dir target/x86_64-pc-windows-msvc/debug
+      - name: Test 3D selection, inspector edits and snapshot isolation
+        shell: pwsh
+        run: |
+          cargo test --locked --offline --target x86_64-pc-windows-msvc -p vetorim-render --lib three_d::tests::
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          cargo test --locked --offline --target x86_64-pc-windows-msvc -p vetorim-engine --lib indexed_frame_retains_hidden_layer_gaps
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          cargo test --locked --offline --target x86_64-pc-windows-msvc -p vetorim-studio --bin vetorim-studio preview3d::
       - name: Test Ember Run projection and downhill simulation
         run: cargo test --locked --offline --target x86_64-pc-windows-msvc -p vetorim-render --example ember_run
       - name: Verify Vetorim Script API catalog against compiler and Player

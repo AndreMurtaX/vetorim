@@ -26,6 +26,7 @@ def inventory():
     yield "crates/vetorim-core/src/lettering.rs"
     yield "crates/vetorim-core/src/path.rs"
     yield "apps/vetorim-studio/src/preview3d.rs"
+    yield "apps/vetorim-studio/src/preview3d/inspector.rs"
     yield "examples/spires.json"
     yield "examples/spires.vts"
     yield "crates/vetorim-render/src/three_d.rs"

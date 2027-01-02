@@ -1,12 +1,20 @@
-//! A read-only 3D interpretation of rectangular layers driven by the existing VM.
+//! Edit 3D overrides while keeping the VM and drawing independent.
+mod inspector;
 use super::{Engine, Frame, Input, Point, Scene, Shape, Studio};
+use inspector::{Action, DEPTH, Props};
 use std::path::Path;
 use vetorim_render::{
     Figure,
     three_d::{Camera3D, Instance3D, Mesh3D, Scene3D, Transform3D, Vector3},
 };
 
-fn load(drawing: &Path, script: &Path) -> Result<(Engine, u32, Vec<i32>), String> {
+struct Drawing {
+    engine: Engine,
+    background: u32,
+    ids: Vec<String>,
+    defaults: Vec<Props>,
+}
+fn load(drawing: &Path, script: &Path) -> Result<Drawing, String> {
     let scene = Scene::read(drawing)?;
     if scene.objects.is_empty()
         || scene.objects.len() > 40
@@ -19,13 +27,23 @@ fn load(drawing: &Path, script: &Path) -> Result<(Engine, u32, Vec<i32>), String
     }
     let background = vetorim_format::rgb(&scene.background)?;
     let linked = Studio::link_scene(&scene, &Studio::read_controller(script)?)?;
-    let widths = linked.objects.iter().map(|o| o.size.x).collect();
-    Ok((Engine::new(linked)?, background, widths))
+    let ids = linked.objects.iter().map(|o| o.id.clone()).collect();
+    let defaults = linked
+        .objects
+        .iter()
+        .map(|o| Props::new(o.size.x, o.size.y))
+        .collect();
+    Ok(Drawing {
+        engine: Engine::new(linked)?,
+        background,
+        ids,
+        defaults,
+    })
 }
 
 fn model(
     engine: &Engine,
-    depths: &[i32],
+    props: &[Props],
     selected: Option<usize>,
 ) -> Result<(Scene3D, Vec<usize>), String> {
     let mut layers = Vec::new();
@@ -53,16 +71,17 @@ fn model(
         let mesh = Mesh3D::cube([shade(76), shade(51), shade(66), shade(88), f.rgb, shade(36)])?;
         let w = f.size.x as f32;
         let h = f.size.y as f32;
+        let [dx, dy, dz, width, height, depth, yaw] = props[layer].0;
         scene.objects.push(Instance3D {
             mesh: mesh.into(),
             transform: Transform3D {
                 position: Vector3::new(
-                    f.pos.x as f32 + w / 2. - 450.,
-                    h / 2.,
-                    270. - f.pos.y as f32 - h / 2.,
+                    f.pos.x as f32 + w / 2. - 450. + dx as f32,
+                    height as f32 / 2. + dy as f32,
+                    270. - f.pos.y as f32 - h / 2. + dz as f32,
                 ),
-                scale: Vector3::new(w, h, depths[layer] as f32),
-                ..Default::default()
+                scale: Vector3::new(width as f32, height as f32, depth as f32),
+                rotation: Vector3::new(0., (yaw as f32).to_radians(), 0.),
             },
         });
     }
@@ -72,8 +91,13 @@ fn model(
 struct Preview {
     engine: Engine,
     background: u32,
-    widths: Vec<i32>,
-    depths: Vec<i32>,
+    ids: Vec<String>,
+    defaults: Vec<Props>,
+    props: Vec<Props>,
+    undo: Vec<Vec<Props>>,
+    redo: Vec<Vec<Props>>,
+    panel_x: i32,
+    notice: Option<String>,
     selected: Option<usize>,
     yaw: f32,
     pitch: f32,
@@ -83,13 +107,23 @@ struct Preview {
 }
 impl Preview {
     fn open(drawing: &Path, script: &Path) -> Result<Self, String> {
-        let (engine, background, widths) = load(drawing, script)?;
-        model(&engine, &widths, None)?;
+        let Drawing {
+            engine,
+            background,
+            ids,
+            defaults,
+        } = load(drawing, script)?;
+        model(&engine, &defaults, None)?;
         Ok(Self {
             engine,
             background,
-            depths: widths.clone(),
-            widths,
+            props: defaults.clone(),
+            defaults,
+            ids,
+            undo: Vec::new(),
+            redo: Vec::new(),
+            panel_x: 640,
+            notice: None,
             selected: None,
             yaw: 0.48,
             pitch: 0.57,
@@ -105,6 +139,42 @@ impl Preview {
             Vector3::new(0., 38., 0.) + Vector3::new(-sy * cp, sp, -cy * cp) * self.distance;
         Camera3D::new(position, Vector3::new(self.pitch, self.yaw, 0.), 770., 4.).unwrap()
     }
+    fn edit(&mut self, action: Action, drawing: &Path) {
+        let Some(i) = self.selected else { return };
+        let mut next = self.props.clone();
+        self.notice = None;
+        match action {
+            Action::Close => self.selected = None,
+            Action::Ignore => return,
+            Action::Reset => next[i] = self.defaults[i],
+            Action::Step(key, sign) => next[i].step(key, sign),
+            Action::Save => match inspector::save(drawing, &self.ids, &self.props) {
+                Ok(n) => self.notice = Some(format!("SAVED 3D SNAPSHOT {n:04}")),
+                Err(e) => {
+                    self.warning = Some(e);
+                    return;
+                }
+            },
+            Action::Load => match inspector::load(drawing, &self.ids) {
+                Ok((n, values)) => {
+                    next = values;
+                    self.notice = Some(format!("LOADED 3D SNAPSHOT {n:04}"));
+                }
+                Err(e) => {
+                    self.warning = Some(e);
+                    return;
+                }
+            },
+        }
+        self.warning = None;
+        if next != self.props {
+            if self.undo.len() == 64 {
+                self.undo.remove(0);
+            }
+            self.undo.push(std::mem::replace(&mut self.props, next));
+            self.redo.clear();
+        }
+    }
     fn update(&mut self, inputs: &[Input], ms: u64, drawing: &Path, script: &Path) {
         if !self.paused {
             self.engine.advance(ms);
@@ -114,8 +184,16 @@ impl Preview {
                 Input::Down(point)
                     if (0..900).contains(&point.x) && (54..485).contains(&point.y) =>
                 {
+                    if self.selected.is_some()
+                        && let Some(action) = inspector::hit(self.panel_x, point)
+                    {
+                        self.edit(action, drawing);
+                        continue;
+                    }
+                    self.panel_x = if point.x > 620 { 12 } else { 640 };
+                    self.notice = None;
                     self.selected =
-                        model(&self.engine, &self.depths, None)
+                        model(&self.engine, &self.props, None)
                             .ok()
                             .and_then(|(scene, layers)| {
                                 scene
@@ -125,13 +203,19 @@ impl Preview {
                                     .map(|i| layers[i])
                             });
                 }
-                Input::Key(key @ (81 | 69 | 70)) => {
-                    if let Some(i) = self.selected {
-                        self.depths[i] = match key {
-                            81 => (self.depths[i] - 8).max(1),
-                            69 => (self.depths[i] + 8).min(10000),
-                            _ => self.widths[i],
-                        };
+                Input::Key(81) => self.edit(Action::Step(DEPTH, -1), drawing),
+                Input::Key(69) => self.edit(Action::Step(DEPTH, 1), drawing),
+                Input::Key(70) => self.edit(Action::Reset, drawing),
+                Input::Undo | Input::Redo => {
+                    let (from, to) = if matches!(input, Input::Undo) {
+                        (&mut self.undo, &mut self.redo)
+                    } else {
+                        (&mut self.redo, &mut self.undo)
+                    };
+                    if let Some(values) = from.pop() {
+                        to.push(std::mem::replace(&mut self.props, values));
+                        self.notice = None;
+                        self.warning = None;
                     }
                 }
                 Input::Key(65) => self.yaw -= 0.12,
@@ -143,14 +227,20 @@ impl Preview {
                 Input::Key(32) => self.paused = !self.paused,
                 Input::Key(82) => match Self::open(drawing, script) {
                     Ok(fresh) => {
-                        self.engine = fresh.engine;
-                        self.background = fresh.background;
-                        self.depths = fresh.depths;
-                        self.widths = fresh.widths;
-                        self.selected = None;
-                        self.warning = None;
+                        let (yaw, pitch, distance, paused) =
+                            (self.yaw, self.pitch, self.distance, self.paused);
+                        *self = Self {
+                            yaw,
+                            pitch,
+                            distance,
+                            paused,
+                            ..fresh
+                        };
                     }
-                    Err(e) => self.warning = Some(e),
+                    Err(e) => {
+                        self.notice = None;
+                        self.warning = Some(e);
+                    }
                 },
                 Input::Arrow(key) if !self.paused => self.engine.press(key),
                 _ => {}
@@ -159,7 +249,7 @@ impl Preview {
         self.yaw = self.yaw.rem_euclid(std::f32::consts::TAU);
     }
     fn frame(&self) -> Frame {
-        let (mut figures, status) = match model(&self.engine, &self.depths, self.selected)
+        let (mut figures, status) = match model(&self.engine, &self.props, self.selected)
             .and_then(|(scene, _)| scene.figures(&self.camera()))
         {
             Ok(f) => (
@@ -182,22 +272,31 @@ impl Preview {
             });
         }
         let label = if self.warning.is_some() {
-            "RELOAD FAILED"
+            "ACTION FAILED"
         } else if self.paused {
             "PAUSED"
         } else {
             "3D PREVIEW"
         };
+        if let Some(i) = self.selected {
+            inspector::panel(&mut figures, self.panel_x, &self.ids[i], self.props[i]);
+        }
         let hint = match self.selected {
             Some(i) => format!(
                 "LAYER {}   DEPTH {}   Q/E ADJUST   F RESET",
                 i + 1,
-                self.depths[i]
+                self.props[i].0[DEPTH]
             ),
-            None => "CLICK A COLUMN TO ADJUST DEPTH".to_owned(),
+            None => "CLICK A COLUMN TO EDIT 3D PROPERTIES".to_owned(),
         };
         for (x, y, scale, text, rgb) in [
-            (326, 21, 2, hint.as_str(), 0xffcc55),
+            (
+                326,
+                21,
+                2,
+                self.notice.as_deref().unwrap_or(hint.as_str()),
+                0xffcc55,
+            ),
             (24, 21, 3, label, 0x6ffadb),
             (
                 24,
@@ -237,6 +336,26 @@ pub(super) fn run(args: Vec<std::path::PathBuf>) -> Result<(), String> {
         return Err("Expected drawing and script".into());
     };
     let mut preview = Preview::open(drawing, script)?;
+    if let [flag] = rest
+        && flag == "--select"
+    {
+        return Err("Expected a layer ID after --select".into());
+    }
+    let rest = if let [flag, id, tail @ ..] = rest
+        && flag == "--select"
+    {
+        let id = id.to_str().ok_or("Expected layer ID")?;
+        preview.selected = Some(
+            preview
+                .ids
+                .iter()
+                .position(|v| v == id)
+                .ok_or("Unknown 3D layer")?,
+        );
+        tail
+    } else {
+        rest
+    };
     #[cfg(any(windows, target_os = "macos", target_os = "linux"))]
     if let [output] = rest {
         let f = preview.frame();
@@ -245,7 +364,7 @@ pub(super) fn run(args: Vec<std::path::PathBuf>) -> Result<(), String> {
     }
     if !rest.is_empty() {
         return Err(
-            "Usage: vetorim-studio --preview-3d drawing.json controller.vts [new.bmp]".into(),
+            "Usage: vetorim-studio --preview-3d drawing.json controller.vts [--select id] [new.bmp]".into(),
         );
     }
     vetorim_render::run("Vetorim Studio - 3D Preview", |inputs, ms| {
@@ -258,6 +377,93 @@ pub(super) fn run(args: Vec<std::path::PathBuf>) -> Result<(), String> {
 mod tests {
     use super::*;
     use vetorim_format::Arrow;
+    #[test]
+    fn mouse_panel_edits_and_history() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples");
+        let (drawing, script) = (root.join("spires.json"), root.join("spires.vts"));
+        let mut p = Preview::open(&drawing, &script).unwrap();
+        let click = |x, y| Input::Down(Point { x, y });
+        let mut inputs = vec![Input::Key(32), click(450, 264)];
+        for row in 0..7 {
+            inputs.push(click(860, 120 + 42 * row));
+        }
+        p.update(&inputs, 0, &drawing, &script);
+        let i = p.selected.unwrap();
+        assert_eq!(p.ids[i], "probe");
+        assert_eq!(p.props[i].0, [8, 8, 8, 70, 102, 70, 5]);
+        assert_eq!(p.props[..i], p.defaults[..i]);
+        let (scene, _) = model(&p.engine, &p.props, p.selected).unwrap();
+        let t = scene.objects.last().unwrap().transform;
+        assert_eq!(t.position, Vector3::new(8., 59., 8.));
+        assert_eq!(t.scale, Vector3::new(70., 102., 70.));
+        assert_eq!(t.rotation.y, 5_f32.to_radians());
+        assert!(p.frame().figures.len() <= 512);
+        p.update(&[click(810, 462), Input::Undo], 0, &drawing, &script);
+        assert_eq!(p.props[i].0[6], 5);
+        p.update(&[Input::Redo], 0, &drawing, &script);
+        assert_eq!(p.props, p.defaults);
+        p.update(
+            &[Input::Undo, click(744, 120), Input::Redo],
+            0,
+            &drawing,
+            &script,
+        );
+        assert_eq!(p.props[i].0[0], 0);
+        assert_eq!(p.props[i].0[6], 5);
+        p.update(&[click(861, 83)], 0, &drawing, &script);
+        assert_eq!(p.selected, None);
+    }
+
+    #[test]
+    fn save_restore_and_invalid_snapshot_preserve_sources() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples");
+        let tmp = std::env::temp_dir().join(format!(
+            "vetorim-3d-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        std::fs::create_dir(&tmp).unwrap();
+        let (drawing, script) = (tmp.join("spires.json"), root.join("spires.vts"));
+        let original = std::fs::read(root.join("spires.json")).unwrap();
+        std::fs::write(&drawing, &original).unwrap();
+        let click = |x, y| Input::Down(Point { x, y });
+        let mut p = Preview::open(&drawing, &script).unwrap();
+        p.update(
+            &[click(450, 264), Input::Key(69), click(704, 428)],
+            0,
+            &drawing,
+            &script,
+        );
+        let one = tmp.join("spires.json.v3d-0001");
+        let first = std::fs::read(&one).unwrap();
+        let expected = p.props.clone();
+        let mut q = Preview::open(&drawing, &script).unwrap();
+        q.update(&[click(450, 264), click(799, 428)], 0, &drawing, &script);
+        assert_eq!(q.props, expected);
+        q.update(&[Input::Key(69), click(704, 428)], 0, &drawing, &script);
+        assert_eq!(std::fs::read(&one).unwrap(), first);
+        let two = tmp.join("spires.json.v3d-0002");
+        assert_ne!(std::fs::read(&two).unwrap(), first);
+        let mut reverse = q.ids.clone();
+        reverse.reverse();
+        let (index, loaded) = inspector::load(&drawing, &reverse).unwrap();
+        assert_eq!(index, 2);
+        assert!(loaded.iter().rev().eq(q.props.iter()));
+        reverse[0] = "renamed".into();
+        assert!(inspector::load(&drawing, &reverse).is_err());
+        std::fs::write(&two, b"Vetorim3D 1\nbad\n").unwrap();
+        p.update(&[click(799, 428)], 0, &drawing, &script);
+        assert!(p.warning.is_some());
+        assert_eq!(p.props, expected);
+        assert_eq!(std::fs::read(&drawing).unwrap(), original);
+        for file in [one, two, drawing] {
+            std::fs::remove_file(file).unwrap();
+        }
+        std::fs::remove_dir(tmp).unwrap();
+    }
     #[test]
     fn select_adjust_pause_reset_and_reload() {
         let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples");
@@ -273,9 +479,9 @@ mod tests {
             &script,
         );
         let i = p.selected.unwrap();
-        assert_eq!(i, p.widths.len() - 1);
-        assert_eq!(p.depths[i], 70);
-        let (scene, layers) = model(&p.engine, &p.depths, p.selected).unwrap();
+        assert_eq!(i, p.defaults.len() - 1);
+        assert_eq!(p.props[i].0[DEPTH], 70);
+        let (scene, layers) = model(&p.engine, &p.props, p.selected).unwrap();
         assert_eq!(layers.last(), Some(&i));
         assert_eq!(
             scene.objects.last().unwrap().transform.scale,
@@ -295,7 +501,7 @@ mod tests {
             &drawing,
         );
         assert_eq!(p.selected, Some(i));
-        assert_eq!(p.depths[i], 70);
+        assert_eq!(p.props[i].0[DEPTH], 70);
         p.update(
             &[Input::Down(Point { x: 0, y: 54 }), Input::Key(81)],
             0,
@@ -303,26 +509,26 @@ mod tests {
             &script,
         );
         assert_eq!(p.selected, None);
-        assert_eq!(p.depths[i], 70);
+        assert_eq!(p.props[i].0[DEPTH], 70);
         p.update(
             &[click, Input::Key(81), Input::Key(81)],
             0,
             &drawing,
             &script,
         );
-        assert_eq!(p.depths[i], 54);
+        assert_eq!(p.props[i].0[DEPTH], 54);
         p.update(&[Input::Key(70)], 0, &drawing, &script);
-        assert_eq!(p.depths, p.widths);
+        assert_eq!(p.props, p.defaults);
         p.update(&[Input::Key(81); 10], 0, &drawing, &script);
-        assert_eq!(p.depths[i], 1);
-        p.depths[i] = 9999;
+        assert_eq!(p.props[i].0[DEPTH], 1);
+        p.props[i].0[DEPTH] = 9999;
         p.update(&[Input::Key(69)], 0, &drawing, &script);
-        assert_eq!(p.depths[i], 10000);
+        assert_eq!(p.props[i].0[DEPTH], 10000);
         assert!(p.frame().figures.len() <= 512);
-        assert_eq!(p.depths[..i], p.widths[..i]);
+        assert_eq!(p.props[..i], p.defaults[..i]);
         p.update(&[Input::Key(69), Input::Key(82)], 0, &drawing, &script);
         assert_eq!(p.selected, None);
-        assert!(p.paused && p.depths == p.widths);
+        assert!(p.paused && p.props == p.defaults);
     }
     #[test]
     fn script_orbit_pause_and_reload() {
@@ -331,7 +537,7 @@ mod tests {
         let script = root.join("spires.vts");
         let mut p = Preview::open(&drawing, &script).unwrap();
         let pos = |p: &Preview| {
-            model(&p.engine, &p.depths, p.selected)
+            model(&p.engine, &p.props, p.selected)
                 .unwrap()
                 .0
                 .objects

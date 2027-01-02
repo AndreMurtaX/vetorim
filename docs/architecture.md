@@ -2,6 +2,12 @@
 
 Vetorim is a Rust environment for authoring 2D games and interactive vector animations. A creator should be able to distribute a project to a standalone player without including the editor or compiler.
 
+## 3D06 - Native inspector and snapshots
+
+The [inspector](../apps/vetorim-studio/src/preview3d/inspector.rs) handles panel hits before picking. A source layer owns X, Y and Z offsets, width, height, depth and yaw. Overrides are applied after the VM supplies the current rectangle center. Resizing keeps the horizontal center and base elevation fixed. Selection, motion and edited meshes use the same projected geometry. The editor keeps up to 64 undo states. A successful reload starts a new history.
+
+The optional local snapshot uses a Vetorim3D 1 header and one whitespace-delimited row per layer. Rows contain the case-sensitive ID and seven integers in the order above. Translation limits are -10000 to 10000, dimensions 1 to 10000 and yaw -180 to 180 degrees. Load validates the complete ID set and ranges before replacing overrides. Files are bounded to 8192 bytes. Save uses exclusive creation and consecutive four-digit suffixes from 0001 to 9999. There is no automatic write, load or fallback to a different snapshot. This Studio-only format leaves the scene, bytecode, VM and 2D exports unchanged. See [preview controls](README.md#preview-a-scripted-3d-scene).
+
 ## 3D06 - Preview picking and adjustable depth
 
 Scene3D retains instance indices through clipping, culling and stable sorting. Picking walks the same projected contours in reverse paint order, including edges. This follows the displayed approximation even when triangle intersections would give a different geometric ray hit. The two control strips ignore clicks.

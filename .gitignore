@@ -8,3 +8,4 @@ __pycache__/
 /draft-*.json
 /frame-*.bmp
 /.vetorim-local/
+*.v3d-[0-9][0-9][0-9][0-9]

@@ -2,14 +2,14 @@
 
 Maintainer action - None required for the 3D06 source changes.
 Desktop priority — Windows first, then native macOS, Debian and Ubuntu checks. Mobile deferred.  
-Current work - 3D06 selection and per-layer depth in the native 3D preview.
-Next - Evaluate saving preview settings separately from the original drawing, with safe handling of renamed or missing layer IDs.
-Last approval - 3D06 picking and depth controls for publication.
+Current work - 3D06 picking, per-layer transforms and numbered snapshots in Studio.
+Next - Evaluate direct manipulation of selected objects and a snapshot chooser.
+Last approval - 3D06 inspector and snapshot controls for publication.
 Workspace Studio — target/debug/vetorim-studio.exe. The portable VS66 copy predates VS68 and later language work.
 Latest approved Windows kit — target/VS138-bf39f62b6ea64e5297aee90592bc394d/START.md.  
 3D06 functional and integrity reviews - APPROVED by both reviewers.
-Latest workspace verification - 429 Rust tests passed, six ignored and 22 separate Ember Run tests passed on Apple Silicon.
-Public baseline - [0c363c0](https://github.com/AndreMurtaX/vetorim/commit/0c363c00a5a874f43f596f9617616c86ec61867b) through 3D05. Hosted macOS is manual.
+Latest workspace verification - 497 Rust tests passed, 14 ignored and 23 separate Ember Run tests passed on Windows.
+Public baseline - [9b1d4c0](https://github.com/AndreMurtaX/vetorim/commit/9b1d4c08c4496dc48ae6ba081ccd394825378e73) through the initial 3D06 picking and depth controls. Hosted macOS is manual.
 
 ## MAC01-R1 - Physical Apple Silicon verification
 
@@ -2486,3 +2486,9 @@ All six checks passed on Windows with 491 Rust tests passed and 14 ignored. All 
 [Studio preview](README.md#preview-a-scripted-3d-scene) clicks use the last painted contour. Test overlapping faces, empty corners, ties, clipping, layer visibility, HUD exclusion, independent depth limits and reset. Pausing keeps editing available. Failed reloads keep the current state and successful reloads clear overrides. The source and VM frame stay unchanged.
 
 Both reviewers APPROVED publication. Workspace build, formatting, targeted Clippy and 429 Rust tests passed on Apple Silicon with six ignored. All 22 local Ember Run tests passed separately. Checked the gold probe at depth 78 in an isolated software render with simulated input. The dependency and retrieval checks passed for 15 packages and 190 records. The wider verification script stopped at a sandboxed sysctl call. No Metal adapter was visible in that session. Physical pointer input and GPU presentation remain unverified for this increment. MAC01-R1 evidence applies only to its own revision.
+
+## 3D06 - Windows inspector and persistence
+
+Integrated the Apple Silicon picking revision before adding [seven editable properties](README.md#preview-a-scripted-3d-scene). Require independent Z translation and depth, clicks isolated from the script, reversible edits, ID-based restoration after reordering, and no partial application on malformed or mismatched snapshots. The functional reviewer flagged outdated reset and persistence instructions. Updated the guide. Both reviewers APPROVED. An invalid latest snapshot blocks explicit loading until moved aside. Previous files remain intact.
+
+All six local checks passed on Windows, including 497 Rust tests with 14 ignored. The 23 Ember Run tests passed separately. Simulated mouse and key events exercised edits, undo, redo, reset, pause and reload. Both Windows builds produced identical offscreen images of the selected Spires probe. Verified the source and controller with the existing 2D runtime. No physical mouse or Mac run is claimed for the new inspector. No maintainer action required.
