@@ -87,6 +87,8 @@ jobs:
       - name: Build and verify Chrome and Edge
         id: pair
         run: python -B -u tests/browser_pair.py --send-reports
+      - name: Verify documentation and replay the first game and slider examples
+        run: python -B tests/documentation.py --bin-dir target/x86_64-pc-windows-msvc/debug
       - name: Record browser evidence in the job log
         if: always()
         shell: pwsh

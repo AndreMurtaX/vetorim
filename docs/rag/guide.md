@@ -2,7 +2,7 @@
 
 ## start | Create a new interactive scene
 
-Write one UTF-8 JSON source file using only the documented fields. Do not generate the compiled code field. Start from examples/empty.json. See examples/ball.json for motion, examples/lake.json for layering and examples/fireflies.json for a playable game. A minimal scene is `{"version":1,"background":"#182439","objects":[]}`. Check the result with vetorim-cli before delivery. Do not invent support for JavaScript, physics, audio, system fonts or cameras. For single-line text see Marquee. For authored rotation and scale, see Vane.
+Write one UTF-8 JSON source file using only the documented fields. Do not generate the compiled code field. Start from examples/empty.json. See examples/ball.json for motion, examples/lake.json for layering and examples/fireflies.json for a playable game. A minimal scene is `{"version":1,"background":"#182439","objects":[]}`. Check the result with vetorim-cli before delivery. Do not invent support for embedded JavaScript, physics, system fonts or cameras. For the supported Audio cue subset see Airlock. For single-line text see Marquee. For authored rotation and scale, see Vane.
 
 ## shape | Draw shapes, choose colors and arrange layers
 

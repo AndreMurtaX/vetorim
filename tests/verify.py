@@ -231,6 +231,8 @@ for query, name in (("overlapping balloons", "tandem"), ("reverse direction shut
                     ("bind-id then-id", "relay"), ("weighted leg durations", "tempo"), ("reorder remove destinations", "reroute"), ("insert destination before stop", "flyby"),
                     ("rename layers", "rename"), ("pause moving circle", "signal")):
     assert "workflow-" + name in [r["id"] for r in rag["search"](query)], query
+assert rag["search"]("slider speed mixer")[0]["id"] == "mixer-slider"
+assert rag["search"]("play sound audio airlock")[0]["id"] == "airlock-audio"
 assert rag["search"]("six hexadecimal digits fill")[0]["id"] == "shape"
 assert rag["search"]("Ctrl+O")[0]["id"] == "save"
 assert rag["search"]("F2")[0]["id"] == "recipe"
@@ -356,6 +358,7 @@ for system, compiler in [("win32", linux), ("linux", windows), ("linux", ""), ("
     else:
         raise AssertionError((system, compiler))
 
+subprocess.run([sys.executable, "-B", "tests/documentation.py"], cwd=root, check=True, timeout=15)
 subprocess.run([sys.executable, "-B", "tests/test_activity.py"], cwd=root, check=True, timeout=15)
 subprocess.run([sys.executable, "-B", "tests/test_source_kit.py"], cwd=root, check=True, timeout=15)
 subprocess.run([sys.executable, "-B", "tests/test_web_report.py"], cwd=root, check=True, timeout=15)

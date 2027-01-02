@@ -2,6 +2,10 @@
 
 Vetorim is a Rust environment for authoring 2D games and interactive vector animations. A creator should be able to distribute a project to a standalone player without including the editor or compiler.
 
+## IDE01 and DOC01 - Studio design and documentation
+
+The [Studio specification](studio-architecture.md) proposes four views of a shared project revision. It preserves V01 through V07, keeping an optional local assistant outside Player and exported games. Implementation, UI toolkit and model integration remain open. The [documentation index](README.md) organizes current instructions by task and separates them from proposed capabilities. Existing references retain their paths. The source kit carries the guides and the documentation checks.
+
 ## VS177 - Focus restoration cannot restart a drag
 
 A test-only trace in the Windows procedure records the press, both held moves and both focus notifications in dispatch order. Focus returns before the second move in the same update. Studio and Player must receive only the press at 70 percent and the first move to 85 percent. The second move to 60 percent and the following move to 100 percent must leave capture free and both values unchanged. A new press at 40 percent allows movement to 60 percent. Node checks the same sequence synchronously with simulated capture. No runtime or format changes.

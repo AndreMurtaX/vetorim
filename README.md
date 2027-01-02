@@ -1,8 +1,10 @@
 # Vetorim
 
-For an unattended Chrome and Edge test on Windows, see [browser verification](docs/vetorim-script.md#verify-edited-exports-in-a-browser). Double-click VerifyBrowsers.cmd for a local run. Status.cmd shows progress.
-
 Vetorim is a Rust development environment for creating interactive vector animations and 2D games. Draw a scene in **Studio**, give objects motion and click actions, then export it for the standalone **Player**. The **CLI** validates projects and compiles them from the command line.
+
+**[Documentation](docs/README.md)** | [Build your first game](docs/getting-started.md) | [Studio manual](docs/studio.md) | [Game cookbook](docs/cookbook.md) | [Script API](docs/api.md) | [Local authoring help](docs/assistant.md)
+
+Preview in Studio or open a compiled `.vplay` in the native desktop Player without a browser. For a web edition, export the project as HTML, JavaScript and Canvas 2D. See [where your game runs](docs/README.md#where-your-game-runs).
 
 **Windows x64 preview** · [Quick start](#quick-start) · [Studio controls](#studio-controls) · [Scene format](docs/rag/guide.md) · [Architecture](docs/architecture.md) · [Development log](docs/development.md)
 
@@ -388,6 +390,10 @@ python3 -B tests/desktop.py
 See the [desktop test matrix](docs/platforms.md) for evidence, limitations, replay syntax and the remaining native checks.
 
 ## Development and verification
+
+For an unattended Chrome and Edge test on Windows, see [browser verification](docs/vetorim-script.md#verify-edited-exports-in-a-browser). Double-click VerifyBrowsers.cmd for a local run. Status.cmd shows progress.
+
+See [Studio architecture](docs/studio-architecture.md) for the proposed workspaces. After building, run `python -B tests/documentation.py --bin-dir target/debug` to check documentation links and the Rush and Mixer walkthroughs.
 
 This Rust 2024 workspace was tested with Rust 1.99.1 on Windows x64 MSVC. Studio and Player prefer wgpu for the 900 × 540 Windows stage. Lyon tessellates the shapes. Changed stages are copied back to a GDI buffer for editor overlays and window presentation. Paused or unchanged stages reuse the last image while editor controls continue to update. This transfer can affect performance. The console reports the selected adapter or fallback. For a GDI-only session, set `$env:VETORIM_RENDERER = "gdi"` in PowerShell before launching. Set `$env:VETORIM_RENDERER = "auto"` to restore automatic selection. Run `python -B tests/graphics.py` for optional native graphics checks on Windows. On Linux use `python3 -B tests/graphics.py` with X11 or XWayland. See [graphics checks](docs/platforms.md) for details. The timeline supports relative durations. WebAssembly playback is planned. See the [architecture](docs/architecture.md) and [development log](docs/development.md).
 

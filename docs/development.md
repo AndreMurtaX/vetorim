@@ -2,14 +2,14 @@
 
 Maintainer action - None required.  
 Desktop priority — Windows first, then native macOS, Debian and Ubuntu checks. Mobile deferred.  
-Current work - VS177 focus round trip checks passed locally. Hosted Safari limitation remains open.
-Next - Test a fresh press after focus returns within the same batch, followed by a move on the new drag.
-Last approval - VS177 focus restoration between held moves.
+Current work - IDE01 Studio specification and DOC01 guides passed local review and checks. Hosted Safari limitation remains open.
+Next - DOC02 candidate - inventory supported symbols and test one shared help entry against the compiler and a replay. The same-batch fresh press test remains queued.
+Last approval - IDE01 Studio architecture and DOC01 documentation.
 Workspace Studio — target/debug/vetorim-studio.exe. The portable VS66 copy predates VS68 and later language work.
 Latest approved Windows kit — target/VS138-bf39f62b6ea64e5297aee90592bc394d/START.md.  
-VS177 functional review - APPROVED. Integrity review - APPROVED.
+IDE01 and DOC01 functional review - APPROVED. Integrity review - APPROVED.
 Latest workspace verification - All six checks passed, including 348 assertions from 23 retrieved workflows.  
-Public baseline - [12ab3ed](https://github.com/AndreMurtaX/vetorim/commit/12ab3edfb39f480bb84585563dd3c2a56f4305af) through VS176. Last fully green hosted baseline - c78a614.
+Public baseline - [67d6254](https://github.com/AndreMurtaX/vetorim/commit/67d6254802abc84fc5c513511288323becebae4e) through VS177. Last fully green hosted baseline - c78a614.
 
 ## Protocol
 
@@ -2376,3 +2376,15 @@ VS176 hosted follow-up - [Run 53214843921](https://github.com/AndreMurtaX/vetori
 Observe both focus notifications between two held moves in a single native update. Require exactly Down and the first Drag, free capture, no motion on the next held move, and a new press before a fresh drag. Preserve both slider directions, missing and delayed release, previous focus scenarios and equivalent synchronous Node coverage.
 
 Functional review APPROVED native message order, exact delivery, both directions and recovery only after a fresh press. Integrity review APPROVED trace isolation, compatibility, workflow guards and preservation of VS175 and VS176. All 30 named Studio and 18 Player checks passed on Windows. Omitting either new test failed its guard. The template suite passed including four new Node cases. All six local checks passed with 484 Rust tests passed, 14 ignored and 348 assertions across 23 retrieved examples. Physical input, cross-process capture and browser queue scheduling remain unverified. No production changes or maintainer action required. See the [Actions history](https://github.com/AndreMurtaX/vetorim/actions/workflows/vs67.yml) for hosted results.
+
+VS177 hosted follow-up - [Run 53223378138](https://github.com/AndreMurtaX/vetorim/actions/runs/53223378138) passed Windows and Ubuntu. macOS Chrome passed and Safari reproduced the Starlock and Tidepost screenshot failures.
+
+## IDE01 and DOC01 - Studio design and documentation
+
+Specify the shared document model, four views, recovery, local assistance and acceptance scenarios without changing V01 through V07. Provide a task index, first game, Studio manual, selected API, cookbook and local authoring guide. Retain previous paths. Require working local links, source inventory coverage, validated Rush and Mixer replays, and an isolated preset variation. Reject stale links and mismatched evidence.
+
+IDE01 functional review APPROVED the shared revision model, four workspaces and Mixer acceptance scenario. Integrity review APPROVED V01 through V07, draft safety and optional local inference boundaries. This specification does not implement a new UI or model service.
+
+DOC01 functional review APPROVED navigation, current capabilities and replay expectations. Integrity review APPROVED source packaging, offline checks and unchanged browser assertions. Corrected the outdated audio restriction in the authoring guide and regenerated the 190-record corpus. The 449-file source kit passed extraction and the guide checks. Temporary mutations to a file link, heading, API expression and index entry were rejected. Rush passed 18 assertions and exported three web files. Mixer and a temporary preset variant passed 19 assertions each. The documented noninteractive PowerShell steps also passed. All six local checks passed with 484 Rust tests passed, 14 ignored and 348 assertions across 23 retrieved examples.
+
+Interactive use and real browser playback of the new walkthrough were not tested. The selected API examples do not establish full coverage. No maintainer action required. See the [Actions history](https://github.com/AndreMurtaX/vetorim/actions/workflows/vs67.yml) for hosted results.
