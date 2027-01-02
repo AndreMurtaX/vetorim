@@ -2,14 +2,14 @@
 
 Maintainer action - None required.  
 Desktop priority — Windows first, then native macOS, Debian and Ubuntu checks. Mobile deferred.  
-Current work - IDE01 Studio specification and DOC01 guides passed local review and checks. Hosted Safari limitation remains open.
-Next - DOC02 candidate - inventory supported symbols and test one shared help entry against the compiler and a replay. The same-batch fresh press test remains queued.
-Last approval - IDE01 Studio architecture and DOC01 documentation.
+Current work - DOC02 offline API catalog passed local checks and both reviews. Hosted Safari limitation remains open.
+Next - Candidate AI01 - test English and Portuguese retrieval against canonical API IDs. The same-batch fresh press test remains queued.
+Last approval - DOC02 Vetorim Script API catalog.
 Workspace Studio — target/debug/vetorim-studio.exe. The portable VS66 copy predates VS68 and later language work.
 Latest approved Windows kit — target/VS138-bf39f62b6ea64e5297aee90592bc394d/START.md.  
-IDE01 and DOC01 functional review - APPROVED. Integrity review - APPROVED.
-Latest workspace verification - All six checks passed, including 348 assertions from 23 retrieved workflows.  
-Public baseline - [67d6254](https://github.com/AndreMurtaX/vetorim/commit/67d6254802abc84fc5c513511288323becebae4e) through VS177. Last fully green hosted baseline - c78a614.
+DOC02 functional review - APPROVED. Integrity review - APPROVED.
+Latest workspace verification - All six checks passed, including 483 catalog assertions and 348 workflow assertions.
+Public baseline - [dfadceb](https://github.com/AndreMurtaX/vetorim/commit/dfadceb1e9ad8a825b547744dc0e7e46db8e6b73) through IDE01 and DOC01. Last fully green hosted baseline - c78a614.
 
 ## Protocol
 
@@ -2388,3 +2388,15 @@ IDE01 functional review APPROVED the shared revision model, four workspaces and 
 DOC01 functional review APPROVED navigation, current capabilities and replay expectations. Integrity review APPROVED source packaging, offline checks and unchanged browser assertions. Corrected the outdated audio restriction in the authoring guide and regenerated the 190-record corpus. The 449-file source kit passed extraction and the guide checks. Temporary mutations to a file link, heading, API expression and index entry were rejected. Rush passed 18 assertions and exported three web files. Mixer and a temporary preset variant passed 19 assertions each. The documented noninteractive PowerShell steps also passed. All six local checks passed with 484 Rust tests passed, 14 ignored and 348 assertions across 23 retrieved examples.
 
 Interactive use and real browser playback of the new walkthrough were not tested. The selected API examples do not establish full coverage. No maintainer action required. See the [Actions history](https://github.com/AndreMurtaX/vetorim/actions/workflows/vs67.yml) for hosted results.
+
+IDE01 and DOC01 hosted follow-up - [Run 53225799095](https://github.com/AndreMurtaX/vetorim/actions/runs/53225799095) passed Windows and Ubuntu. macOS Chrome passed and Safari reproduced the Starlock and Tidepost screenshot failures.
+
+## DOC02 - Verified Vetorim Script API catalog
+
+Require offline lookup by ID, example and ambiguous member, generated reference parity, source kit inclusion and compiler and replay evidence. Reject malformed or missing records, stale snippets, invalid spellings and incorrect replay totals.
+
+Functional review initially APPROVED lookup and example coverage. Integrity review REJECTED a false positive when Video.play evidence replaced Audio.play. Added a declaration check for 15 entries with shared member names and an explicit regression. Both independent reviews APPROVED the revised implementation. All 18 cross-owner substitutions failed. The declaration check assumes explicit types in the selected controllers and does not resolve arbitrary scopes.
+
+Windows denied replacement of the default Studio executable. An isolated Cargo target (target/doc02-build) passed all six checks with 484 Rust tests passed, 14 ignored, 190 retrieval records and 348 assertions in 23 workflows. The 453-file extracted source kit also passed the catalog checks for 90 symbols, 90 rejected spellings and 483 assertions across 24 native replays. Missing IDs, stale snippets, wrong assertion counts and stale generated documentation failed in temporary copies. Documentation navigation and the Rush, Mixer and preset checks passed.
+
+The catalog does not prove every signature or description. Studio integration and local inference remain future work. No maintainer action required. See the [Actions history](https://github.com/AndreMurtaX/vetorim/actions/workflows/vs67.yml) for hosted results.

@@ -5,6 +5,8 @@ import re
 import subprocess
 import tempfile
 
+import check_api
+
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPTED = {"starlock": 29, "tidepost": 30, "controls": 36, "scoreboard": 94}
 EXPECTED = {**SCRIPTED, "tandem": 13, "rewind": 10, "pace": 10, "beacon": 6, "skiff": 6, "fleet": 6, "rush": 18, "trio": 17, "compass": 9, "crosswind": 14, "catch": 5, "signal": 4, "launch": 8, "relay": 6, "tempo": 6, "flyby": 6, "reroute": 5, "detour": 4, "rename": 6}
@@ -123,6 +125,7 @@ def main():
         message = json.loads(line)
         if message.get("reason") == "compiler-artifact" and message.get("executable"):
             apps[message["target"]["name"]] = message["executable"]
+    check_api.verify(apps["vetorim-cli"], apps["vetorim-player"])
     records = (ROOT / "docs/rag/vetorim-v1.jsonl").read_text(encoding="utf-8").splitlines()
     seen = set()
     with tempfile.TemporaryDirectory(prefix="vetorim-retrieval-") as directory:

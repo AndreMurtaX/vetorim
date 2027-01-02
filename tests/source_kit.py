@@ -24,7 +24,7 @@ def names():
     paths.update(("AGENTS.md", "BrowserCheck.cmd", "README.md", "vetorim.md", ".gitignore", "Fireflies.cmd", "FlightStudio.cmd",
                   "StarlockStudio.cmd", "TidepostStudio.cmd", "Player.cmd", "Studio.cmd", "Status.cmd", "START.md"))
     paths.update(f"docs/{name}.md" for name in (
-        "README", "getting-started", "studio", "api", "cookbook", "assistant", "studio-architecture",
+        "README", "getting-started", "studio", "api", "script-api", "cookbook", "assistant", "studio-architecture",
         "architecture", "workflows", "vetorim-script", "arquitetura", "continuidade", "development", "platforms",
         "author-kit", "author-kit-linux", "author-kit-macos"))
     paths.update(("docs/rag/guide.md", "docs/rag/search.py", "docs/rag/vetorim-v1.jsonl"))
@@ -33,6 +33,7 @@ def names():
         "status", "templates", "ubuntu", "test_ubuntu", "workflows", "native", "test_native", "test_graphics", "test_source_kit", "validate", "verify", "web"))
     for extension, items in DATA.items():
         paths.update(f"examples/{item}.{extension}" for item in items.split())
+    paths.update(("docs/api_catalog.py", "docs/api-catalog.json", "tests/check_api.py"))
     return sorted(paths)
 
 

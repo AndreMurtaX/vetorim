@@ -4,6 +4,8 @@
 
 ## Available now
 
+For an API question, start with `python -B docs/api_catalog.py speed.bindThumb` or another [catalog query](api.md#catalog-notation). Cite the returned ID and controller. If several receivers match, check the declaration before choosing one. If none match, consult the language reference and workflow search before proposing code.
+
 The repository includes an offline keyword search. Run it from the repository root with Python. It reads the [authoring guide](rag/guide.md) and example sources. No model or server is required.
 
 ```powershell

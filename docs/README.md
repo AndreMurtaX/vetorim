@@ -18,7 +18,7 @@ Keep the editable drawing and controller. The two distribution formats serve dif
 | --- | --- | --- |
 | Draw and preview | [Studio manual](studio.md) | [Five guided workflows](workflows.md) |
 | Build a mechanic | [Game cookbook](cookbook.md) | [Editable examples](../README.md#explore-the-examples) |
-| Write a controller | [Vetorim Script](vetorim-script.md) | [API quick reference](api.md) |
+| Write a controller | [Vetorim Script](vetorim-script.md) | [API quick reference](api.md) and [symbol catalog](script-api.md) |
 | Define a scene | [Scene format and recipes](rag/guide.md) | [CLI commands](../README.md#command-line) |
 | Use local authoring help | [Search and assistant design](assistant.md) | [Retrieval corpus](rag/vetorim-v1.jsonl) |
 | Distribute a project | [Export both targets](workflows.md#save-and-export-both-targets) | [Standalone checks](../README.md#verify-a-standalone-project) |

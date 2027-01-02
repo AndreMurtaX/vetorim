@@ -10,7 +10,7 @@ import source_kit
 from clean import ROOT
 
 
-PAGES = ("README", "getting-started", "studio", "api", "cookbook", "assistant", "studio-architecture")
+PAGES = ("README", "getting-started", "studio", "api", "script-api", "cookbook", "assistant", "studio-architecture")
 
 
 def check_guides():

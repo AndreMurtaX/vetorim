@@ -1,0 +1,871 @@
+{
+  "version": 1,
+  "examples": {
+    "airlock": {
+      "drawing": "examples/airlock.json",
+      "controller": "examples/airlock.vts",
+      "replay": "examples/airlock.replay",
+      "assertions": 7
+    },
+    "daybreak": {
+      "drawing": "examples/flight.json",
+      "controller": "examples/daybreak.vts",
+      "replay": "examples/daybreak.replay",
+      "assertions": 22
+    },
+    "duplex": {
+      "drawing": "examples/duplex.json",
+      "controller": "examples/duplex.vts",
+      "replay": "examples/duplex.replay",
+      "assertions": 21
+    },
+    "fade": {
+      "drawing": "examples/flight.json",
+      "controller": "examples/fade.vts",
+      "replay": "examples/fade.replay",
+      "assertions": 14
+    },
+    "flight": {
+      "drawing": "examples/flight.json",
+      "controller": "examples/flight.vts",
+      "replay": "examples/flight.replay",
+      "assertions": 13
+    },
+    "helm": {
+      "drawing": "examples/flight.json",
+      "controller": "examples/helm.vts",
+      "replay": "examples/helm.replay",
+      "assertions": 24
+    },
+    "hold": {
+      "drawing": "examples/flight.json",
+      "controller": "examples/hold.vts",
+      "replay": "examples/hold.replay",
+      "assertions": 12
+    },
+    "lagoon": {
+      "drawing": "examples/lagoon.json",
+      "controller": "examples/lagoon.vts",
+      "replay": "examples/lagoon.replay",
+      "assertions": 10
+    },
+    "launch-state": {
+      "drawing": "examples/flight.json",
+      "controller": "examples/launch-state.vts",
+      "replay": "examples/launch-state.replay",
+      "assertions": 19
+    },
+    "manifest": {
+      "drawing": "examples/manifest.json",
+      "controller": "examples/manifest.vts",
+      "replay": "examples/manifest.replay",
+      "assertions": 15
+    },
+    "mixer": {
+      "drawing": "examples/mixer.json",
+      "controller": "examples/mixer.vts",
+      "replay": "examples/mixer.replay",
+      "assertions": 19
+    },
+    "outpost": {
+      "drawing": "examples/outpost.json",
+      "controller": "examples/outpost.vts",
+      "replay": "examples/outpost.replay",
+      "assertions": 26
+    },
+    "overlays": {
+      "drawing": "examples/overlays.json",
+      "controller": "examples/overlays.vts",
+      "replay": "examples/overlays.replay",
+      "assertions": 20
+    },
+    "pivot": {
+      "drawing": "examples/flight.json",
+      "controller": "examples/pivot.vts",
+      "replay": "examples/pivot.replay",
+      "assertions": 22
+    },
+    "presets": {
+      "drawing": "examples/presets.json",
+      "controller": "examples/presets.vts",
+      "replay": "examples/presets.replay",
+      "assertions": 22
+    },
+    "pulse": {
+      "drawing": "examples/pulse.json",
+      "controller": "examples/pulse.vts",
+      "replay": "examples/pulse.replay",
+      "assertions": 11
+    },
+    "scanline": {
+      "drawing": "examples/scanline.json",
+      "controller": "examples/scanline.vts",
+      "replay": "examples/scanline.replay",
+      "assertions": 19
+    },
+    "speed-limit": {
+      "drawing": "examples/flight.json",
+      "controller": "examples/speed-limit.vts",
+      "replay": "examples/speed-limit.replay",
+      "assertions": 22
+    },
+    "starlock": {
+      "drawing": "examples/starlock.json",
+      "controller": "examples/starlock.vts",
+      "replay": "examples/starlock.replay",
+      "assertions": 29
+    },
+    "sun-clock": {
+      "drawing": "examples/flight.json",
+      "controller": "examples/sun-clock.vts",
+      "replay": "examples/sun-clock.replay",
+      "assertions": 51
+    },
+    "switchboard": {
+      "drawing": "examples/switchboard.json",
+      "controller": "examples/switchboard.vts",
+      "replay": "examples/switchboard.replay",
+      "assertions": 9
+    },
+    "trail": {
+      "drawing": "examples/flight.json",
+      "controller": "examples/trail.vts",
+      "replay": "examples/trail.replay",
+      "assertions": 28
+    },
+    "undo-steps": {
+      "drawing": "examples/flight.json",
+      "controller": "examples/undo-steps.vts",
+      "replay": "examples/undo-steps.replay",
+      "assertions": 27
+    },
+    "weatherdesk": {
+      "drawing": "examples/weatherdesk.json",
+      "controller": "examples/weatherdesk.vts",
+      "replay": "examples/weatherdesk.replay",
+      "assertions": 21
+    }
+  },
+  "symbols": [
+    {
+      "id": "Array",
+      "kind": "type",
+      "signature": "Array<T>",
+      "help": "Use int or Number elements. Storage is bounded and shared with scalar fields.",
+      "example": "trail",
+      "snippet": "steps:Array<int>"
+    },
+    {
+      "id": "Array.capacity",
+      "kind": "read",
+      "signature": "capacity:int",
+      "help": "Read the reserved element count before appending.",
+      "example": "trail",
+      "snippet": "steps.capacity"
+    },
+    {
+      "id": "Array.clear",
+      "kind": "method",
+      "signature": "clear():void",
+      "help": "Empty a bounded array without changing capacity.",
+      "example": "trail",
+      "snippet": "this.steps.clear()"
+    },
+    {
+      "id": "Array.fill",
+      "kind": "method",
+      "signature": "fill(value:T):void",
+      "help": "Evaluate once and overwrite the live elements without changing length.",
+      "example": "trail",
+      "snippet": "steps.fill(7)"
+    },
+    {
+      "id": "Array.length",
+      "kind": "read",
+      "signature": "length:int",
+      "help": "Read the number of live elements.",
+      "example": "trail",
+      "snippet": "this.steps.length"
+    },
+    {
+      "id": "Array.pop",
+      "kind": "method",
+      "signature": "pop():T",
+      "help": "Discard or assign the last element to a matching scalar field. Empty arrays leave the destination unchanged.",
+      "example": "undo-steps",
+      "snippet": "steps.pop()"
+    },
+    {
+      "id": "Array.push",
+      "kind": "method",
+      "signature": "push(value:T):void",
+      "help": "Append to a bounded array if space remains.",
+      "example": "trail",
+      "snippet": "steps.push(dx)"
+    },
+    {
+      "id": "Array.reverse",
+      "kind": "method",
+      "signature": "reverse():void",
+      "help": "Reverse the live elements in place.",
+      "example": "trail",
+      "snippet": "steps.reverse()"
+    },
+    {
+      "id": "Array.withCapacity",
+      "kind": "factory",
+      "signature": "withCapacity(size:int):Array<T>",
+      "help": "Reserve an empty bounded array. Positive constant capacity is limited by shared storage and the live length slot.",
+      "example": "trail",
+      "snippet": "Array.withCapacity(3)"
+    },
+    {
+      "id": "Audio",
+      "kind": "type",
+      "signature": "Audio",
+      "help": "Attach a short mono PCM cue to a scene object before linking.",
+      "example": "airlock",
+      "snippet": "vent:Audio"
+    },
+    {
+      "id": "Audio.play",
+      "kind": "method",
+      "signature": "play():void",
+      "help": "Start the cue on the shared audio channel. Counter checks cannot establish audible output.",
+      "example": "airlock",
+      "snippet": "vent.play()"
+    },
+    {
+      "id": "Audio.stop",
+      "kind": "method",
+      "signature": "stop():void",
+      "help": "Stop playback of the audio cue.",
+      "example": "airlock",
+      "snippet": "vent.stop()"
+    },
+    {
+      "id": "Boolean",
+      "kind": "type",
+      "signature": "Boolean",
+      "help": "Store true or false. Use a Boolean expression in a guard.",
+      "example": "lagoon",
+      "snippet": "away:Boolean"
+    },
+    {
+      "id": "Button",
+      "kind": "type",
+      "signature": "Button",
+      "help": "Use a static scene object as an input control.",
+      "example": "mixer",
+      "snippet": "lock:Button"
+    },
+    {
+      "id": "CheckBox",
+      "kind": "type",
+      "signature": "CheckBox",
+      "help": "Bind a static control to an independent mark.",
+      "example": "overlays",
+      "snippet": "grid:CheckBox"
+    },
+    {
+      "id": "CheckBox.bindMark",
+      "kind": "method",
+      "signature": "bindMark(mark:Sprite):void",
+      "help": "Link the check mark to its static owner in the constructor.",
+      "example": "overlays",
+      "snippet": "grid.bindMark(gridTick)"
+    },
+    {
+      "id": "CheckBox.checked",
+      "kind": "read-write",
+      "signature": "checked:Boolean",
+      "help": "Test or set the mark state inside a handler.",
+      "example": "overlays",
+      "snippet": "event.currentTarget.checked = false"
+    },
+    {
+      "id": "ComboBox",
+      "kind": "type",
+      "signature": "ComboBox",
+      "help": "Use a static control with a list and a caption.",
+      "example": "weatherdesk",
+      "snippet": "theme:ComboBox"
+    },
+    {
+      "id": "ComboBox.bindList",
+      "kind": "method",
+      "signature": "bindList(list:Sprite, caption:Label):void",
+      "help": "Connect a static child group and a caption in the constructor.",
+      "example": "weatherdesk",
+      "snippet": "theme.bindList(themeList, themeValue)"
+    },
+    {
+      "id": "ComboBox.choose",
+      "kind": "method",
+      "signature": "choose(label:String):void",
+      "help": "Use a constant option label to set the caption and close the list.",
+      "example": "weatherdesk",
+      "snippet": "theme.choose(\"SUN\")"
+    },
+    {
+      "id": "ComboBox.expanded",
+      "kind": "read-write",
+      "signature": "expanded:Boolean",
+      "help": "Check or toggle the list. Playback starts with it closed.",
+      "example": "weatherdesk",
+      "snippet": "event.currentTarget.expanded"
+    },
+    {
+      "id": "Control.enabled",
+      "kind": "read-write",
+      "signature": "enabled:Boolean",
+      "help": "Enable or disable input on a control such as a Slider. Disabling does not hide the control.",
+      "example": "mixer",
+      "snippet": "speed.enabled = false"
+    },
+    {
+      "id": "Display.addEventListener",
+      "kind": "method",
+      "signature": "addEventListener(event, handler[, timing[, label]]):void",
+      "help": "Register one listener per object in the constructor. Timing and label arguments depend on the event.",
+      "example": "mixer",
+      "snippet": "speed.addEventListener(MouseEvent.CLICK, changeSpeed)"
+    },
+    {
+      "id": "Display.alpha",
+      "kind": "read-write",
+      "signature": "alpha:Number",
+      "help": "Local opacity ranges from zero to one. Parent opacity and motion can change the rendered result.",
+      "example": "fade",
+      "snippet": "basket.alpha = 0.5"
+    },
+    {
+      "id": "Display.bindKey",
+      "kind": "method",
+      "signature": "bindKey(key):void",
+      "help": "Map an arrow to a click action in the constructor. TextInput does not accept a shortcut.",
+      "example": "mixer",
+      "snippet": "preset.bindKey(Keyboard.RIGHT)"
+    },
+    {
+      "id": "Display.collect",
+      "kind": "method",
+      "signature": "collect():void",
+      "help": "Collect the target through its click action. Use the game score to verify the result.",
+      "example": "starlock",
+      "snippet": "prize.collect()"
+    },
+    {
+      "id": "Display.hitTestObject",
+      "kind": "method",
+      "signature": "hitTestObject(other):Boolean",
+      "help": "Test overlap in a condition. Pass another declared scene reference.",
+      "example": "starlock",
+      "snippet": "ship.hitTestObject(goal)"
+    },
+    {
+      "id": "Display.moveBy",
+      "kind": "method",
+      "signature": "moveBy(dx:int, dy:int):void",
+      "help": "Offset the object in local coordinates. Round fractional deltas first.",
+      "example": "daybreak",
+      "snippet": "sun.moveBy(-100, 0)"
+    },
+    {
+      "id": "Display.rotation",
+      "kind": "read-write",
+      "signature": "rotation:Number",
+      "help": "Set the local angle in degrees.",
+      "example": "pivot",
+      "snippet": "event.currentTarget.rotation += 90"
+    },
+    {
+      "id": "Display.scaleX",
+      "kind": "read-write",
+      "signature": "scaleX:Number",
+      "help": "Scale the local horizontal axis. One preserves width.",
+      "example": "pivot",
+      "snippet": "envelope.scaleX = factors[0]"
+    },
+    {
+      "id": "Display.scaleY",
+      "kind": "read-write",
+      "signature": "scaleY:Number",
+      "help": "Scale the local vertical axis. A negative factor reflects it.",
+      "example": "pivot",
+      "snippet": "event.currentTarget.scaleY *= -1"
+    },
+    {
+      "id": "Display.visible",
+      "kind": "read-write",
+      "signature": "visible:Boolean",
+      "help": "Change local visibility. Hidden ancestors still hide children.",
+      "example": "helm",
+      "snippet": "envelope.visible = !envelope.visible"
+    },
+    {
+      "id": "Display.x",
+      "kind": "read-write",
+      "signature": "x:Number",
+      "help": "Read or change local horizontal position. Setting it preserves ongoing motion.",
+      "example": "pivot",
+      "snippet": "envelope.x = 500"
+    },
+    {
+      "id": "Display.y",
+      "kind": "read-write",
+      "signature": "y:Number",
+      "help": "Read or change local vertical position. Positive values point down.",
+      "example": "pivot",
+      "snippet": "envelope.y = 100"
+    },
+    {
+      "id": "Event",
+      "kind": "type",
+      "signature": "Event",
+      "help": "Parameter type for frame callbacks and text submission.",
+      "example": "daybreak",
+      "snippet": "event:Event"
+    },
+    {
+      "id": "Event.AT_FRAME",
+      "kind": "constant",
+      "signature": "Event.AT_FRAME",
+      "help": "Run once at a positive frame number. An optional fourth argument names the frame.",
+      "example": "daybreak",
+      "snippet": "Event.AT_FRAME"
+    },
+    {
+      "id": "Event.ENTER_FRAME",
+      "kind": "constant",
+      "signature": "Event.ENTER_FRAME",
+      "help": "Schedule a handler at each 20 ms logical frame. Global pause stops the clock.",
+      "example": "sun-clock",
+      "snippet": "Event.ENTER_FRAME"
+    },
+    {
+      "id": "Event.SUBMIT",
+      "kind": "constant",
+      "signature": "Event.SUBMIT",
+      "help": "Handle a TextInput submission separately from typing.",
+      "example": "manifest",
+      "snippet": "Event.SUBMIT"
+    },
+    {
+      "id": "Event.currentTarget",
+      "kind": "read",
+      "signature": "currentTarget:receiver",
+      "help": "Read the listener owner. Available members depend on the bound object.",
+      "example": "manifest",
+      "snippet": "event.currentTarget.text"
+    },
+    {
+      "id": "Group.pauseTree",
+      "kind": "method",
+      "signature": "pauseTree():void",
+      "help": "Pause the tracks in this subtree independently of another group.",
+      "example": "duplex",
+      "snippet": "west.pauseTree()"
+    },
+    {
+      "id": "Group.playTree",
+      "kind": "method",
+      "signature": "playTree():void",
+      "help": "Play motion tracks in the target subtree.",
+      "example": "duplex",
+      "snippet": "west.playTree()"
+    },
+    {
+      "id": "Group.resetTree",
+      "kind": "method",
+      "signature": "resetTree():void",
+      "help": "Reset motion tracks in the subtree.",
+      "example": "duplex",
+      "snippet": "west.resetTree()"
+    },
+    {
+      "id": "Image",
+      "kind": "type",
+      "signature": "Image",
+      "help": "Address the imported image as a unit. Its generated layers count toward the scene limit.",
+      "example": "lagoon",
+      "snippet": "image1:Image"
+    },
+    {
+      "id": "Keyboard",
+      "kind": "namespace",
+      "signature": "Keyboard",
+      "help": "Use an arrow constant as the argument to bindKey.",
+      "example": "helm",
+      "snippet": "Keyboard.UP"
+    },
+    {
+      "id": "Keyboard.DOWN",
+      "kind": "constant",
+      "signature": "Keyboard.DOWN",
+      "help": "Bind the down arrow to the target click action.",
+      "example": "helm",
+      "snippet": "Keyboard.DOWN"
+    },
+    {
+      "id": "Keyboard.LEFT",
+      "kind": "constant",
+      "signature": "Keyboard.LEFT",
+      "help": "Bind the left arrow to the target click action.",
+      "example": "helm",
+      "snippet": "Keyboard.LEFT"
+    },
+    {
+      "id": "Keyboard.RIGHT",
+      "kind": "constant",
+      "signature": "Keyboard.RIGHT",
+      "help": "Bind the right arrow to the target click action.",
+      "example": "helm",
+      "snippet": "Keyboard.RIGHT"
+    },
+    {
+      "id": "Keyboard.UP",
+      "kind": "constant",
+      "signature": "Keyboard.UP",
+      "help": "Bind the up arrow to the target click action.",
+      "example": "helm",
+      "snippet": "Keyboard.UP"
+    },
+    {
+      "id": "Label",
+      "kind": "type",
+      "signature": "Label",
+      "help": "Bind a text layer to display a caption in the scene.",
+      "example": "switchboard",
+      "snippet": "status:Label"
+    },
+    {
+      "id": "Label.text",
+      "kind": "write",
+      "signature": "text:String",
+      "help": "Assign a supported nonempty literal or constant of up to 48 characters. Reading Label text is unsupported.",
+      "example": "switchboard",
+      "snippet": "status.text = \"ON\""
+    },
+    {
+      "id": "Math",
+      "kind": "namespace",
+      "signature": "Math",
+      "help": "Use numeric helpers with explicit arguments.",
+      "example": "speed-limit",
+      "snippet": "Math.max"
+    },
+    {
+      "id": "Math.abs",
+      "kind": "function",
+      "signature": "abs(value:Number):Number",
+      "help": "Return the magnitude of a finite number.",
+      "example": "speed-limit",
+      "snippet": "Math.abs(speed)"
+    },
+    {
+      "id": "Math.ceil",
+      "kind": "function",
+      "signature": "ceil(value:Number):int",
+      "help": "Round up to a signed 32-bit integer.",
+      "example": "speed-limit",
+      "snippet": "Math.ceil(Math.abs(speed))"
+    },
+    {
+      "id": "Math.floor",
+      "kind": "function",
+      "signature": "floor(value:Number):int",
+      "help": "Round down to a signed 32-bit integer.",
+      "example": "speed-limit",
+      "snippet": "Math.floor(Math.min(2, history[0]))"
+    },
+    {
+      "id": "Math.max",
+      "kind": "function",
+      "signature": "max(left:Number, right:Number):Number",
+      "help": "Return the larger value. Both operands are evaluated.",
+      "example": "speed-limit",
+      "snippet": "Math.max(-LIMIT, speed)"
+    },
+    {
+      "id": "Math.min",
+      "kind": "function",
+      "signature": "min(left:Number, right:Number):Number",
+      "help": "Return the smaller value. Both operands are evaluated.",
+      "example": "speed-limit",
+      "snippet": "Math.min(1, history[1])"
+    },
+    {
+      "id": "Math.round",
+      "kind": "function",
+      "signature": "round(value:Number):int",
+      "help": "Round to the nearest signed 32-bit integer. Ties go toward positive infinity.",
+      "example": "speed-limit",
+      "snippet": "Math.round(speed)"
+    },
+    {
+      "id": "MouseEvent",
+      "kind": "type",
+      "signature": "MouseEvent",
+      "help": "Parameter type for click handlers, including keyboard activation.",
+      "example": "mixer",
+      "snippet": "event:MouseEvent"
+    },
+    {
+      "id": "MouseEvent.CLICK",
+      "kind": "constant",
+      "signature": "MouseEvent.CLICK",
+      "help": "Invoke a MouseEvent handler. Slider value changes during a drag also invoke it.",
+      "example": "mixer",
+      "snippet": "MouseEvent.CLICK"
+    },
+    {
+      "id": "MouseEvent.currentTarget",
+      "kind": "read",
+      "signature": "currentTarget:receiver",
+      "help": "Access the receiving object inside a click handler.",
+      "example": "mixer",
+      "snippet": "event.currentTarget.value"
+    },
+    {
+      "id": "MovieClip",
+      "kind": "type",
+      "signature": "MovieClip",
+      "help": "Control a scene object with motion. A static object cannot supply this field.",
+      "example": "flight",
+      "snippet": "envelope:MovieClip"
+    },
+    {
+      "id": "MovieClip.pause",
+      "kind": "method",
+      "signature": "pause():void",
+      "help": "Freeze the track at its current sample.",
+      "example": "pivot",
+      "snippet": "envelope.pause()"
+    },
+    {
+      "id": "MovieClip.play",
+      "kind": "method",
+      "signature": "play():void",
+      "help": "Start or resume the motion track.",
+      "example": "flight",
+      "snippet": "envelope.play()"
+    },
+    {
+      "id": "MovieClip.playing",
+      "kind": "read",
+      "signature": "playing:Boolean",
+      "help": "Test whether the track is playing in a guard.",
+      "example": "hold",
+      "snippet": "event.currentTarget.playing"
+    },
+    {
+      "id": "MovieClip.reset",
+      "kind": "method",
+      "signature": "reset():void",
+      "help": "Stop and return to the initial sample. Call play to restart motion.",
+      "example": "flight",
+      "snippet": "envelope.reset()"
+    },
+    {
+      "id": "MovieClip.reverse",
+      "kind": "method",
+      "signature": "reverse():void",
+      "help": "Reverse the direction of the motion track.",
+      "example": "pulse",
+      "snippet": "beacon.reverse()"
+    },
+    {
+      "id": "MovieClip.toggle",
+      "kind": "method",
+      "signature": "toggle():void",
+      "help": "Switch between playing and paused.",
+      "example": "flight",
+      "snippet": "basket.toggle()"
+    },
+    {
+      "id": "Number",
+      "kind": "type",
+      "signature": "Number",
+      "help": "Finite binary64 number. Convert explicitly when an integer is required.",
+      "example": "speed-limit",
+      "snippet": "speed:Number"
+    },
+    {
+      "id": "RadioButton",
+      "kind": "type",
+      "signature": "RadioButton",
+      "help": "Declare a static choice and associate it with a group anchor.",
+      "example": "presets",
+      "snippet": "fast:RadioButton"
+    },
+    {
+      "id": "RadioButton.bindChoice",
+      "kind": "method",
+      "signature": "bindChoice(mark:Sprite, anchor:RadioButton):void",
+      "help": "Use the same anchor for choices in a group. The anchor binds to itself.",
+      "example": "presets",
+      "snippet": "fast.bindChoice(fastDot, slow)"
+    },
+    {
+      "id": "RadioButton.select",
+      "kind": "method",
+      "signature": "select():void",
+      "help": "Select one choice and clear the previous choice in its group.",
+      "example": "presets",
+      "snippet": "event.currentTarget.select()"
+    },
+    {
+      "id": "RadioButton.selected",
+      "kind": "read",
+      "signature": "selected:Boolean",
+      "help": "Check the current choice before counting a change.",
+      "example": "presets",
+      "snippet": "event.currentTarget.selected"
+    },
+    {
+      "id": "SceneGroup",
+      "kind": "type",
+      "signature": "SceneGroup",
+      "help": "Identify a group that can become the active scene.",
+      "example": "outpost",
+      "snippet": "dunes:SceneGroup"
+    },
+    {
+      "id": "SceneGroup.activate",
+      "kind": "method",
+      "signature": "activate():void",
+      "help": "Switch to the target scene group. Inactive trees stop receiving input.",
+      "example": "outpost",
+      "snippet": "dunes.activate()"
+    },
+    {
+      "id": "Slider",
+      "kind": "type",
+      "signature": "Slider",
+      "help": "Use a static rectangular track with at least 100 local pixels of thumb travel.",
+      "example": "mixer",
+      "snippet": "speed:Slider"
+    },
+    {
+      "id": "Slider.bindThumb",
+      "kind": "method",
+      "signature": "bindThumb(thumb:Sprite):void",
+      "help": "Bind a direct passive child at local x zero in the constructor. Leave at least 100 pixels of travel.",
+      "example": "mixer",
+      "snippet": "speed.bindThumb(speedKnob)"
+    },
+    {
+      "id": "Slider.value",
+      "kind": "read-write",
+      "signature": "value:int",
+      "help": "Assign a literal or constant from 0 to 100 without firing a click. Read into an int field.",
+      "example": "mixer",
+      "snippet": "speed.value = 25"
+    },
+    {
+      "id": "Sprite",
+      "kind": "type",
+      "signature": "Sprite",
+      "help": "Refer to a scene object by its exact ID. A slider thumb must be a passive child.",
+      "example": "mixer",
+      "snippet": "speedKnob:Sprite"
+    },
+    {
+      "id": "String",
+      "kind": "type",
+      "signature": "String",
+      "help": "Store text. Comparisons are case sensitive without implicit numeric conversion.",
+      "example": "manifest",
+      "snippet": "pilotName:String"
+    },
+    {
+      "id": "String.length",
+      "kind": "read",
+      "signature": "length:int",
+      "help": "Count Unicode scalar values. Combining marks count separately.",
+      "example": "launch-state",
+      "snippet": "message.length"
+    },
+    {
+      "id": "TextInput",
+      "kind": "type",
+      "signature": "TextInput",
+      "help": "Use a static field and its bound caption. Handle submission with Event.SUBMIT.",
+      "example": "manifest",
+      "snippet": "pilot:TextInput"
+    },
+    {
+      "id": "TextInput.bindText",
+      "kind": "method",
+      "signature": "bindText(caption:Label):void",
+      "help": "Bind the caption child in the constructor before handling submissions.",
+      "example": "manifest",
+      "snippet": "pilot.bindText(pilotCaption)"
+    },
+    {
+      "id": "TextInput.text",
+      "kind": "read",
+      "signature": "text:String",
+      "help": "Read the input into a String field. A blank input has length zero.",
+      "example": "manifest",
+      "snippet": "crew.text"
+    },
+    {
+      "id": "TimerEvent",
+      "kind": "type",
+      "signature": "TimerEvent",
+      "help": "Parameter type for periodic timer handlers.",
+      "example": "daybreak",
+      "snippet": "event:TimerEvent"
+    },
+    {
+      "id": "TimerEvent.TIMER",
+      "kind": "constant",
+      "signature": "TimerEvent.TIMER",
+      "help": "Provide a constant interval of 20 to 60000 ms in multiples of 20.",
+      "example": "daybreak",
+      "snippet": "TimerEvent.TIMER"
+    },
+    {
+      "id": "Video",
+      "kind": "type",
+      "signature": "Video",
+      "help": "Control an imported sequence of silent frames.",
+      "example": "scanline",
+      "snippet": "video1:Video"
+    },
+    {
+      "id": "Video.pause",
+      "kind": "method",
+      "signature": "pause():void",
+      "help": "Hold the current video frame.",
+      "example": "scanline",
+      "snippet": "video1.pause()"
+    },
+    {
+      "id": "Video.play",
+      "kind": "method",
+      "signature": "play():void",
+      "help": "Start or resume the silent frame sequence.",
+      "example": "scanline",
+      "snippet": "video1.play()"
+    },
+    {
+      "id": "Video.reset",
+      "kind": "method",
+      "signature": "reset():void",
+      "help": "Return video playback to the first frame.",
+      "example": "scanline",
+      "snippet": "video1.reset()"
+    },
+    {
+      "id": "int",
+      "kind": "type",
+      "signature": "int",
+      "help": "Signed integer field. Use an integer initializer for a counter.",
+      "example": "mixer",
+      "snippet": "pace:int"
+    }
+  ]
+}
